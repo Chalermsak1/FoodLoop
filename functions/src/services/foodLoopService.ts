@@ -1,0 +1,946 @@
+import {
+  deriveOpaquePickupToken,
+  generateReferenceCode,
+  hashPickupToken,
+  normalizeReferenceCode
+} from "../crypto";
+import {
+  ApproveProviderInput,
+  AuditEventDoc,
+  CancelReservationInput,
+  CompletePickupInput,
+  CompletePickupResult,
+  CreateReservationInput,
+  FoodListingDoc,
+  IdempotencyDoc,
+  ImpactEventDoc,
+  ImpactSummaryDoc,
+  PILOT_CONFIG,
+  PauseTargetInput,
+  PickupPassResult,
+  ProviderDoc,
+  PublishListingInput,
+  ReportDoc,
+  ReportInput,
+  ReservationDoc,
+  SubmitProviderApplicationInput,
+  UpdateListingInput,
+  UserRole
+} from "../types";
+import {
+  DomainError,
+  validateCreateReservationInput,
+  validateListingPayload,
+  validateProviderApplication,
+  validateReportInput
+} from "../validators";
+import { DataStore, TxContext } from "./dataStore";
+
+export interface CallerContext {
+  uid: string;
+  role: UserRole;
+  providerId?: string;
+}
+
+export class FoodLoopService {
+  constructor(private readonly store: DataStore) {}
+
+  private assertAuthenticated(caller: CallerContext | null): CallerContext {
+    if (!caller || !caller.uid) {
+      throw new DomainError("unauthenticated", "Authentication is required.");
+    }
+    return caller;
+  }
+
+  private assertAdmin(caller: CallerContext | null): CallerContext {
+    const auth = this.assertAuthenticated(caller);
+    if (auth.role !== "admin") {
+      throw new DomainError("permission-denied", "Admin privileges are required.");
+    }
+    return auth;
+  }
+
+  private writeAudit(
+    tx: TxContext,
+    actor: CallerContext,
+    action: string,
+    targetType: string,
+    targetId: string,
+    metadata: Record<string, unknown>,
+    nowMs: number
+  ): void {
+    const id = this.store.generateId("audit");
+    const event: AuditEventDoc = {
+      id,
+      actorUid: actor.uid,
+      actorRole: actor.role,
+      action,
+      targetType,
+      targetId,
+      metadata,
+      createdAt: nowMs
+    };
+    tx.set("auditEvents", id, event);
+  }
+
+  private stripReservationSecret(
+    doc: ReservationDoc
+  ): Omit<ReservationDoc, "pickupTokenHash"> {
+    const { pickupTokenHash: _ignored, ...safe } = doc;
+    return safe;
+  }
+
+  // ---------------------------------------------------------------------------
+  // 1. Provider Onboarding & Admin Approval (PROV-01)
+  // ---------------------------------------------------------------------------
+
+  async submitProviderApplication(
+    caller: CallerContext | null,
+    input: SubmitProviderApplicationInput
+  ): Promise<ProviderDoc> {
+    const auth = this.assertAuthenticated(caller);
+    validateProviderApplication(input);
+
+    const existing = await this.store.findProviderByOwnerUid(auth.uid);
+    if (existing && existing.verificationStatus !== "rejected") {
+      throw new DomainError(
+        "already-exists",
+        `Provider profile already exists with status '${existing.verificationStatus}'.`
+      );
+    }
+
+    const nowMs = this.store.now();
+    const providerId = existing ? existing.id : this.store.generateId("prov");
+
+    const doc: ProviderDoc = {
+      id: providerId,
+      ownerUid: auth.uid,
+      name: input.name.trim(),
+      phone: input.phone.trim(),
+      contactName: input.contactName.trim(),
+      cityId: input.cityId,
+      zoneId: input.zoneId,
+      pickupAddress: input.pickupAddress.trim(),
+      pickupInstructions: (input.pickupInstructions || "").trim(),
+      openingHours: (input.openingHours || "").trim(),
+      geoPoint: input.geoPoint,
+      verificationStatus: "pending",
+      verificationNotes: null,
+      approvedAt: null,
+      createdAt: existing ? existing.createdAt : nowMs,
+      updatedAt: nowMs
+    };
+
+    await this.store.runTransaction(async (tx) => {
+      tx.set("providers", providerId, doc);
+      this.writeAudit(
+        tx,
+        auth,
+        "submit_provider_application",
+        "provider",
+        providerId,
+        { cityId: doc.cityId, zoneId: doc.zoneId },
+        nowMs
+      );
+    });
+
+    return doc;
+  }
+
+  async approveProvider(
+    caller: CallerContext | null,
+    input: ApproveProviderInput
+  ): Promise<ProviderDoc> {
+    const adminCaller = this.assertAdmin(caller);
+    if (!input.providerId || !input.reason || input.reason.trim().length < 2) {
+      throw new DomainError("invalid-argument", "providerId and audit reason are required.");
+    }
+    if (!["approved", "rejected", "suspended"].includes(input.decision)) {
+      throw new DomainError("invalid-argument", "Invalid verification decision.");
+    }
+
+    const nowMs = this.store.now();
+    const updated = await this.store.runTransaction(async (tx) => {
+      const provider = await tx.get<ProviderDoc>("providers", input.providerId);
+      if (!provider) {
+        throw new DomainError("not-found", "Provider not found.");
+      }
+
+      const next: ProviderDoc = {
+        ...provider,
+        verificationStatus: input.decision,
+        verificationNotes: input.reason.trim(),
+        approvedAt: input.decision === "approved" ? nowMs : provider.approvedAt ?? null,
+        updatedAt: nowMs
+      };
+
+      tx.set("providers", provider.id, next);
+      this.writeAudit(
+        tx,
+        adminCaller,
+        `provider_${input.decision}`,
+        "provider",
+        provider.id,
+        { previousStatus: provider.verificationStatus, reason: input.reason.trim() },
+        nowMs
+      );
+      return next;
+    });
+
+    // Side-effect outside transaction: sync server-managed Auth custom claims
+    if (this.store.setAuthCustomClaims) {
+      await this.store.setAuthCustomClaims(updated.ownerUid, {
+        role: updated.verificationStatus === "approved" ? "provider" : "seeker",
+        providerId: updated.verificationStatus === "approved" ? updated.id : null
+      });
+    }
+
+    return updated;
+  }
+
+  // ---------------------------------------------------------------------------
+  // 2. Listing Publish & Management (LIST-01, LIST-02)
+  // ---------------------------------------------------------------------------
+
+  async publishListing(
+    caller: CallerContext | null,
+    input: PublishListingInput
+  ): Promise<FoodListingDoc> {
+    const auth = this.assertAuthenticated(caller);
+    const nowMs = this.store.now();
+    validateListingPayload(input, nowMs);
+
+    const listingId = this.store.generateId("list");
+
+    return this.store.runTransaction(async (tx) => {
+      const provider = await tx.get<ProviderDoc>("providers", input.providerId);
+      if (!provider) {
+        throw new DomainError("not-found", "Provider not found.");
+      }
+      if (provider.ownerUid !== auth.uid) {
+        throw new DomainError("permission-denied", "Only the store owner can publish listings.");
+      }
+      if (provider.verificationStatus !== "approved") {
+        throw new DomainError(
+          "permission-denied",
+          "Provider must be approved before publishing listings."
+        );
+      }
+
+      const listing: FoodListingDoc = {
+        id: listingId,
+        providerId: provider.id,
+        providerOwnerUid: provider.ownerUid,
+        providerName: provider.name,
+        cityId: provider.cityId,
+        zoneId: provider.zoneId,
+        pickupAddress: provider.pickupAddress,
+        pickupInstructions: provider.pickupInstructions,
+        geoPoint: provider.geoPoint,
+        title: input.title.trim(),
+        description: input.description.trim(),
+        category: input.category,
+        imagePaths: input.imagePaths,
+        priceMode: input.priceMode,
+        originalPriceSatang:
+          input.priceMode === "free" ? null : (input.originalPriceSatang ?? null),
+        offerPriceSatang: input.priceMode === "free" ? 0 : input.offerPriceSatang,
+        currency: "THB",
+        totalQuantity: input.totalQuantity,
+        availableQuantity: input.totalQuantity,
+        pickedUpQuantity: 0,
+        preparedAt: input.preparedAt,
+        pickupStartAt: input.pickupStartAt,
+        pickupEndAt: input.pickupEndAt,
+        storageMethod: input.storageMethod,
+        storageAttestation: true,
+        allergenDisclosure: input.allergenDisclosure.map((a) => a.trim()).filter(Boolean),
+        allergenUnknown: input.allergenUnknown,
+        status: "published",
+        createdAt: nowMs,
+        updatedAt: nowMs
+      };
+
+      tx.set("foodListings", listingId, listing);
+
+      if (input.draftId) {
+        tx.delete("listingDrafts", input.draftId);
+      }
+
+      this.writeAudit(
+        tx,
+        auth,
+        "publish_listing",
+        "listing",
+        listingId,
+        {
+          providerId: provider.id,
+          priceMode: listing.priceMode,
+          totalQuantity: listing.totalQuantity
+        },
+        nowMs
+      );
+
+      return listing;
+    });
+  }
+
+  async updateListing(
+    caller: CallerContext | null,
+    input: UpdateListingInput
+  ): Promise<FoodListingDoc> {
+    const auth = this.assertAuthenticated(caller);
+    const nowMs = this.store.now();
+
+    return this.store.runTransaction(async (tx) => {
+      const listing = await tx.get<FoodListingDoc>("foodListings", input.listingId);
+      if (!listing) {
+        throw new DomainError("not-found", "Listing not found.");
+      }
+      if (listing.providerOwnerUid !== auth.uid && auth.role !== "admin") {
+        throw new DomainError("permission-denied", "Not authorized to edit this listing.");
+      }
+
+      const provider = await tx.get<ProviderDoc>("providers", listing.providerId);
+      if (!provider) {
+        throw new DomainError("not-found", "Provider not found.");
+      }
+
+      let totalQuantity = listing.totalQuantity;
+      let availableQuantity = listing.availableQuantity;
+      let status = listing.status;
+
+      if (input.totalQuantity !== undefined) {
+        if (
+          !Number.isInteger(input.totalQuantity) ||
+          input.totalQuantity < 1 ||
+          input.totalQuantity > PILOT_CONFIG.maxUnitsPerListing
+        ) {
+          throw new DomainError(
+            "invalid-argument",
+            `totalQuantity must be between 1 and ${PILOT_CONFIG.maxUnitsPerListing}.`
+          );
+        }
+        const reservedOrPickedUp = listing.totalQuantity - listing.availableQuantity;
+        if (input.totalQuantity < reservedOrPickedUp) {
+          throw new DomainError(
+            "failed-precondition",
+            `Cannot reduce totalQuantity below already reserved units (${reservedOrPickedUp}).`
+          );
+        }
+        totalQuantity = input.totalQuantity;
+        availableQuantity = input.totalQuantity - reservedOrPickedUp;
+        if (status === "published" && availableQuantity === 0) {
+          status = "sold_out";
+        } else if (status === "sold_out" && availableQuantity > 0) {
+          status = "published";
+        }
+      }
+
+      if (input.status !== undefined) {
+        if (input.status === "published") {
+          if (provider.verificationStatus !== "approved") {
+            throw new DomainError("permission-denied", "Provider is not approved.");
+          }
+          if (listing.pickupEndAt <= nowMs) {
+            throw new DomainError("failed-precondition", "Cannot republish an expired listing.");
+          }
+          status = availableQuantity > 0 ? "published" : "sold_out";
+        } else {
+          status = input.status;
+        }
+      }
+
+      const updated: FoodListingDoc = {
+        ...listing,
+        totalQuantity,
+        availableQuantity,
+        status,
+        updatedAt: nowMs
+      };
+
+      tx.set("foodListings", listing.id, updated);
+      this.writeAudit(
+        tx,
+        auth,
+        "update_listing",
+        "listing",
+        listing.id,
+        {
+          previousQuantity: listing.totalQuantity,
+          newQuantity: totalQuantity,
+          previousStatus: listing.status,
+          newStatus: status,
+          reason: input.reason ?? null
+        },
+        nowMs
+      );
+
+      return updated;
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // 3. Atomic & Idempotent Reservation (BOOK-01, T-04, T-05, T-06, T-13, T-14)
+  // ---------------------------------------------------------------------------
+
+  async createReservation(
+    caller: CallerContext | null,
+    input: CreateReservationInput
+  ): Promise<PickupPassResult> {
+    const auth = this.assertAuthenticated(caller);
+    validateCreateReservationInput(input);
+
+    const requestId = input.requestId.trim();
+    const idempotencyKey = `${auth.uid}_${requestId}`;
+    const rawToken = deriveOpaquePickupToken(auth.uid, requestId);
+    const tokenHash = hashPickupToken(rawToken);
+
+    return this.store.runTransaction(async (tx) => {
+      const serverNow = this.store.now();
+
+      // 1. Idempotency check (handles duplicate taps & lost responses without double-decrement)
+      const existingIdem = await tx.get<IdempotencyDoc>("idempotency", idempotencyKey);
+      if (existingIdem) {
+        const existingRes = await tx.get<ReservationDoc>(
+          "reservations",
+          existingIdem.targetId
+        );
+        if (!existingRes) {
+          throw new DomainError("not-found", "Idempotent reservation record missing.");
+        }
+        return {
+          reservation: this.stripReservationSecret(existingRes),
+          rawPickupToken: rawToken,
+          idempotentReplay: true
+        };
+      }
+
+      // 2. Read listing & enforce lifecycle + time + inventory invariants
+      const listing = await tx.get<FoodListingDoc>("foodListings", input.listingId);
+      if (!listing) {
+        throw new DomainError("not-found", "Food listing not found.");
+      }
+      if (listing.status !== "published") {
+        throw new DomainError(
+          "failed-precondition",
+          `Listing is not open for reservation (status: ${listing.status}).`
+        );
+      }
+      if (serverNow >= listing.pickupEndAt) {
+        throw new DomainError(
+          "failed-precondition",
+          "Pickup window for this listing has already expired."
+        );
+      }
+      if (listing.availableQuantity < input.quantity) {
+        throw new DomainError(
+          "failed-precondition",
+          listing.availableQuantity === 0
+            ? "This listing is sold out."
+            : `Only ${listing.availableQuantity} unit(s) remaining.`
+        );
+      }
+
+      // 3. Verify provider is still APPROVED (enforces T-13 even for active listings)
+      const provider = await tx.get<ProviderDoc>("providers", listing.providerId);
+      if (!provider || provider.verificationStatus !== "approved") {
+        throw new DomainError(
+          "failed-precondition",
+          "This provider is currently unavailable for reservations."
+        );
+      }
+
+      // 4. Atomic stock decrement & invariant assertion
+      const nextAvailable = listing.availableQuantity - input.quantity;
+      if (nextAvailable < 0 || nextAvailable > listing.totalQuantity) {
+        throw new DomainError("failed-precondition", "Inventory invariant violated.");
+      }
+
+      const reservationId = this.store.generateId("res");
+      const referenceCode = generateReferenceCode(serverNow, `${reservationId}:${requestId}`);
+      const amountDueSatang =
+        listing.priceMode === "free" ? 0 : listing.offerPriceSatang * input.quantity;
+
+      const reservation: ReservationDoc = {
+        id: reservationId,
+        referenceCode,
+        listingId: listing.id,
+        listingTitle: listing.title,
+        providerId: listing.providerId,
+        providerOwnerUid: listing.providerOwnerUid,
+        providerName: listing.providerName,
+        pickupAddress: listing.pickupAddress,
+        pickupInstructions: listing.pickupInstructions,
+        seekerUid: auth.uid,
+        quantity: input.quantity,
+        status: "confirmed",
+        priceMode: listing.priceMode,
+        amountDueSatang,
+        paymentMode: listing.priceMode === "free" ? "none" : "pay_at_pickup",
+        pickupTokenHash: tokenHash,
+        tokenConsumed: false,
+        pickupStartAt: listing.pickupStartAt,
+        pickupEndAt: listing.pickupEndAt,
+        requestId,
+        cancellationReason: null,
+        stockReturned: false,
+        createdAt: serverNow,
+        updatedAt: serverNow,
+        pickedUpAt: null
+      };
+
+      const nextListingStatus = nextAvailable === 0 ? "sold_out" : "published";
+
+      tx.set("reservations", reservationId, reservation);
+      tx.update<FoodListingDoc>("foodListings", listing.id, {
+        availableQuantity: nextAvailable,
+        status: nextListingStatus,
+        updatedAt: serverNow
+      });
+      tx.set<IdempotencyDoc>("idempotency", idempotencyKey, {
+        key: idempotencyKey,
+        uid: auth.uid,
+        action: "create_reservation",
+        targetId: reservationId,
+        createdAt: serverNow
+      });
+
+      return {
+        reservation: this.stripReservationSecret(reservation),
+        rawPickupToken: rawToken,
+        idempotentReplay: false
+      };
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // 4. Policy-Enforced Cancellation (BOOK-02, T-07)
+  // ---------------------------------------------------------------------------
+
+  async cancelReservation(
+    caller: CallerContext | null,
+    input: CancelReservationInput
+  ): Promise<Omit<ReservationDoc, "pickupTokenHash">> {
+    const auth = this.assertAuthenticated(caller);
+    if (!input.reservationId || !input.requestId || input.requestId.trim().length < 4) {
+      throw new DomainError("invalid-argument", "reservationId and requestId are required.");
+    }
+
+    const cancelKey = `${auth.uid}_cancel_${input.requestId.trim()}`;
+
+    return this.store.runTransaction(async (tx) => {
+      const serverNow = this.store.now();
+
+      const existingIdem = await tx.get<IdempotencyDoc>("idempotency", cancelKey);
+      if (existingIdem) {
+        const res = await tx.get<ReservationDoc>("reservations", existingIdem.targetId);
+        if (!res) throw new DomainError("not-found", "Reservation not found.");
+        return this.stripReservationSecret(res);
+      }
+
+      const reservation = await tx.get<ReservationDoc>("reservations", input.reservationId);
+      if (!reservation) {
+        throw new DomainError("not-found", "Reservation not found.");
+      }
+
+      const isSeeker = reservation.seekerUid === auth.uid;
+      const isProvider = reservation.providerOwnerUid === auth.uid;
+      const isAdmin = auth.role === "admin";
+
+      if (!isSeeker && !isProvider && !isAdmin) {
+        throw new DomainError("permission-denied", "Not authorized to cancel this reservation.");
+      }
+
+      if (reservation.status !== "confirmed") {
+        throw new DomainError(
+          "failed-precondition",
+          `Reservation cannot be cancelled from status '${reservation.status}'.`
+        );
+      }
+
+      const reason = (input.reason || "").trim();
+      if ((isProvider || isAdmin) && reason.length < 2) {
+        throw new DomainError(
+          "invalid-argument",
+          "Provider/Admin cancellation requires a clear reason."
+        );
+      }
+
+      const listing = await tx.get<FoodListingDoc>("foodListings", reservation.listingId);
+
+      // Section 5.6 policy: Seeker cancels before pickupStartAt -> stock returned if listing still open/not expired
+      const eligibleForStockReturn =
+        isSeeker &&
+        serverNow < reservation.pickupStartAt &&
+        listing !== null &&
+        (listing.status === "published" || listing.status === "sold_out") &&
+        serverNow < listing.pickupEndAt;
+
+      let stockReturned = false;
+      if (eligibleForStockReturn && listing) {
+        const restored = Math.min(
+          listing.totalQuantity,
+          listing.availableQuantity + reservation.quantity
+        );
+        tx.update<FoodListingDoc>("foodListings", listing.id, {
+          availableQuantity: restored,
+          status: restored > 0 ? "published" : listing.status,
+          updatedAt: serverNow
+        });
+        stockReturned = true;
+      }
+
+      const nextStatus = isSeeker ? "cancelled_by_seeker" : "cancelled_by_provider";
+      const updatedReservation: ReservationDoc = {
+        ...reservation,
+        status: nextStatus,
+        cancellationReason: reason || "Cancelled by seeker",
+        stockReturned,
+        updatedAt: serverNow
+      };
+
+      tx.set("reservations", reservation.id, updatedReservation);
+      tx.set<IdempotencyDoc>("idempotency", cancelKey, {
+        key: cancelKey,
+        uid: auth.uid,
+        action: "cancel_reservation",
+        targetId: reservation.id,
+        createdAt: serverNow
+      });
+
+      this.writeAudit(
+        tx,
+        auth,
+        "cancel_reservation",
+        "reservation",
+        reservation.id,
+        {
+          nextStatus,
+          stockReturned,
+          reason: updatedReservation.cancellationReason
+        },
+        serverNow
+      );
+
+      return this.stripReservationSecret(updatedReservation);
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // 5. Single-Use QR / Manual Reference Pickup Verification (PICK-02, T-08, T-09)
+  // ---------------------------------------------------------------------------
+
+  async completePickup(
+    caller: CallerContext | null,
+    input: CompletePickupInput
+  ): Promise<CompletePickupResult> {
+    const auth = this.assertAuthenticated(caller);
+
+    let candidate: ReservationDoc | null = null;
+    if (input.rawToken && input.rawToken.trim().length > 0) {
+      const tokenHash = hashPickupToken(input.rawToken);
+      candidate = await this.store.findReservationByTokenHash(tokenHash);
+    } else if (input.referenceCode && input.referenceCode.trim().length > 0) {
+      const normalized = normalizeReferenceCode(input.referenceCode);
+      candidate = await this.store.findReservationByReferenceCode(normalized);
+    } else {
+      return {
+        outcome: "INVALID",
+        message: "กรุณาสแกน QR Code หรือกรอกรหัสอ้างอิงการจอง"
+      };
+    }
+
+    if (!candidate) {
+      return {
+        outcome: "INVALID",
+        message: "ไม่พบข้อมูลการจองสำหรับ QR Code นี้"
+      };
+    }
+
+    const candidateId = candidate.id;
+
+    return this.store.runTransaction(async (tx) => {
+      const serverNow = this.store.now();
+      const reservation = await tx.get<ReservationDoc>("reservations", candidateId);
+      if (!reservation) {
+        return {
+          outcome: "INVALID" as const,
+          message: "ไม่พบข้อมูลการจองสำหรับ QR Code นี้"
+        };
+      }
+
+      // T-08: Verify provider ownership strictly on backend (never leak another store's order)
+      if (reservation.providerOwnerUid !== auth.uid) {
+        return {
+          outcome: "INVALID" as const,
+          message: "QR Code นี้ไม่ใช่รายการจองของร้านคุณ"
+        };
+      }
+
+      // T-09: Replay protection
+      if (reservation.status === "picked_up" || reservation.tokenConsumed) {
+        return {
+          outcome: "ALREADY_USED" as const,
+          message: "QR Code นี้ถูกใช้ยืนยันการรับอาหารแล้ว"
+        };
+      }
+
+      if (
+        reservation.status === "cancelled_by_seeker" ||
+        reservation.status === "cancelled_by_provider"
+      ) {
+        return {
+          outcome: "INVALID" as const,
+          message: "รายการจองนี้ถูกยกเลิกแล้ว"
+        };
+      }
+
+      // Check pickup window + grace period
+      const graceMs = PILOT_CONFIG.pickupGraceMinutes * 60_000;
+      if (
+        reservation.status === "expired" ||
+        reservation.status === "no_show" ||
+        serverNow > reservation.pickupEndAt + graceMs
+      ) {
+        return {
+          outcome: "EXPIRED" as const,
+          message: "หมดเวลารับอาหารสำหรับรายการจองนี้แล้ว"
+        };
+      }
+
+      const listing = await tx.get<FoodListingDoc>("foodListings", reservation.listingId);
+      const cityId = listing ? listing.cityId : PILOT_CONFIG.defaultCityId;
+      const zoneId = listing ? listing.zoneId : "pathumwan";
+
+      // Read aggregate impact summaries BEFORE any writes inside Firestore TX
+      const citySummaryId = `city_${cityId}`;
+      const providerSummaryId = `provider_${reservation.providerId}`;
+      const seekerSummaryId = `seeker_${reservation.seekerUid}`;
+
+      const [citySummary, providerSummary, seekerSummary] = await Promise.all([
+        tx.get<ImpactSummaryDoc>("impactSummaries", citySummaryId),
+        tx.get<ImpactSummaryDoc>("impactSummaries", providerSummaryId),
+        tx.get<ImpactSummaryDoc>("impactSummaries", seekerSummaryId)
+      ]);
+
+      // Atomic completion: consume token + mark PICKED_UP + update listing + record evidence-based impact
+      tx.update<ReservationDoc>("reservations", reservation.id, {
+        status: "picked_up",
+        tokenConsumed: true,
+        pickedUpAt: serverNow,
+        updatedAt: serverNow
+      });
+
+      if (listing) {
+        tx.update<FoodListingDoc>("foodListings", listing.id, {
+          pickedUpQuantity: listing.pickedUpQuantity + reservation.quantity,
+          updatedAt: serverNow
+        });
+      }
+
+      // Deterministic impact event ID guarantees 1-to-1 with reservation
+      const impactEventId = `impact_${reservation.id}`;
+      const impactEvent: ImpactEventDoc = {
+        id: impactEventId,
+        reservationId: reservation.id,
+        providerId: reservation.providerId,
+        providerOwnerUid: reservation.providerOwnerUid,
+        seekerUid: reservation.seekerUid,
+        cityId,
+        zoneId,
+        quantity: reservation.quantity,
+        priceMode: reservation.priceMode,
+        occurredAt: serverNow
+      };
+      tx.set("impactEvents", impactEventId, impactEvent);
+
+      const freeDelta = reservation.priceMode === "free" ? reservation.quantity : 0;
+      const discountedDelta =
+        reservation.priceMode === "discounted" ? reservation.quantity : 0;
+
+      const upsertSummary = (
+        id: string,
+        existing: ImpactSummaryDoc | null,
+        base: Pick<
+          ImpactSummaryDoc,
+          "scope" | "cityId" | "providerId" | "providerOwnerUid" | "seekerUid"
+        >
+      ): ImpactSummaryDoc => ({
+        id,
+        ...base,
+        totalUnits: (existing?.totalUnits ?? 0) + reservation.quantity,
+        freeUnits: (existing?.freeUnits ?? 0) + freeDelta,
+        discountedUnits: (existing?.discountedUnits ?? 0) + discountedDelta,
+        completedPickups: (existing?.completedPickups ?? 0) + 1,
+        updatedAt: serverNow
+      });
+
+      tx.set(
+        "impactSummaries",
+        citySummaryId,
+        upsertSummary(citySummaryId, citySummary, { scope: "city", cityId })
+      );
+      tx.set(
+        "impactSummaries",
+        providerSummaryId,
+        upsertSummary(providerSummaryId, providerSummary, {
+          scope: "provider",
+          cityId,
+          providerId: reservation.providerId,
+          providerOwnerUid: reservation.providerOwnerUid
+        })
+      );
+      tx.set(
+        "impactSummaries",
+        seekerSummaryId,
+        upsertSummary(seekerSummaryId, seekerSummary, {
+          scope: "seeker",
+          seekerUid: reservation.seekerUid
+        })
+      );
+
+      this.writeAudit(
+        tx,
+        auth,
+        "complete_pickup",
+        "reservation",
+        reservation.id,
+        {
+          providerId: reservation.providerId,
+          quantity: reservation.quantity,
+          priceMode: reservation.priceMode
+        },
+        serverNow
+      );
+
+      return {
+        outcome: "VALID" as const,
+        message: "ยืนยันการรับอาหารสำเร็จ!",
+        receipt: {
+          reservationId: reservation.id,
+          referenceCode: reservation.referenceCode,
+          listingTitle: reservation.listingTitle,
+          quantity: reservation.quantity,
+          priceMode: reservation.priceMode,
+          amountDueSatang: reservation.amountDueSatang,
+          pickedUpAt: serverNow
+        }
+      };
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // 6. Reporting & Moderation (MOD-01, T-13)
+  // ---------------------------------------------------------------------------
+
+  async reportListingOrProvider(
+    caller: CallerContext | null,
+    input: ReportInput
+  ): Promise<ReportDoc> {
+    const auth = this.assertAuthenticated(caller);
+    validateReportInput(input);
+
+    const nowMs = this.store.now();
+    const reportId = this.store.generateId("rep");
+    const report: ReportDoc = {
+      id: reportId,
+      reporterUid: auth.uid,
+      targetType: input.targetType,
+      targetId: input.targetId.trim(),
+      reason: input.reason.trim(),
+      description: input.description.trim(),
+      status: "open",
+      resolutionNotes: null,
+      createdAt: nowMs,
+      resolvedAt: null
+    };
+
+    await this.store.runTransaction(async (tx) => {
+      tx.set("reports", reportId, report);
+      this.writeAudit(
+        tx,
+        auth,
+        "create_report",
+        input.targetType,
+        input.targetId.trim(),
+        { reportId, reason: report.reason },
+        nowMs
+      );
+    });
+
+    return report;
+  }
+
+  async pauseProviderOrListing(
+    caller: CallerContext | null,
+    input: PauseTargetInput
+  ): Promise<{ targetType: "provider" | "listing"; targetId: string; status: string }> {
+    const adminCaller = this.assertAdmin(caller);
+    if (!input.targetId || !input.reason || input.reason.trim().length < 2) {
+      throw new DomainError("invalid-argument", "targetId and moderation reason are required.");
+    }
+
+    const nowMs = this.store.now();
+    const reason = input.reason.trim();
+
+    if (input.targetType === "provider") {
+      const updated = await this.store.runTransaction(async (tx) => {
+        const provider = await tx.get<ProviderDoc>("providers", input.targetId);
+        if (!provider) {
+          throw new DomainError("not-found", "Provider not found.");
+        }
+        tx.update<ProviderDoc>("providers", provider.id, {
+          verificationStatus: "suspended",
+          verificationNotes: reason,
+          updatedAt: nowMs
+        });
+        this.writeAudit(
+          tx,
+          adminCaller,
+          "suspend_provider",
+          "provider",
+          provider.id,
+          { previousStatus: provider.verificationStatus, reason },
+          nowMs
+        );
+        return provider;
+      });
+
+      if (this.store.setAuthCustomClaims) {
+        await this.store.setAuthCustomClaims(updated.ownerUid, {
+          role: "seeker",
+          providerId: null
+        });
+      }
+
+      return { targetType: "provider", targetId: updated.id, status: "suspended" };
+    }
+
+    if (input.targetType === "listing") {
+      await this.store.runTransaction(async (tx) => {
+        const listing = await tx.get<FoodListingDoc>("foodListings", input.targetId);
+        if (!listing) {
+          throw new DomainError("not-found", "Listing not found.");
+        }
+        tx.update<FoodListingDoc>("foodListings", listing.id, {
+          status: "paused",
+          updatedAt: nowMs
+        });
+        this.writeAudit(
+          tx,
+          adminCaller,
+          "pause_listing",
+          "listing",
+          listing.id,
+          { previousStatus: listing.status, reason },
+          nowMs
+        );
+      });
+
+      return { targetType: "listing", targetId: input.targetId, status: "paused" };
+    }
+
+    throw new DomainError("invalid-argument", "targetType must be 'provider' or 'listing'.");
+  }
+}

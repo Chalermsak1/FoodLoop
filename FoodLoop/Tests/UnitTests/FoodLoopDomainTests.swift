@@ -1,0 +1,1579 @@
+@testable import FoodLoop
+import XCTest
+
+final class FoodLoopDomainTests: XCTestCase {
+    func testSatangIntegerFormattingAndParsing() {
+        XCTAssertEqual(THBFormatter.format(satang: 0), "฿0")
+        XCTAssertEqual(THBFormatter.format(satang: 4500), "฿45")
+        XCTAssertEqual(THBFormatter.format(satang: 3950), "฿39.50")
+
+        XCTAssertEqual(THBFormatter.parseBahtStringToSatang("45"), 4500)
+        XCTAssertEqual(THBFormatter.parseBahtStringToSatang("฿39.50"), 3950)
+        XCTAssertEqual(THBFormatter.parseBahtStringToSatang("60.5"), 6050)
+        XCTAssertNil(THBFormatter.parseBahtStringToSatang("-10"))
+    }
+
+    func testFreeAndDiscountedValidationRules_T02_T03() {
+        let now = Date()
+        let base = CreateListingInput(
+            providerId: "prov_1",
+            title: "ข้าวมันไก่",
+            description: "ปรุงสดใหม่วันนี้",
+            category: .cookedMeal,
+            imagePaths: ["demo/a.jpg"],
+            priceMode: .free,
+            originalPriceSatang: nil,
+            offerPriceSatang: 0,
+            totalQuantity: 5,
+            preparedAt: now.addingTimeInterval(-1200),
+            pickupStartAt: now.addingTimeInterval(600),
+            pickupEndAt: now.addingTimeInterval(5400),
+            storageMethod: .hotAbove63C,
+            storageAttestation: true,
+            allergenDisclosure: ["ไข่"],
+            allergenUnknown: false
+        )
+        XCTAssertTrue(ListingValidator.validate(base, now: now).isEmpty)
+
+        // T-03: offer >= original MUST fail
+        var invalidDiscount = base
+        invalidDiscount.priceMode = .discounted
+        invalidDiscount.originalPriceSatang = 6000
+        invalidDiscount.offerPriceSatang = 6000
+        XCTAssertFalse(ListingValidator.validate(invalidDiscount, now: now).isEmpty)
+
+        // Valid discounted without original price (no percentage badge computed)
+        var validNoOriginal = base
+        validNoOriginal.priceMode = .discounted
+        validNoOriginal.originalPriceSatang = nil
+        validNoOriginal.offerPriceSatang = 3900
+        XCTAssertTrue(ListingValidator.validate(validNoOriginal, now: now).isEmpty)
+    }
+
+    func testAllergenUnknownNeverDefaultsToAllergenFree_T12() {
+        let now = Date()
+        let listing = FoodListing(
+            id: "l1",
+            providerId: "p1",
+            providerOwnerUid: "u1",
+            providerName: "ร้านทดสอบ",
+            cityId: "bangkok",
+            zoneId: "pathumwan",
+            pickupAddress: "123",
+            pickupInstructions: "",
+            coordinate: GeoCoordinate(latitude: 13.74, longitude: 100.53),
+            title: "เบเกอรี่",
+            description: "ขนมปังสด",
+            category: .bakery,
+            imagePaths: ["a.jpg"],
+            priceMode: .discounted,
+            originalPriceSatang: nil,
+            offerPriceSatang: 3500,
+            totalQuantity: 4,
+            availableQuantity: 4,
+            pickedUpQuantity: 0,
+            preparedAt: now.addingTimeInterval(-600),
+            pickupStartAt: now.addingTimeInterval(600),
+            pickupEndAt: now.addingTimeInterval(3600),
+            storageMethod: .ambientSealed,
+            storageAttestation: true,
+            allergenDisclosure: [],
+            allergenUnknown: true,
+            status: .published,
+            createdAt: now
+        )
+
+        XCTAssertNil(listing.verifiedDiscountPercent, "Must not compute discount % without confirmed originalPriceSatang")
+        XCTAssertTrue(listing.allergenDisplayText.contains("ไม่ทราบ"))
+        XCTAssertFalse(listing.allergenDisplayText.contains("ไม่มีสารก่อภูมิแพ้"))
+    }
+
+    func testQRPayloadEncodesOpaqueTokenWithoutPII() {
+        let token = "opaque_256bit_sample_token_xyz"
+        let encoded = PickupQRPayload.encode(rawToken: token)
+        XCTAssertEqual(encoded, "foodloop://pickup?t=\(token)")
+        XCTAssertEqual(PickupQRPayload.extractToken(from: encoded), token)
+    }
+
+    func testSeekerProfileCustomizationAndPDPASafeIdentityVerification() async throws {
+        let engine = InMemoryFoodLoopEngine(seedBangkokPilotData: true)
+        _ = try await engine.signIn(email: "seeker@foodloop.app", password: "foodloop123")
+
+        // Customize profile
+        let updated = try await engine.updateSeekerProfile(
+            UpdateSeekerProfileInput(
+                displayName: "เฉลิมศักดิ์ รักษ์โลก",
+                phoneNumber: "081-234-5678",
+                avatarPresetId: SeekerAvatarPreset.sprout.rawValue,
+                pickupBio: "นำกล่องใส่อาหารมาเองเสมอ",
+                personalAllergens: ["ถั่วลิสง", "อาหารทะเล"],
+                selectedCityId: PilotCity.bangkok.id,
+                selectedZoneId: "silom"
+            )
+        )
+        XCTAssertEqual(updated.displayName, "เฉลิมศักดิ์ รักษ์โลก")
+        XCTAssertEqual(updated.maskedPhoneDisplay, "081-XXX-5678")
+        XCTAssertEqual(updated.selectedZoneId, "silom")
+        XCTAssertEqual(updated.personalAllergens, ["ถั่วลิสง", "อาหารทะเล"])
+        XCTAssertFalse(updated.identity.isVerified)
+
+        // Must reject verification without PDPA consent or OTP
+        do {
+            _ = try await engine.submitIdentityVerification(
+                SubmitIdentityVerificationInput(
+                    legalFullName: "เฉลิมศักดิ์ ใจดี",
+                    phoneNumber: "081-234-5678",
+                    phoneOTPVerified: false,
+                    documentType: .thaiNationalId,
+                    documentLastFourDigits: "4829",
+                    selfieAttached: true,
+                    acceptedPDPAConsent: true
+                )
+            )
+            XCTFail("Expected OTP validation error")
+        } catch {}
+
+        // Valid PDPA-safe verification stores masked last-4 digits only
+        let verified = try await engine.submitIdentityVerification(
+            SubmitIdentityVerificationInput(
+                legalFullName: "เฉลิมศักดิ์ ใจดี",
+                phoneNumber: "081-234-5678",
+                phoneOTPVerified: true,
+                documentType: .thaiNationalId,
+                documentLastFourDigits: "4829",
+                selfieAttached: true,
+                acceptedPDPAConsent: true
+            )
+        )
+        XCTAssertTrue(verified.identity.isVerified)
+        XCTAssertEqual(verified.identity.maskedDocumentNumber, "•••• 4829")
+        XCTAssertTrue(verified.identity.memberBadgeCode?.hasPrefix("FL-ID-") == true)
+        XCTAssertEqual(verified.profileCompletionPercent, 100)
+    }
+
+    func testAllFiftyBangkokDistrictsAndCitywidePartnerCoverage() async throws {
+        let zones = PilotCity.bangkok.zones
+        XCTAssertEqual(zones.count, 50, "Bangkok must contain all 50 official BMA districts")
+        XCTAssertEqual(Set(zones.map(\.id)).count, 50, "Every Bangkok district ID must be unique")
+        XCTAssertEqual(Set(zones.map(\.districtGroup)).count, 6, "All 6 BMA district groups must be represented")
+
+        // Verify legacy early-pilot aliases resolve cleanly to canonical BMA districts
+        XCTAssertEqual(PilotCity.canonicalZoneId("silom"), "bang_rak")
+        XCTAssertEqual(PilotCity.canonicalZoneId("sukhumvit"), "khlong_toei")
+        XCTAssertEqual(PilotCity.canonicalZoneId("thonglor"), "watthana")
+        XCTAssertEqual(PilotCity.zoneName(cityId: "bangkok", zoneId: "silom"), "เขตบางรัก")
+
+        // Verify valid Bangkok GPS bounds for every district
+        for zone in zones {
+            XCTAssertTrue((13.45...14.00).contains(zone.latitude), "Invalid latitude for \(zone.id)")
+            XCTAssertTrue((100.30...100.95).contains(zone.longitude), "Invalid longitude for \(zone.id)")
+        }
+
+        // Verify every single one of the 50 Bangkok districts has at least 1 approved partner store & bookable menu
+        let engine = InMemoryFoodLoopEngine(seedBangkokPilotData: true)
+        let approvedProviders = try await engine.fetchApprovedProviders(cityId: "bangkok")
+        let coveredDistricts = Set(approvedProviders.map { PilotCity.canonicalZoneId($0.zoneId) })
+        XCTAssertEqual(coveredDistricts.count, 50, "All 50 Bangkok districts must have approved partner stores")
+        XCTAssertGreaterThanOrEqual(approvedProviders.count, 50)
+
+        var filter = ListingFilter()
+        filter.cityId = "bangkok"
+        var cityListings: [FoodListing] = []
+        for try await items in engine.observeListings(filter: filter) {
+            cityListings = items
+            break
+        }
+        let districtsWithListings = Set(cityListings.map { PilotCity.canonicalZoneId($0.zoneId) })
+        XCTAssertEqual(districtsWithListings.count, 50, "All 50 Bangkok districts must have live bookable listings")
+    }
+
+    @MainActor
+    func testFoodPreparationSimulationStagesAndRealHandoverSync() async throws {
+        let engine = InMemoryFoodLoopEngine(seedBangkokPilotData: true)
+        let seeker = try await engine.signIn(email: "seeker@foodloop.app", password: "foodloop123")
+
+        var seekerRes: [Reservation] = []
+        for try await list in engine.observeMyReservations(seekerUid: seeker.id) {
+            seekerRes = list
+            break
+        }
+        let active = try XCTUnwrap(seekerRes.first(where: { $0.status == .confirmed }))
+
+        let store = FoodPreparationSimulationStore()
+        store.reset(reservationId: active.id)
+        XCTAssertEqual(store.stage(for: active), .orderReceived)
+        XCTAssertEqual(store.advanceStage(for: active), .preparingInKitchen)
+        XCTAssertEqual(store.advanceStage(for: active), .safetyCheckedAndPacked)
+        XCTAssertEqual(store.advanceStage(for: active), .readyAtCounter)
+        XCTAssertEqual(store.advanceStage(for: active), .handedOver)
+        XCTAssertGreaterThanOrEqual(store.logs(for: active).count, 5)
+
+        // Commit real merchant handover & verify store reflects picked-up reservation as .handedOver
+        _ = try await engine.signIn(email: "merchant@foodloop.app", password: "foodloop123")
+        let verifyResult = try await engine.completePickup(rawToken: nil, referenceCode: active.referenceCode)
+        XCTAssertEqual(verifyResult.outcome, .valid)
+
+        var updated = active
+        updated.status = .pickedUp
+        XCTAssertEqual(store.stage(for: updated), .handedOver)
+    }
+
+    func testPromptPayEMVCoQRPayloadAndCRC16Validation() {
+        // Exact integer satang formatting without floating-point drift
+        XCTAssertEqual(PromptPayQRBuilder.formatSatangAsEMVAmount(3900), "39.00")
+        XCTAssertEqual(PromptPayQRBuilder.formatSatangAsEMVAmount(4550), "45.50")
+        XCTAssertEqual(PromptPayQRBuilder.formatSatangAsEMVAmount(5), "0.05")
+
+        let payload = PromptPayQRBuilder.buildPayload(
+            proxyId: "0105569012882",
+            amountSatang: 7800,
+            reference: "PP20261124-4101"
+        )
+        XCTAssertTrue(payload.hasPrefix("000201010212")) // EMVCo Dynamic QR header
+        XCTAssertTrue(payload.contains("A000000677010111")) // Official Thai PromptPay AID
+        XCTAssertTrue(payload.contains("5303764")) // THB ISO 4217 currency code
+        XCTAssertTrue(payload.contains("540578.00")) // Exact satang-derived amount tag
+        XCTAssertTrue(payload.contains("5802TH")) // Country TH
+        XCTAssertTrue(PromptPayQRBuilder.verifyCRC(payload), "CRC-16/CCITT-FALSE checksum must validate")
+        XCTAssertFalse(PromptPayQRBuilder.verifyCRC(payload + "X"), "Tampered payload must fail CRC validation")
+    }
+
+    @MainActor
+    func testPromptPayCheckoutConfirmationSettlementAndAutoRefund() async throws {
+        let engine = InMemoryFoodLoopEngine(seedBangkokPilotData: true)
+        let seeker = try await engine.signIn(email: "seeker@foodloop.app", password: "foodloop123")
+        let discountedListing = try await engine.fetchListing(id: "list_krapow")
+        XCTAssertEqual(discountedListing.priceMode, .discounted)
+
+        let payManager = PromptPayPaymentManager(seedPilotTransactions: false)
+        let pendingTx = payManager.createPendingCheckout(
+            listing: discountedListing,
+            quantity: 2,
+            seekerUid: seeker.id
+        )
+        XCTAssertEqual(pendingTx.status, .pending)
+        XCTAssertEqual(pendingTx.amountSatang, discountedListing.offerPriceSatang * 2)
+        XCTAssertTrue(PromptPayQRBuilder.verifyCRC(pendingTx.emvPayload))
+
+        let pass = try await engine.createReservation(
+            listingId: discountedListing.id,
+            quantity: 2,
+            requestId: "req-promptpay-test-01"
+        )
+        let paidTx = try XCTUnwrap(
+            payManager.confirmSimulatedPayment(
+                transactionId: pendingTx.id,
+                bank: .kPlus,
+                reservation: pass.reservation
+            )
+        )
+        XCTAssertEqual(paidTx.status, .paid)
+        XCTAssertEqual(paidTx.payerBankName, SimulatedThaiBank.kPlus.rawValue)
+        XCTAssertNotNil(paidTx.slipNumber)
+        XCTAssertEqual(payManager.transaction(forReservationId: pass.reservation.id)?.id, paidTx.id)
+
+        // Merchant summary shows paid order in Escrow while reservation is confirmed (not yet picked up)
+        let escrowSummary = payManager.merchantSummary(
+            providerId: discountedListing.providerId,
+            reservations: [pass.reservation]
+        )
+        XCTAssertEqual(escrowSummary.escrowPendingSatang, paidTx.amountSatang)
+        XCTAssertEqual(escrowSummary.settledSatang, 0)
+
+        // Eligible pre-window cancellation triggers automatic PromptPay refund
+        let cancelled = try await engine.cancelReservation(
+            id: pass.reservation.id,
+            reason: "ติดธุระ",
+            requestId: "req-cancel-pp-01"
+        )
+        XCTAssertTrue(cancelled.stockReturned)
+        let refunded = try XCTUnwrap(
+            payManager.processAutoRefund(forReservationId: cancelled.id, reason: "คืนเงินอัตโนมัติ")
+        )
+        XCTAssertEqual(refunded.status, .refunded)
+        let afterRefundSummary = payManager.merchantSummary(
+            providerId: discountedListing.providerId,
+            reservations: [cancelled]
+        )
+        XCTAssertEqual(afterRefundSummary.refundedSatang, paidTx.amountSatang)
+        XCTAssertEqual(afterRefundSummary.escrowPendingSatang, 0)
+    }
+
+    @MainActor
+    func testSmartAllergenEngineMatchesSynonymsAndEnforcesT12UnknownSafety() async throws {
+        let engine = InMemoryFoodLoopEngine(seedBangkokPilotData: true)
+        let padThai = try await engine.fetchListing(id: "list_padthai")
+        let mangoStickyRice = try await engine.fetchListing(id: "list_mangostickyrice")
+
+        // Direct match + Thai synonym match ("อาหารทะเล" matches "กุ้ง / สัตว์มีเปลือก")
+        let conflict = AllergenSafetyEngine.assess(
+            listing: padThai,
+            personalAllergens: ["ถั่วลิสง", "อาหารทะเล"]
+        )
+        XCTAssertEqual(conflict, .directConflict(matched: ["ถั่วลิสง", "อาหารทะเล"]))
+        XCTAssertFalse(
+            AllergenSafetyEngine.passesSmartFilter(
+                listing: padThai,
+                personalAllergens: ["ถั่วลิสง"],
+                hideConflicts: true
+            )
+        )
+
+        // Compatible listing with known non-overlapping allergens
+        let compatible = AllergenSafetyEngine.assess(
+            listing: mangoStickyRice,
+            personalAllergens: ["ถั่วลิสง"]
+        )
+        XCTAssertEqual(compatible, .compatible)
+        XCTAssertTrue(
+            AllergenSafetyEngine.passesSmartFilter(
+                listing: mangoStickyRice,
+                personalAllergens: ["ถั่วลิสง"],
+                hideConflicts: true
+            )
+        )
+
+        // T-12 invariant: Unknown allergen listing MUST NEVER resolve to .compatible
+        var unknownListing = mangoStickyRice
+        unknownListing.allergenUnknown = true
+        unknownListing.allergenDisclosure = []
+        let unknownAssessment = AllergenSafetyEngine.assess(
+            listing: unknownListing,
+            personalAllergens: ["ถั่วลิสง"]
+        )
+        XCTAssertEqual(unknownAssessment, .unverifiedListing)
+        XCTAssertNotEqual(unknownAssessment, .compatible)
+    }
+
+    func testLastMileTravelEstimateAndGoogleMapsURL() {
+        let shortWalk = PickupTravelEstimate(distanceMeters: 375)
+        XCTAssertTrue(shortWalk.prefersWalking)
+        XCTAssertEqual(shortWalk.walkingMinutes, 5)
+        XCTAssertTrue(shortWalk.compactBadgeText.contains("เดิน ~5 นาที"))
+
+        let longerTrip = PickupTravelEstimate(distanceMeters: 2_560)
+        XCTAssertFalse(longerTrip.prefersWalking)
+        XCTAssertGreaterThanOrEqual(longerTrip.drivingMinutes, 9)
+
+        let coord = GeoCoordinate(latitude: 13.746500, longitude: 100.534700)
+        let url = PickupNavigationService.googleMapsDirectionsURL(coordinate: coord, walking: true)
+        XCTAssertNotNil(url)
+        XCTAssertTrue(url?.absoluteString.contains("13.746500,100.534700") == true)
+        XCTAssertTrue(url?.absoluteString.contains("travelmode=walking") == true)
+    }
+
+    @MainActor
+    func testOfflinePickupPassCacheAndReminderLifecycle() async throws {
+        let suiteName = "foodloop.unit.offline.cache.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let cache = OfflinePickupPassCache(defaults: defaults)
+        let notifier = PickupNotificationManager(defaults: defaults)
+
+        let engine = InMemoryFoodLoopEngine(seedBangkokPilotData: true)
+        _ = try await engine.signIn(email: "seeker@foodloop.app", password: "foodloop123")
+        let listing = try await engine.fetchListing(id: "list_mangostickyrice")
+        let pass = try await engine.createReservation(
+            listingId: listing.id,
+            quantity: 1,
+            requestId: "req-offline-cache-test"
+        )
+
+        cache.save(pass: pass, coordinate: listing.coordinate)
+        let cached = try XCTUnwrap(cache.cachedPass(forReservationId: pass.reservation.id))
+        XCTAssertEqual(cached.rawPickupToken, pass.rawPickupToken)
+        XCTAssertEqual(cached.coordinate, listing.coordinate)
+
+        // Verify persisted per-user JSON contains ZERO PII (no email or phone number)
+        let rawData = try XCTUnwrap(defaults.data(forKey: cache.activeStorageKey))
+        let jsonText = String(decoding: rawData, as: UTF8.self)
+        XCTAssertFalse(jsonText.contains("seeker@foodloop.app"))
+        XCTAssertFalse(jsonText.contains("099-123-9832"))
+        XCTAssertFalse(jsonText.contains("081-234-5678"))
+
+        // Reminder scheduling & cancellation tracking
+        let summary = await notifier.schedulePickupReminders(for: pass.reservation)
+        XCTAssertEqual(summary.reservationId, pass.reservation.id)
+        XCTAssertTrue(notifier.hasActiveReminder(forReservationId: pass.reservation.id))
+
+        notifier.cancelReminders(forReservationId: pass.reservation.id)
+        XCTAssertFalse(notifier.hasActiveReminder(forReservationId: pass.reservation.id))
+
+        cache.remove(reservationId: pass.reservation.id)
+        XCTAssertNil(cache.cachedPass(forReservationId: pass.reservation.id))
+    }
+
+    @MainActor
+    func testMerchantTemplatesSurpriseBagT12AndQuickPublishFlow() async throws {
+        let suiteName = "foodloop.unit.merchant.templates.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let templateStore = MerchantTemplateStore(defaults: defaults, seedPilotDefaults: true)
+        let engine = InMemoryFoodLoopEngine(seedBangkokPilotData: true)
+        let deps = FoodLoopDependencies(
+            authRepository: engine,
+            providerRepository: engine,
+            listingRepository: engine,
+            reservationRepository: engine,
+            impactRepository: engine,
+            reportRepository: engine,
+            isUsingLocalPilotEngine: true
+        )
+        let vm = ProviderWorkspaceViewModel(dependencies: deps)
+
+        let merchantUser = try await engine.signIn(email: "merchant@foodloop.app", password: "foodloop123")
+        let providerId = try XCTUnwrap(merchantUser.providerId)
+
+        // Verify Surprise Bag preset strictly obeys T-12 for varying daily meal contents
+        let mealSurprise = SurpriseBagPreset.cookedMealSurprise.makeTemplate(providerId: providerId)
+        XCTAssertTrue(mealSurprise.isSurpriseBag)
+        XCTAssertTrue(mealSurprise.allergenUnknown)
+        XCTAssertEqual(mealSurprise.offerPriceSatang, 3_900)
+        XCTAssertEqual(mealSurprise.verifiedDiscountPercent, 65)
+
+        // Must reject quick-publish if food-safety storage attestation is NOT checked (Spec 5.2)
+        do {
+            _ = try await vm.quickPublishFromTemplate(
+                mealSurprise,
+                providerId: providerId,
+                quantity: 4,
+                pickupWindowMinutes: 120,
+                storageAttestation: false,
+                templateStore: templateStore
+            )
+            XCTFail("Expected validation error when storageAttestation is false")
+        } catch {}
+
+        // Valid 1-tap quick publish creates a live bookable listing & records template usage
+        let published = try await vm.quickPublishFromTemplate(
+            mealSurprise,
+            providerId: providerId,
+            quantity: 6,
+            pickupWindowMinutes: 120,
+            storageAttestation: true,
+            templateStore: templateStore
+        )
+        XCTAssertEqual(published.title, mealSurprise.title)
+        XCTAssertEqual(published.totalQuantity, 6)
+        XCTAssertEqual(published.offerPriceSatang, 3_900)
+        XCTAssertTrue(published.isBookable())
+        XCTAssertTrue(published.allergenUnknown)
+        XCTAssertTrue(templateStore.savedTemplates.contains(where: { $0.id == mealSurprise.id && $0.useCount >= 1 }))
+    }
+
+    @MainActor
+    func testMerchantLiveKDSStageCountsBatchAcceptAndAdvancement() async throws {
+        let engine = InMemoryFoodLoopEngine(seedBangkokPilotData: true)
+        let deps = FoodLoopDependencies(
+            authRepository: engine,
+            providerRepository: engine,
+            listingRepository: engine,
+            reservationRepository: engine,
+            impactRepository: engine,
+            reportRepository: engine,
+            isUsingLocalPilotEngine: true
+        )
+        let vm = ProviderWorkspaceViewModel(dependencies: deps)
+        let simStore = FoodPreparationSimulationStore()
+
+        // Create a fresh seeker reservation for prov_bkk_1
+        _ = try await engine.signIn(email: "seeker@foodloop.app", password: "foodloop123")
+        let pass = try await engine.createReservation(
+            listingId: "list_krapow",
+            quantity: 1,
+            requestId: "req-kds-test-01"
+        )
+
+        // Switch to merchant & observe workspace briefly to populate reservations
+        let merchant = try await engine.signIn(email: "merchant@foodloop.app", password: "foodloop123")
+        let observeTask = Task {
+            await vm.observeWorkspace(ownerUid: merchant.id, providerId: merchant.providerId ?? "prov_kruajaidee")
+        }
+        try? await Task.sleep(for: .milliseconds(120))
+        observeTask.cancel()
+
+        XCTAssertFalse(vm.pendingReservations.isEmpty)
+        simStore.setStage(.orderReceived, for: pass.reservation.id)
+        let before = vm.kdsStageCounts(simStore: simStore)
+        XCTAssertGreaterThanOrEqual(before.incoming, 1)
+
+        // Batch-accept all incoming orders into kitchen prep
+        let accepted = vm.acceptAllIncomingKDSOrders(simStore: simStore)
+        XCTAssertGreaterThanOrEqual(accepted, 1)
+        XCTAssertEqual(simStore.stage(for: pass.reservation), .preparingInKitchen)
+
+        // Advance step-by-step through safety check to counter-ready
+        let afterSafety = await vm.advanceKDSStage(for: pass.reservation, simStore: simStore)
+        XCTAssertEqual(afterSafety, .safetyCheckedAndPacked)
+        let afterReady = await vm.advanceKDSStage(for: pass.reservation, simStore: simStore)
+        XCTAssertEqual(afterReady, .readyAtCounter)
+    }
+
+    @MainActor
+    func testInstantRoleQuickSwitchPreservesSharedCrossRoleOrderFlow() async throws {
+        let engine = InMemoryFoodLoopEngine(seedBangkokPilotData: true)
+        let deps = FoodLoopDependencies(
+            authRepository: engine,
+            providerRepository: engine,
+            listingRepository: engine,
+            reservationRepository: engine,
+            impactRepository: engine,
+            reportRepository: engine,
+            isUsingLocalPilotEngine: true
+        )
+        let session = AppSessionViewModel(dependencies: deps)
+
+        // 1. Launch Instant Demo as Seeker (1-tap 3-minute entry)
+        await session.launchInstantDemo(for: .seeker)
+        XCTAssertTrue(session.isSignedIn)
+        XCTAssertTrue(session.hasPassedWelcome)
+        XCTAssertEqual(session.activeWorkspace, .seeker)
+        XCTAssertTrue(session.canUseInstantRoleQuickSwitch)
+
+        // 2. Book a meal as Seeker
+        let pass = try await engine.createReservation(
+            listingId: "list_mangostickyrice",
+            quantity: 1,
+            requestId: "req-quickswitch-01"
+        )
+        XCTAssertEqual(pass.reservation.status, .confirmed)
+
+        // 3. Instant 1-tap switch to Merchant workspace
+        await session.quickSwitchWorkspace(to: .provider)
+        XCTAssertEqual(session.activeWorkspace, .provider)
+        XCTAssertEqual(session.myProvider?.id, "prov_kruajaidee")
+
+        // 4. Verify the Seeker's fresh order is immediately verifiable by the Merchant
+        let verify = try await engine.completePickup(
+            rawToken: pass.rawPickupToken,
+            referenceCode: nil
+        )
+        XCTAssertEqual(verify.outcome, .valid)
+
+        // 5. Switch cleanly back to Seeker
+        await session.quickSwitchWorkspace(to: .seeker)
+        XCTAssertEqual(session.activeWorkspace, .seeker)
+        XCTAssertEqual(session.currentUser?.role, .seeker)
+    }
+
+    @MainActor
+    func testBilingualLanguageToggleAndDomainLocalization() {
+        let original = FoodLoopLanguageManager.shared.language
+        defer { FoodLoopLanguageManager.shared.set(original) }
+
+        FoodLoopLanguageManager.shared.set(.english)
+        XCTAssertTrue(FL.isEnglish)
+        XCTAssertEqual(FL.t("ผู้รับอาหาร", "Diner"), "Diner")
+        XCTAssertEqual(FL.listingTitle("ข้าวเหนียวมะม่วง"), "Mango Sticky Rice")
+        XCTAssertEqual(FL.providerName("ร้านครัวใจดี (สาขากรุงเทพฯ)"), "Krua Jai Dee Kitchen (Bangkok)")
+        XCTAssertEqual(FL.allergen("ถั่วลิสง"), "Peanuts")
+        let pathumwan = PilotCity.bangkok.zones.first(where: { $0.id == "pathumwan" })
+        XCTAssertEqual(FL.zoneName(pathumwan), "Pathum Wan District")
+
+        FoodLoopLanguageManager.shared.toggle()
+        XCTAssertFalse(FL.isEnglish)
+        XCTAssertEqual(FL.t("ผู้รับอาหาร", "Diner"), "ผู้รับอาหาร")
+        XCTAssertEqual(FL.listingTitle("ข้าวเหนียวมะม่วง"), "ข้าวเหนียวมะม่วง")
+        XCTAssertEqual(FL.zoneName(pathumwan), "เขตปทุมวัน")
+    }
+
+    @MainActor
+    func testAccessibilityVoiceOverSummaryAndReadAloudScripts() async throws {
+        let original = FoodLoopLanguageManager.shared.language
+        defer { FoodLoopLanguageManager.shared.set(original) }
+
+        let engine = InMemoryFoodLoopEngine(seedBangkokPilotData: true)
+        let padThai = try await engine.fetchListing(id: "list_padthai")
+        let conflict = AllergenSafetyEngine.assess(listing: padThai, personalAllergens: ["ถั่วลิสง"])
+        let estimate = PickupTravelEstimate(distanceMeters: 650)
+
+        FoodLoopLanguageManager.shared.set(.english)
+        let enCard = FoodLoopAccessibilityText.listingCardSummary(
+            listing: padThai,
+            travelEstimate: estimate,
+            allergenAssessment: conflict
+        )
+        XCTAssertTrue(enCard.contains("Fresh Prawn Pad Thai"))
+        XCTAssertTrue(enCard.contains("Allergen warning"))
+        XCTAssertTrue(enCard.contains("Peanuts"))
+
+        let enDetail = FoodLoopAccessibilityText.listingDetailReadAloud(
+            listing: padThai,
+            travelEstimate: estimate,
+            allergenAssessment: conflict
+        )
+        XCTAssertTrue(enDetail.contains("Storage method:"))
+
+        FoodLoopLanguageManager.shared.set(.thai)
+        let thCard = FoodLoopAccessibilityText.listingCardSummary(
+            listing: padThai,
+            travelEstimate: estimate,
+            allergenAssessment: conflict
+        )
+        XCTAssertTrue(thCard.contains("คำเตือนสารก่อภูมิแพ้ของคุณ"))
+        XCTAssertTrue(thCard.contains("ถั่วลิสง"))
+    }
+
+    @MainActor
+    func testVisionAllergenScannerAndNaturalLanguageMealSearch() async throws {
+        // 1. Test NaturalLanguage extraction over OCR lines (bilingual ingredient label)
+        let extracted = SmartAllergenVisionScanner.extractAllergensAndCategory(
+            from: [
+                "ARTISAN BUTTER CROISSANT BOX",
+                "Ingredients: Wheat Flour, Fresh Milk, Free-Range Egg, Roasted Peanuts"
+            ],
+            visualLabels: ["pastry", "bakery"]
+        )
+        XCTAssertEqual(extracted.suggestedCategory, .bakery)
+        XCTAssertTrue(extracted.detectedAllergens.contains("แป้งสาลี / กลูเตน"))
+        XCTAssertTrue(extracted.detectedAllergens.contains("นม"))
+        XCTAssertTrue(extracted.detectedAllergens.contains("ไข่"))
+        XCTAssertTrue(extracted.detectedAllergens.contains("ถั่วลิสง"))
+
+        // 2. Test on-device Vision VNRecognizeTextRequest over generated sample label image
+        let sampleImage = SmartAllergenVisionScanner.makeDemoIngredientLabelImage()
+        let ocrResult = await SmartAllergenVisionScanner.analyze(image: sampleImage)
+        XCTAssertFalse(ocrResult.recognizedTextLines.isEmpty)
+        XCTAssertTrue(ocrResult.detectedAllergens.contains("ถั่วลิสง"))
+        XCTAssertEqual(ocrResult.suggestedCategory, .bakery)
+
+        // 3. Test NaturalLanguage bilingual query intent parsing & T-12 allergen exclusion
+        let enIntent = SmartNaturalLanguageSearch.parse("free bakery no peanuts")
+        XCTAssertEqual(enIntent.priceMode, .free)
+        XCTAssertEqual(enIntent.category, .bakery)
+        XCTAssertTrue(enIntent.excludedAllergens.contains("ถั่วลิสง"))
+
+        let thIntent = SmartNaturalLanguageSearch.parse("เบเกอรี่ฟรี ไม่ใส่ถั่ว")
+        XCTAssertEqual(thIntent.priceMode, .free)
+        XCTAssertEqual(thIntent.category, .bakery)
+        XCTAssertTrue(thIntent.excludedAllergens.contains("ถั่วลิสง"))
+
+        // Verify a peanut-containing Pad Thai fails a "no peanuts" intent (T-12 safety)
+        let engine = InMemoryFoodLoopEngine(seedBangkokPilotData: true)
+        let padThai = try await engine.fetchListing(id: "list_padthai")
+        let noPeanutsIntent = SmartNaturalLanguageSearch.parse("pad thai no peanuts")
+        XCTAssertFalse(SmartNaturalLanguageSearch.matches(listing: padThai, intent: noPeanutsIntent))
+
+        // 4. Verify LocalAuthentication opt-in preference persistence
+        let bio = BiometricSecurityManager.shared
+        let prev = bio.isDigitalIDLockEnabled
+        defer { bio.isDigitalIDLockEnabled = prev }
+        bio.isDigitalIDLockEnabled = true
+        XCTAssertTrue(bio.isDigitalIDLockEnabled)
+        XCTAssertFalse(bio.biometryDisplayName.isEmpty)
+    }
+
+    @MainActor
+    func testIdentityVerificationPersistsSensitivitiesAndDiscoverAutoFiltersSafeMeals() async throws {
+        let engine = InMemoryFoodLoopEngine(seedBangkokPilotData: true)
+        _ = try await engine.signIn(email: "seeker@foodloop.app", password: "foodloop123")
+
+        // 1. Identity verification captures personal allergens + food sensitivities
+        let verified = try await engine.submitIdentityVerification(
+            SubmitIdentityVerificationInput(
+                legalFullName: "พลอย ศรีสุข",
+                phoneNumber: "089-123-4567",
+                phoneOTPVerified: true,
+                documentType: .thaiNationalId,
+                documentLastFourDigits: "8910",
+                selfieAttached: true,
+                acceptedPDPAConsent: true,
+                personalAllergens: ["ถั่วลิสง", "เนื้อหมู"]
+            )
+        )
+        XCTAssertTrue(verified.identity.isVerified)
+        XCTAssertEqual(verified.personalAllergens, ["ถั่วลิสง", "เนื้อหมู"])
+
+        // 2. Discover automatically filters out peanut conflicts, pork sensitivities, and T-12 undisclosed items
+        let vm = DiscoveryViewModel(listingRepository: engine, providerRepository: engine)
+        XCTAssertTrue(vm.hidePersonalAllergenConflicts, "Discover must auto-filter personal allergen conflicts by default")
+        XCTAssertTrue(vm.hideUnverifiedAllergensForSensitiveUsers, "Discover must hide T-12 undisclosed items for allergic users")
+
+        let observeTask = Task { await vm.observeStream() }
+        try? await Task.sleep(for: .milliseconds(150))
+        observeTask.cancel()
+
+        let locationService = LocationService()
+        let safeFeed = vm.sortedListings(using: locationService, personalAllergens: verified.personalAllergens)
+        XCTAssertFalse(safeFeed.isEmpty)
+
+        // Ensure zero peanut dishes, zero pork dishes, and zero undisclosed-allergen dishes appear
+        XCTAssertFalse(safeFeed.contains(where: { $0.id == "list_padthai" }), "Peanut Pad Thai must be auto-filtered out")
+        XCTAssertFalse(safeFeed.contains(where: { $0.title.contains("หมู") }), "Pork sensitivity items must be auto-filtered out")
+        XCTAssertFalse(safeFeed.contains(where: { $0.allergenUnknown }), "Undisclosed-allergen items (T-12) must not appear for allergic users")
+
+        // Safe consumable items (e.g., Mango Sticky Rice with coconut milk only) remain visible
+        XCTAssertTrue(safeFeed.contains(where: { $0.id == "list_mangostickyrice" }))
+
+        // Ending soon spotlight is also automatically filtered
+        let spotlight = vm.endingSoonSpotlight(personalAllergens: verified.personalAllergens)
+        XCTAssertFalse(spotlight.contains(where: { $0.allergenUnknown }))
+        XCTAssertFalse(spotlight.contains(where: {
+            AllergenSafetyEngine.assess(listing: $0, personalAllergens: verified.personalAllergens).isDirectConflict
+        }))
+    }
+
+    @MainActor
+    func testUserRegistrationPasswordPersistenceChangePasswordAndPerUserDataIsolation() async throws {
+        // 1. PBKDF2 salted hashing produces unique salts and verifies accurately
+        let hash1 = PasswordHasher.hash(password: "AliceSecret99!", iterations: 2_000)
+        let hash2 = PasswordHasher.hash(password: "AliceSecret99!", iterations: 2_000)
+        XCTAssertNotEqual(hash1.saltHex, hash2.saltHex)
+        XCTAssertNotEqual(hash1.derivedKeyHex, hash2.derivedKeyHex)
+        XCTAssertTrue(PasswordHasher.verify(password: "AliceSecret99!", against: hash1))
+        XCTAssertFalse(PasswordHasher.verify(password: "WrongPassword1", against: hash1))
+
+        // Create isolated temporary directory simulating disk persistence across cold app restarts
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("FoodLoopAccountTest_\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+        let vault = LocalUserAccountPersistenceStore(directoryURL: tempDir, useKeychain: false)
+
+        // --- App Session 1: Two distinct users register with their own passwords & create private data ---
+        let engine1 = InMemoryFoodLoopEngine(seedBangkokPilotData: true, persistence: vault)
+
+        let alice = try await engine1.signUp(
+            displayName: "Alice Bangkok",
+            email: "alice@example.com",
+            password: "AliceSecret99!",
+            consentVersion: PilotPolicy.consentVersion
+        )
+        _ = try await engine1.updateSeekerProfile(
+            UpdateSeekerProfileInput(
+                displayName: "Alice Bangkok",
+                phoneNumber: "089-111-2222",
+                avatarPresetId: SeekerAvatarPreset.sprout.rawValue,
+                pickupBio: "Bring own container",
+                personalAllergens: ["ถั่วลิสง", "นม"],
+                selectedCityId: PilotCity.bangkok.id,
+                selectedZoneId: "silom"
+            )
+        )
+        _ = try await engine1.submitIdentityVerification(
+            SubmitIdentityVerificationInput(
+                legalFullName: "Alice Bangkok",
+                phoneNumber: "089-111-2222",
+                phoneOTPVerified: true,
+                documentType: .thaiNationalId,
+                documentLastFourDigits: "1234",
+                selfieAttached: true,
+                acceptedPDPAConsent: true,
+                personalAllergens: ["ถั่วลิสง", "นม"]
+            )
+        )
+        let passA = try await engine1.createReservation(
+            listingId: "list_mangostickyrice",
+            quantity: 1,
+            requestId: "req_alice_001"
+        )
+        try await engine1.signOut()
+
+        let bob = try await engine1.signUp(
+            displayName: "Bob Siam",
+            email: "bob@example.com",
+            password: "BobPassword88#",
+            consentVersion: PilotPolicy.consentVersion
+        )
+        _ = try await engine1.updateSeekerProfile(
+            UpdateSeekerProfileInput(
+                displayName: "Bob Siam",
+                phoneNumber: "089-333-4444",
+                avatarPresetId: SeekerAvatarPreset.sun.rawValue,
+                pickupBio: nil,
+                personalAllergens: ["กุ้ง / สัตว์มีเปลือก"],
+                selectedCityId: PilotCity.bangkok.id,
+                selectedZoneId: "pathumwan"
+            )
+        )
+        let passB = try await engine1.createReservation(
+            listingId: "list_krapow",
+            quantity: 1,
+            requestId: "req_bob_001"
+        )
+        try await engine1.signOut()
+
+        // --- App Session 2 (Simulated Cold Restart): Verify registered login, wrong password rejection & data linkage ---
+        let engine2 = InMemoryFoodLoopEngine(seedBangkokPilotData: true, persistence: vault)
+
+        // Wrong password must be rejected
+        do {
+            _ = try await engine2.signIn(email: "alice@example.com", password: "NotAlicePassword")
+            XCTFail("Expected wrong password rejection")
+        } catch {}
+
+        // Alice logs in with the exact password she created during registration
+        let signedInAlice = try await engine2.signIn(email: "ALICE@example.com", password: "AliceSecret99!")
+        XCTAssertEqual(signedInAlice.id, alice.id)
+        XCTAssertEqual(signedInAlice.selectedZoneId, "silom")
+        XCTAssertTrue(signedInAlice.identity.isVerified)
+        XCTAssertEqual(signedInAlice.personalAllergens, ["ถั่วลิสง", "นม"])
+
+        // Reservation ownership & token isolation: Alice only sees passA and cannot access Bob's token
+        var aliceReservations: [Reservation] = []
+        for try await list in engine2.observeMyReservations(seekerUid: alice.id) {
+            aliceReservations = list
+            break
+        }
+        XCTAssertTrue(aliceReservations.contains(where: { $0.id == passA.reservation.id }))
+        XCTAssertFalse(aliceReservations.contains(where: { $0.id == passB.reservation.id }))
+        let aliceOwnToken = await engine2.cachedPickupToken(for: passA.reservation.id)
+        let bobTokenFromAlice = await engine2.cachedPickupToken(for: passB.reservation.id)
+        XCTAssertEqual(aliceOwnToken, passA.rawPickupToken)
+        XCTAssertNil(bobTokenFromAlice, "Alice must never be able to read Bob's pickup QR token")
+
+        // Password change invalidates old password and persists new password across next restart
+        try await engine2.changePassword(currentPassword: "AliceSecret99!", newPassword: "NewAlicePass2026!")
+        try await engine2.signOut()
+
+        // --- App Session 3 (Cold Restart After Password Change) ---
+        let engine3 = InMemoryFoodLoopEngine(seedBangkokPilotData: true, persistence: vault)
+        do {
+            _ = try await engine3.signIn(email: "alice@example.com", password: "AliceSecret99!")
+            XCTFail("Old password must fail after password change")
+        } catch {}
+        let aliceWithNewPass = try await engine3.signIn(email: "alice@example.com", password: "NewAlicePass2026!")
+        XCTAssertEqual(aliceWithNewPass.id, alice.id)
+
+        // Bob logs in with his own password and gets strictly his own data
+        let signedInBob = try await engine3.signIn(email: "bob@example.com", password: "BobPassword88#")
+        XCTAssertEqual(signedInBob.id, bob.id)
+        XCTAssertEqual(signedInBob.personalAllergens, ["กุ้ง / สัตว์มีเปลือก"])
+        XCTAssertFalse(signedInBob.identity.isVerified)
+
+        // --- Per-User Local Stores Isolation (Favorites, Offline QR Cache, PromptPay History) ---
+        let suiteName = "com.foodloop.test.isolation.\(UUID().uuidString)"
+        let testDefaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { testDefaults.removePersistentDomain(forName: suiteName) }
+
+        let favorites = FavoritesStore(defaults: testDefaults, activeUserId: alice.id)
+        favorites.toggle("list_mangostickyrice")
+        XCTAssertTrue(favorites.isFavorite("list_mangostickyrice"))
+
+        favorites.switchUser(uid: bob.id)
+        XCTAssertFalse(favorites.isFavorite("list_mangostickyrice"), "Bob must not see Alice's favorites")
+        favorites.toggle("list_krapow")
+        XCTAssertTrue(favorites.isFavorite("list_krapow"))
+
+        favorites.switchUser(uid: alice.id)
+        XCTAssertTrue(favorites.isFavorite("list_mangostickyrice"))
+        XCTAssertFalse(favorites.isFavorite("list_krapow"), "Alice must not see Bob's favorites")
+
+        let qrCache = OfflinePickupPassCache(defaults: testDefaults, activeUserId: alice.id)
+        qrCache.save(pass: passA)
+        XCTAssertEqual(qrCache.activePasses().count, 1)
+
+        qrCache.switchUser(uid: bob.id)
+        XCTAssertTrue(qrCache.activePasses().isEmpty, "Bob must not see Alice's cached QR passes")
+        qrCache.save(pass: passB)
+        XCTAssertEqual(qrCache.activePasses().map(\.reservationId), [passB.reservation.id])
+
+        qrCache.switchUser(uid: alice.id)
+        XCTAssertEqual(qrCache.activePasses().map(\.reservationId), [passA.reservation.id])
+
+        // PromptPay transactions strictly linked by seekerUid and persisted across restart
+        let payMgr1 = PromptPayPaymentManager(seedPilotTransactions: false, defaults: testDefaults)
+        let krapowListing = try await engine3.fetchListing(id: "list_krapow")
+        let bobTx = payMgr1.createPendingCheckout(listing: krapowListing, quantity: 1, seekerUid: bob.id)
+        payMgr1.confirmSimulatedPayment(transactionId: bobTx.id, bank: .kPlus, reservation: passB.reservation)
+
+        let payMgr2 = PromptPayPaymentManager(seedPilotTransactions: false, defaults: testDefaults)
+        XCTAssertEqual(payMgr2.seekerTransactions(uid: bob.id).count, 1)
+        XCTAssertTrue(payMgr2.seekerTransactions(uid: alice.id).isEmpty)
+    }
+
+    @MainActor
+    func testRealityKitGrowthTiersAndShareableImpactCardRenderer() throws {
+        // 1. Verify evidence-based growth tier progression & milestone math
+        XCTAssertEqual(EcoHabitatGrowthTier.tier(for: 0), .sproutingSeed)
+        XCTAssertEqual(EcoHabitatGrowthTier.tier(for: 9), .sproutingSeed)
+        XCTAssertEqual(EcoHabitatGrowthTier.tier(for: 10), .communityGrove)
+        XCTAssertEqual(EcoHabitatGrowthTier.tier(for: 44), .thrivingCanopy)
+        XCTAssertEqual(EcoHabitatGrowthTier.tier(for: 502), .bangkokSanctuary)
+
+        let groveProgress = EcoHabitatGrowthTier.milestoneProgress(for: 25)
+        XCTAssertEqual(groveProgress.current, .communityGrove)
+        XCTAssertEqual(groveProgress.next, .thrivingCanopy)
+        XCTAssertEqual(groveProgress.remainingToNext, 15)
+        XCTAssertEqual(groveProgress.progress, 0.5, accuracy: 0.001)
+
+        let maxProgress = EcoHabitatGrowthTier.milestoneProgress(for: 502)
+        XCTAssertEqual(maxProgress.current, .bangkokSanctuary)
+        XCTAssertNil(maxProgress.next)
+        XCTAssertEqual(maxProgress.progress, 1.0, accuracy: 0.001)
+        XCTAssertEqual(maxProgress.remainingToNext, 0)
+
+        // 2. Verify high-res Shareable Impact Card rendering via SwiftUI ImageRenderer (Feed 4:5 & Story 9:16)
+        let payload = ShareableImpactCardPayload(
+            displayTitle: "Krua Jai Dee Kitchen (Bangkok)",
+            scopeBadgeTh: "ร้านค้าพันธมิตรยืนยันจริง",
+            scopeBadgeEn: "Verified Partner Store",
+            totalUnits: 44,
+            freeUnits: 18,
+            discountedUnits: 26,
+            completedPickups: 32,
+            activeProvidersCount: 0
+        )
+        XCTAssertEqual(payload.growthTier, .thrivingCanopy)
+        XCTAssertTrue(payload.shareCaptionText.contains("44"))
+        XCTAssertFalse(payload.shareCaptionText.contains("CO₂"), "Evidence-based rule: must never claim unverified CO2 savings")
+
+        let feedImage = try XCTUnwrap(
+            ImpactCardImageRenderer.render(payload: payload, theme: .emeraldForest, aspect: .feed4x5, scale: 2.0)
+        )
+        XCTAssertEqual(feedImage.size.width, ImpactCardAspect.feed4x5.canvasSize.width, accuracy: 1.0)
+        XCTAssertEqual(feedImage.size.height, ImpactCardAspect.feed4x5.canvasSize.height, accuracy: 1.0)
+
+        let storyImage = try XCTUnwrap(
+            ImpactCardImageRenderer.render(payload: payload, theme: .sunlitCream, aspect: .story9x16, scale: 2.0)
+        )
+        XCTAssertEqual(storyImage.size.width, ImpactCardAspect.story9x16.canvasSize.width, accuracy: 1.0)
+        XCTAssertEqual(storyImage.size.height, ImpactCardAspect.story9x16.canvasSize.height, accuracy: 1.0)
+    }
+
+    @MainActor
+    func testPickupLiveActivityLifecycleDeepLinkAndBilingualSync() async throws {
+        let now = Date()
+        let reservation = Reservation(
+            id: "res_live_activity_001",
+            referenceCode: "FL-7721",
+            listingId: "listing_live_001",
+            listingTitle: "ข้าวผัดกะเพราไก่ไข่ดาว",
+            providerId: "prov_bkk_01",
+            providerOwnerUid: "merchant_uid_01",
+            providerName: "ร้านครัวใจดี (สาขากรุงเทพฯ)",
+            pickupAddress: "สยามสแควร์ ปทุมวัน กรุงเทพฯ",
+            pickupInstructions: "เคาน์เตอร์รับอาหาร FoodLoop ชั้น 1",
+            seekerUid: "seeker_uid_01",
+            quantity: 2,
+            status: .confirmed,
+            priceMode: .free,
+            amountDueSatang: 0,
+            pickupStartAt: now.addingTimeInterval(-300),
+            pickupEndAt: now.addingTimeInterval(24 * 60),
+            requestId: "req_live_001",
+            cancellationReason: nil,
+            stockReturned: false,
+            createdAt: now,
+            pickedUpAt: nil
+        )
+
+        // 1. Deep link round-trip & safety checks
+        let attributes = PickupLiveActivityManager.makeAttributes(for: reservation)
+        XCTAssertEqual(attributes.reservationId, reservation.id)
+        XCTAssertEqual(attributes.referenceCode, "FL-7721")
+        XCTAssertTrue(attributes.isFreeMeal)
+        XCTAssertEqual(attributes.quantity, 2)
+        XCTAssertEqual(
+            PickupLiveActivityManager.parseDeepLinkReservationId(from: attributes.deepLinkURL),
+            reservation.id
+        )
+        XCTAssertNil(
+            PickupLiveActivityManager.parseDeepLinkReservationId(from: URL(string: "https://example.com/pickup?reservationId=abc")!)
+        )
+        XCTAssertNotNil(attributes.safeCountdownRange(referenceDate: now))
+        XCTAssertFalse(attributes.isUrgentWindow(referenceDate: now))
+        XCTAssertTrue(attributes.isUrgentWindow(referenceDate: reservation.pickupEndAt.addingTimeInterval(-600)))
+        XCTAssertNil(attributes.safeCountdownRange(referenceDate: reservation.pickupEndAt.addingTimeInterval(10)))
+
+        // 2. Start, stage progression, bilingual TH ↔ EN refresh, handover, and cleanup
+        let originalLanguage = FoodLoopLanguageManager.shared.language
+        defer { FoodLoopLanguageManager.shared.set(originalLanguage) }
+        FoodLoopLanguageManager.shared.set(.thai)
+
+        let manager = PickupLiveActivityManager(useSystemActivityKit: false)
+        let startedResult = await manager.startOrUpdate(for: reservation, stage: .orderReceived, etaMinutes: 6, now: now)
+        let started = try XCTUnwrap(startedResult)
+        XCTAssertTrue(manager.isTracking(reservationId: reservation.id))
+        XCTAssertEqual(started.state.stage, .orderReceived)
+        XCTAssertEqual(started.state.listingTitle, "ข้าวผัดกะเพราไก่ไข่ดาว")
+        XCTAssertEqual(started.state.etaMinutes, 6)
+        XCTAssertTrue(started.state.isThai)
+
+        await manager.syncStage(.readyAtCounter, for: reservation.id, now: now.addingTimeInterval(120))
+        let readySnap = try XCTUnwrap(manager.trackedSnapshot(for: reservation.id))
+        XCTAssertEqual(readySnap.state.stage, .readyAtCounter)
+        XCTAssertEqual(readySnap.state.progressFraction, 0.90, accuracy: 0.001)
+
+        // Bilingual refresh to English should immediately translate dish & store in Live Activity ContentState
+        FoodLoopLanguageManager.shared.set(.english)
+        await manager.refreshLanguageForActiveTrackers(now: now.addingTimeInterval(180))
+        let enSnap = try XCTUnwrap(manager.trackedSnapshot(for: reservation.id))
+        XCTAssertFalse(enSnap.state.isThai)
+        XCTAssertEqual(enSnap.state.listingTitle, "Basil Stir-Fry Chicken & Fried Egg")
+        XCTAssertEqual(enSnap.state.providerName, "Krua Jai Dee Kitchen (Bangkok)")
+
+        // Merchant QR handover transitions Live Activity to completed state and dismisses active tracking
+        await manager.markPickedUp(reservationId: reservation.id, now: now.addingTimeInterval(300))
+        let completedSnap = try XCTUnwrap(manager.trackedSnapshot(for: reservation.id))
+        XCTAssertTrue(completedSnap.state.isCompleted)
+        XCTAssertEqual(completedSnap.state.stage, .handedOver)
+        XCTAssertEqual(completedSnap.state.status, .pickedUp)
+        XCTAssertFalse(manager.isTracking(reservationId: reservation.id), "Completed pickup must dismiss active tracking")
+        XCTAssertEqual(manager.activeTrackedCount, 0)
+
+        // Ending activity removes active tracking cleanly
+        await manager.endActivity(forReservationId: reservation.id, finalStatus: .cancelled, immediate: true)
+        XCTAssertFalse(manager.isTracking(reservationId: reservation.id))
+        XCTAssertEqual(manager.activeTrackedCount, 0)
+    }
+
+    @MainActor
+    func testSmartLeaveNowLateRiskAndIndividualDishCareGuides() async throws {
+        let now = Date()
+
+        func makeRes(startOffsetMin: Double, endOffsetMin: Double, title: String = "ชอร์ตเค้กสตรอว์เบอร์รีครีมสดญี่ปุ่น") -> Reservation {
+            Reservation(
+                id: "res_smart_\(Int(endOffsetMin))",
+                referenceCode: "FL-9021",
+                listingId: "list_cake",
+                listingTitle: title,
+                providerId: "prov_01",
+                providerOwnerUid: "owner_01",
+                providerName: "สามย่าน บัตเตอร์เบค",
+                pickupAddress: "สามย่านมิตรทาวน์ ชั้น B1",
+                pickupInstructions: "เคาน์เตอร์เบเกอรี่ฝั่ง MRT สามย่าน",
+                seekerUid: "seeker_01",
+                quantity: 1,
+                status: .confirmed,
+                priceMode: .discounted,
+                amountDueSatang: 6500,
+                pickupStartAt: now.addingTimeInterval(startOffsetMin * 60),
+                pickupEndAt: now.addingTimeInterval(endOffsetMin * 60),
+                requestId: "req_smart",
+                cancellationReason: nil,
+                stockReturned: false,
+                createdAt: now,
+                pickedUpAt: nil
+            )
+        }
+
+        // 1. Smart Leave Now: Plenty of time + kitchen still preparing -> .onTrack with future leave alert
+        let walk6Min = PickupTravelEstimate(distanceMeters: 420) // 6 min walk
+        let relaxedRes = makeRes(startOffsetMin: 15, endOffsetMin: 75)
+        let onTrackPlan = SmartPickupAssistantEngine.makeLeaveNowPlan(
+            reservation: relaxedRes,
+            stage: .orderReceived,
+            travelEstimate: walk6Min,
+            now: now
+        )
+        XCTAssertEqual(onTrackPlan.urgency, .onTrack)
+        XCTAssertFalse(onTrackPlan.isAtRiskOfMissing)
+        XCTAssertFalse(onTrackPlan.shouldShowReleasePrompt)
+        XCTAssertNotNil(onTrackPlan.leaveNowAlertDate)
+        XCTAssertNotNil(onTrackPlan.proactiveLateCheckAlertDate)
+
+        // 2. Smart Leave Now: Tight window (11 min left, 6 min walk + 5 min buffer = 0 slack) -> .atRisk + shows release prompt
+        let tightRes = makeRes(startOffsetMin: -20, endOffsetMin: 11)
+        let atRiskPlan = SmartPickupAssistantEngine.makeLeaveNowPlan(
+            reservation: tightRes,
+            stage: .readyAtCounter,
+            travelEstimate: walk6Min,
+            now: now
+        )
+        XCTAssertEqual(atRiskPlan.urgency, .atRisk)
+        XCTAssertTrue(atRiskPlan.isAtRiskOfMissing)
+        XCTAssertTrue(atRiskPlan.shouldShowReleasePrompt)
+
+        // 3. Proactive Notification scheduling registers departure + late-check reminders cleanly
+        let suiteName = "foodloop.unit.smart.leave.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let notifier = PickupNotificationManager(defaults: defaults)
+        let scheduledCount = await notifier.scheduleSmartDepartureAndLateCheckAlerts(
+            for: relaxedRes,
+            plan: onTrackPlan,
+            now: now
+        )
+        XCTAssertEqual(scheduledCount, 2)
+        XCTAssertTrue(notifier.hasActiveReminder(forReservationId: relaxedRes.id))
+
+        // 4. Individual Dish Storage & Reheating Guides (tailored per dish + T-12 allergen safety guardrail)
+        let cakeGuide = SmartPickupAssistantEngine.makeDishCareGuide(
+            listingTitle: "ชอร์ตเค้กสตรอว์เบอร์รีครีมสดญี่ปุ่น",
+            category: .bakery,
+            storageMethod: .chilledBelow5C
+        )
+        XCTAssertEqual(cakeGuide.archetype, .chilledCreamCake)
+        XCTAssertFalse(cakeGuide.needsReheating)
+        XCTAssertTrue(cakeGuide.reheatInstructionEn.lowercased().contains("chilled"))
+
+        let croissantGuide = SmartPickupAssistantEngine.makeDishCareGuide(
+            listingTitle: "ครัวซองต์เนยสดอบใหม่ (ชุด 2 ชิ้น)",
+            category: .bakery,
+            storageMethod: .ambientSealed
+        )
+        XCTAssertEqual(croissantGuide.archetype, .flakyBakery)
+        XCTAssertTrue(croissantGuide.needsReheating)
+        XCTAssertTrue(croissantGuide.reheatInstructionEn.contains("160°C"))
+
+        let krapowGuide = SmartPickupAssistantEngine.makeDishCareGuide(
+            listingTitle: "ข้าวผัดกะเพราไก่ไข่ดาว",
+            category: .cookedMeal,
+            storageMethod: .hotAbove63C,
+            allergenUnknown: true
+        )
+        XCTAssertEqual(krapowGuide.archetype, .hotThaiRiceMeal)
+        XCTAssertTrue(krapowGuide.needsReheating)
+        XCTAssertNotNil(krapowGuide.safetyNoteTh)
+        XCTAssertNotNil(krapowGuide.safetyNoteEn)
+
+        let mangoGuide = SmartPickupAssistantEngine.makeDishCareGuide(
+            listingTitle: "ข้าวเหนียวมะม่วง",
+            category: .bakery,
+            storageMethod: .chilledBelow5C
+        )
+        XCTAssertEqual(mangoGuide.archetype, .mangoStickyRice)
+        XCTAssertTrue(mangoGuide.reheatInstructionTh.contains("ข้าวเหนียว"))
+    }
+
+    @MainActor
+    func testMerchantVisionOCRSafetyScanAndPeakBatchAdvancementWithUndo() async throws {
+        // 1. Real On-Device Apple Vision OCR Temperature & Packaging Seal Verification (Step 3)
+        let hotPassImage = SmartFoodSafetyVisionScanner.makeThermometerAndSealLabelImage(
+            storageMethod: .hotAbove63C,
+            referenceCode: "#FL20261123-0041",
+            simulateOutOfRange: false
+        )
+        let hotPass = await SmartFoodSafetyVisionScanner.analyze(
+            image: hotPassImage,
+            storageMethod: .hotAbove63C
+        )
+        XCTAssertTrue(hotPass.overallPassed, "Compliant hot meal (68.5°C + FoodLoop seal) must pass Vision OCR")
+        XCTAssertEqual(hotPass.verdict, .passed)
+        XCTAssertTrue(hotPass.temperaturePassed)
+        XCTAssertTrue(hotPass.sealDetected)
+        let hotTemp = try XCTUnwrap(hotPass.detectedTemperatureCelsius)
+        XCTAssertGreaterThanOrEqual(hotTemp, 63.0)
+
+        let hotFailImage = SmartFoodSafetyVisionScanner.makeThermometerAndSealLabelImage(
+            storageMethod: .hotAbove63C,
+            referenceCode: "#FL20261123-0041",
+            simulateOutOfRange: true
+        )
+        let hotFail = await SmartFoodSafetyVisionScanner.analyze(
+            image: hotFailImage,
+            storageMethod: .hotAbove63C
+        )
+        XCTAssertFalse(hotFail.overallPassed, "Danger-zone hot meal (51.4°C) must be rejected by Vision OCR")
+        XCTAssertEqual(hotFail.verdict, .temperatureOutOfRange)
+        XCTAssertFalse(hotFail.temperaturePassed)
+
+        let chilledImage = SmartFoodSafetyVisionScanner.makeThermometerAndSealLabelImage(
+            storageMethod: .chilledBelow5C,
+            referenceCode: "#FL20261123-0034",
+            simulateOutOfRange: false
+        )
+        let chilledPass = await SmartFoodSafetyVisionScanner.analyze(
+            image: chilledImage,
+            storageMethod: .chilledBelow5C
+        )
+        XCTAssertTrue(chilledPass.overallPassed, "Compliant chilled item (3.8°C + FoodLoop seal) must pass")
+        XCTAssertLessThanOrEqual(try XCTUnwrap(chilledPass.detectedTemperatureCelsius), 5.0)
+
+        // 2. Deterministic Fahrenheit conversion & broken-seal safety rejection
+        let fahrenheitPass = SmartFoodSafetyVisionScanner.evaluateSafety(
+            from: ["CORE TEMP 155.0 °F", "FOODLOOP SAFETY SEAL", "SEALED INTACT"],
+            rectangleCount: 1,
+            storageMethod: .hotAbove63C
+        )
+        XCTAssertTrue(fahrenheitPass.overallPassed)
+        XCTAssertEqual(fahrenheitPass.originalUnitSymbol, "°F")
+        XCTAssertGreaterThanOrEqual(try XCTUnwrap(fahrenheitPass.detectedTemperatureCelsius), 68.0)
+
+        let brokenSealReject = SmartFoodSafetyVisionScanner.evaluateSafety(
+            from: ["68.5 °C", "SEAL BROKEN / ฉีกขาด"],
+            rectangleCount: 1,
+            storageMethod: .hotAbove63C
+        )
+        XCTAssertFalse(brokenSealReject.overallPassed, "Broken packaging seal must fail even when temperature is compliant")
+        XCTAssertEqual(brokenSealReject.verdict, .sealNotDetected)
+        XCTAssertFalse(brokenSealReject.sealDetected)
+
+        // 3. Peak-Hour KDS Batch Advancement, Stage Sweep, Vision Store Sync & 1-Tap Undo
+        let engine = InMemoryFoodLoopEngine(seedBangkokPilotData: true)
+        let deps = FoodLoopDependencies(
+            authRepository: engine,
+            providerRepository: engine,
+            listingRepository: engine,
+            reservationRepository: engine,
+            impactRepository: engine,
+            reportRepository: engine,
+            isUsingLocalPilotEngine: true
+        )
+        let vm = ProviderWorkspaceViewModel(dependencies: deps)
+        let simStore = FoodPreparationSimulationStore()
+
+        let suiteName = "com.foodloop.tests.batch.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let notifier = PickupNotificationManager(defaults: defaults)
+
+        let merchant = try await engine.signIn(email: "merchant@foodloop.app", password: "foodloop123")
+        let observeTask = Task {
+            await vm.observeWorkspace(ownerUid: merchant.id, providerId: "prov_kruajaidee")
+        }
+        try? await Task.sleep(for: .milliseconds(150))
+        observeTask.cancel()
+
+        // Pilot seed includes 4 active peak-hour confirmed reservations for prov_kruajaidee
+        XCTAssertGreaterThanOrEqual(vm.pendingReservations.count, 4)
+
+        let res1 = try XCTUnwrap(vm.pendingReservations.first(where: { $0.id == "res_demo_001" }))
+        let res2 = try XCTUnwrap(vm.pendingReservations.first(where: { $0.id == "res_demo_kds_002" }))
+        let res3 = try XCTUnwrap(vm.pendingReservations.first(where: { $0.id == "res_demo_kds_003" }))
+        let res4 = try XCTUnwrap(vm.pendingReservations.first(where: { $0.id == "res_demo_kds_004" }))
+
+        // Vision OCR safety check auto-promotes preparing order -> Step 3 (.safetyCheckedAndPacked)
+        simStore.setStage(.preparingInKitchen, for: res1.id)
+        simStore.recordSafetyCheck(chilledPass, for: res1.id, advanceToSafetyStageIfEarlier: true)
+        XCTAssertEqual(simStore.stage(for: res1), .safetyCheckedAndPacked)
+        XCTAssertEqual(simStore.safetyCheck(for: res1.id)?.verdict, .passed)
+
+        // Stage heterogeneous tickets across steps 1, 2, and 3
+        simStore.setStage(.orderReceived, for: res3.id)
+        simStore.setStage(.preparingInKitchen, for: res2.id)
+        simStore.setStage(.safetyCheckedAndPacked, for: res4.id)
+
+        // Multi-select Batch Advance (+1 stage each simultaneously, never bypassing QR handover)
+        let stepAdvance = await vm.batchAdvanceKDSOrders(
+            reservationIds: [res2.id, res3.id, res4.id],
+            targetStage: nil,
+            simStore: simStore,
+            notificationManager: notifier
+        )
+        XCTAssertEqual(stepAdvance.updatedCount, 3)
+        XCTAssertEqual(stepAdvance.notifiedReadyCount, 1, "Only res4 moved into .readyAtCounter")
+        XCTAssertEqual(simStore.stage(for: res3), .preparingInKitchen)
+        XCTAssertEqual(simStore.stage(for: res2), .safetyCheckedAndPacked)
+        XCTAssertEqual(simStore.stage(for: res4), .readyAtCounter)
+
+        // 1-Tap Undo reverts all 3 orders cleanly to their exact prior stages
+        let reverted = vm.undoLastBatchAdvancement(simStore: simStore)
+        XCTAssertEqual(reverted, 3)
+        XCTAssertEqual(simStore.stage(for: res3), .orderReceived)
+        XCTAssertEqual(simStore.stage(for: res2), .preparingInKitchen)
+        XCTAssertEqual(simStore.stage(for: res4), .safetyCheckedAndPacked)
+
+        // Stage-lane sweep: mark all safety-checked orders ready simultaneously
+        let sweep = await vm.batchAdvanceStageGroup(
+            from: .safetyCheckedAndPacked,
+            to: .readyAtCounter,
+            simStore: simStore,
+            notificationManager: notifier
+        )
+        XCTAssertEqual(sweep.updatedCount, 2, "Both res1 and res4 were in .safetyCheckedAndPacked")
+        XCTAssertEqual(sweep.notifiedReadyCount, 2)
+        XCTAssertEqual(simStore.stage(for: res1), .readyAtCounter)
+        XCTAssertEqual(simStore.stage(for: res4), .readyAtCounter)
+    }
+
+    @MainActor
+    func testDietaryFiltersFollowWaitlistBYOCRatingsAutoDropsMarkdownNoShowAndESGExport() async throws {
+        let now = Date()
+        let suiteName = "com.foodloop.tests.growth.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        // 1. DietaryTag inference respects T-12 (never marks undisclosed mixed boxes Halal/Vegan)
+        let engine = InMemoryFoodLoopEngine(seedBangkokPilotData: true)
+        let mango = try await engine.fetchListing(id: "list_mangostickyrice")
+        let mangoTags = DietaryTag.inferredTags(for: mango)
+        XCTAssertTrue(mangoTags.contains(.vegetarian))
+        XCTAssertTrue(mangoTags.contains(.veganJay))
+        XCTAssertTrue(mangoTags.contains(.halal))
+
+        let mysteryListing = FoodListing(
+            id: "list_mystery_t12",
+            providerId: "prov_kruajaidee",
+            providerOwnerUid: "demo_merchant",
+            providerName: "ร้านครัวใจดี",
+            cityId: "bangkok",
+            zoneId: "pathumwan",
+            pickupAddress: "123 ถนนพระราม 1",
+            pickupInstructions: "รับที่เคาน์เตอร์",
+            coordinate: GeoCoordinate(latitude: 13.7465, longitude: 100.5347),
+            title: "ถุงสุ่มอาหารส่วนเกิน",
+            description: "รวมเมนูสุ่มประจำวัน",
+            category: .mixedBox,
+            imagePaths: [],
+            priceMode: .discounted,
+            originalPriceSatang: 12000,
+            offerPriceSatang: 5900,
+            totalQuantity: 3,
+            availableQuantity: 3,
+            pickedUpQuantity: 0,
+            preparedAt: now.addingTimeInterval(-30 * 60),
+            pickupStartAt: now,
+            pickupEndAt: now.addingTimeInterval(25 * 60),
+            storageMethod: .ambientSealed,
+            storageAttestation: true,
+            allergenDisclosure: [],
+            allergenUnknown: true,
+            status: .published,
+            createdAt: now
+        )
+        XCTAssertTrue(DietaryTag.inferredTags(for: mysteryListing).isEmpty, "T-12: undisclosed mystery box must never claim Halal/Vegan")
+
+        // 2. Follow stores, Waitlist alerts, BYOC tracking, 2-tap ratings & Zero-PII presets
+        let engStore = DinerEngagementStore(defaults: defaults, activeUserId: "seeker_a")
+        XCTAssertTrue(engStore.toggleFollow(providerId: "prov_kruajaidee"))
+        XCTAssertTrue(engStore.isFollowing(providerId: "prov_kruajaidee"))
+        XCTAssertTrue(engStore.toggleWaitlist(listingId: "list_krapow"))
+        XCTAssertTrue(engStore.isWaitlisted(listingId: "list_krapow"))
+
+        engStore.setBYOC(true, forReservationId: "res_byoc_01")
+        XCTAssertTrue(engStore.isBYOC(reservationId: "res_byoc_01"))
+
+        let baseTrust = engStore.storeTrustSummary(forProviderId: "prov_kruajaidee")
+        _ = engStore.submitRating(reservationId: "res_byoc_01", providerId: "prov_kruajaidee", stars: 5, tags: [.fresh, .friendly])
+        let updatedTrust = engStore.storeTrustSummary(forProviderId: "prov_kruajaidee")
+        XCTAssertEqual(updatedTrust.reviewCount, baseTrust.reviewCount + 1)
+
+        let preset = engStore.sendPresetUpdate(forReservationId: "res_byoc_01", preset: .useFrontEntrance)
+        XCTAssertEqual(engStore.latestPresetUpdate(forReservationId: "res_byoc_01")?.preset, preset.preset)
+
+        // Per-user isolation for followed stores & waitlists
+        engStore.switchUser(uid: "seeker_b")
+        XCTAssertFalse(engStore.isWaitlisted(listingId: "list_krapow"))
+
+        // 3. Last-Hour Smart Auto-Markdown (30 min before close -> -60% with floor; final 15 min -> Free ฿0)
+        let autoStore = MerchantAutomationStore(defaults: defaults)
+        autoStore.updateMarkdownConfig(
+            AutoMarkdownConfig(
+                isEnabled: true,
+                triggerMinutesBeforeClose: 30,
+                targetDiscountPercent: 60,
+                minimumFloorSatang: 1500,
+                switchToFreeInFinal15Min: true
+            ),
+            for: "prov_kruajaidee"
+        )
+        let clearance = try XCTUnwrap(autoStore.clearanceOffer(for: mysteryListing, now: now))
+        XCTAssertFalse(clearance.isFreeClearance)
+        XCTAssertLessThan(clearance.clearanceOfferSatang, mysteryListing.offerPriceSatang)
+        XCTAssertGreaterThanOrEqual(clearance.clearanceOfferSatang, 1500)
+
+        let finalCall = try XCTUnwrap(autoStore.clearanceOffer(for: mysteryListing, now: now.addingTimeInterval(15 * 60)))
+        XCTAssertTrue(finalCall.isFreeClearance)
+        XCTAssertEqual(finalCall.clearanceOfferSatang, 0)
+
+        // 4. Scheduled Recurring Drop trigger, 1-Tap No-Show Relist, and ESG CSV export
+        let deps = FoodLoopDependencies(
+            authRepository: engine,
+            providerRepository: engine,
+            listingRepository: engine,
+            reservationRepository: engine,
+            impactRepository: engine,
+            reportRepository: engine,
+            isUsingLocalPilotEngine: true
+        )
+        let vm = ProviderWorkspaceViewModel(dependencies: deps)
+        let simStore = FoodPreparationSimulationStore()
+        let notifier = PickupNotificationManager(defaults: defaults)
+
+        let merchant = try await engine.signIn(email: "merchant@foodloop.app", password: "foodloop123")
+        let observeTask = Task {
+            await vm.observeWorkspace(ownerUid: merchant.id, providerId: "prov_kruajaidee")
+        }
+        try? await Task.sleep(for: .milliseconds(140))
+        observeTask.cancel()
+
+        let sched = try XCTUnwrap(autoStore.schedules(for: "prov_kruajaidee").first)
+        let dropped = try await vm.triggerRecurringDrop(
+            sched,
+            providerName: "ร้านครัวใจดี",
+            automationStore: autoStore,
+            engagementStore: engStore,
+            notificationManager: notifier
+        )
+        XCTAssertEqual(dropped.title, sched.title)
+        XCTAssertEqual(dropped.totalQuantity, sched.quantity)
+
+        // Mark an existing confirmed reservation as No-Show & verify stock returns
+        let targetRes = try XCTUnwrap(vm.pendingReservations.first(where: { $0.id == "res_demo_kds_002" }))
+        let relisted = await vm.markNoShowAndRelist(
+            targetRes,
+            providerId: "prov_kruajaidee",
+            simStore: simStore,
+            engagementStore: engStore,
+            notificationManager: notifier
+        )
+        XCTAssertNotNil(relisted)
+        XCTAssertEqual(relisted?.status, .cancelledByProvider)
+
+        // Verify UTF-8 BOM Business & ESG CSV report content
+        let csv = MerchantAutomationStore.makeBusinessAndESGReportCSV(
+            providerName: "ร้านครัวใจดี",
+            listings: vm.listings,
+            reservations: vm.reservations,
+            impact: vm.impact,
+            simStore: simStore,
+            engagementStore: engStore,
+            generatedAt: now
+        )
+        XCTAssertTrue(csv.hasPrefix("\u{FEFF}"))
+        XCTAssertTrue(csv.contains("Verified Rescued Units (Total)"))
+        XCTAssertTrue(csv.contains("BYOC Zero-Plastic Containers Saved"))
+    }
+
+    @MainActor
+    func testEveryPartnerRestaurantExposesQueryableFullMenuAndFilters() async throws {
+        let engine = InMemoryFoodLoopEngine(seedBangkokPilotData: true)
+        let vm = DiscoveryViewModel(listingRepository: engine, providerRepository: engine)
+        await vm.loadProviders(cityId: PilotCity.bangkok.id)
+
+        XCTAssertGreaterThanOrEqual(vm.approvedProviders.count, 50, "All 50+ Bangkok partner restaurants must load")
+
+        // Every single approved partner restaurant MUST have at least 2 distinct menu dishes
+        for provider in vm.approvedProviders {
+            let fullMenu = vm.allListingsForProvider(provider.id)
+            XCTAssertGreaterThanOrEqual(
+                fullMenu.count,
+                2,
+                "Restaurant \(provider.name) (\(provider.id)) should expose a multi-dish menu"
+            )
+            XCTAssertTrue(
+                fullMenu.contains(where: { $0.isBookable() }),
+                "Restaurant \(provider.name) must have at least one bookable dish"
+            )
+        }
+
+        // Verify Samyan Butterbake (`prov_samyan_bake`) exposes available + free + sold-out waitlist menu items
+        let samyanMenu = vm.allListingsForProvider("prov_samyan_bake")
+        XCTAssertGreaterThanOrEqual(samyanMenu.count, 3)
+
+        let allSorted = RestaurantMenuCatalog.filter(listings: samyanMenu, tab: .all)
+        XCTAssertTrue(allSorted.first?.isBookable() == true, "Bookable dishes must sort ahead of sold-out items")
+        XCTAssertTrue(allSorted.last?.isBookable() == false, "Sold-out waitlist items must appear after bookable items")
+
+        let availableOnly = RestaurantMenuCatalog.filter(listings: samyanMenu, tab: .available)
+        XCTAssertTrue(availableOnly.allSatisfy { $0.isBookable() })
+        XCTAssertEqual(availableOnly.count, 2)
+
+        let freeOnly = RestaurantMenuCatalog.filter(listings: samyanMenu, tab: .free)
+        XCTAssertEqual(freeOnly.count, 1)
+        XCTAssertEqual(freeOnly.first?.priceMode, .free)
+
+        let discountedOnly = RestaurantMenuCatalog.filter(listings: samyanMenu, tab: .discounted)
+        XCTAssertEqual(discountedOnly.count, 2)
+
+        // Verify bilingual in-store menu search works in both Thai and English
+        let thSearch = RestaurantMenuCatalog.filter(listings: samyanMenu, searchQuery: "สตรอว์เบอร์รี")
+        XCTAssertEqual(thSearch.count, 1)
+        let enSearch = RestaurantMenuCatalog.filter(listings: samyanMenu, searchQuery: "matcha")
+        XCTAssertEqual(enSearch.count, 1)
+        XCTAssertEqual(enSearch.first?.id, "list_samyan_matcha_roll_soldout")
+    }
+
+    @MainActor
+    func testFederatedSocialSignInSupportsAppleGoogleAndLINEForDinersAndMerchants() async throws {
+        let engine = InMemoryFoodLoopEngine(seedBangkokPilotData: true)
+
+        // 1. First-time Google Sign-In creates a persisted Seeker profile
+        let googleUser = try await engine.signInWithSocialProvider(
+            provider: .google,
+            displayName: "คุณพลอย กรุงเทพฯ",
+            email: "ploy.bangkok@gmail.com",
+            preferMerchantWorkspace: false,
+            consentVersion: PilotPolicy.consentVersion
+        )
+        XCTAssertEqual(googleUser.role, .seeker)
+        XCTAssertEqual(googleUser.email, "ploy.bangkok@gmail.com")
+        XCTAssertTrue(googleUser.id.hasPrefix("social_google_"))
+
+        // 2. Returning Google Sign-In with same email preserves the exact same UID
+        let returningGoogle = try await engine.signInWithSocialProvider(
+            provider: .google,
+            displayName: "คุณพลอย อัปเดต",
+            email: "PLOY.BANGKOK@gmail.com",
+            preferMerchantWorkspace: false,
+            consentVersion: PilotPolicy.consentVersion
+        )
+        XCTAssertEqual(returningGoogle.id, googleUser.id)
+        XCTAssertEqual(returningGoogle.displayName, "คุณพลอย อัปเดต")
+
+        // 3. LINE & Apple Sign-In create isolated per-provider accounts
+        let lineUser = try await engine.signInWithSocialProvider(
+            provider: .line,
+            displayName: "พลอย · Bangkok",
+            email: "ploy.bkk@line.me",
+            preferMerchantWorkspace: false,
+            consentVersion: PilotPolicy.consentVersion
+        )
+        XCTAssertNotEqual(lineUser.id, googleUser.id)
+        XCTAssertTrue(lineUser.id.hasPrefix("social_line_"))
+
+        let appleMerchant = try await engine.signInWithSocialProvider(
+            provider: .apple,
+            displayName: "ร้านครัวใจดี",
+            email: "merchant.apple@foodloop.app",
+            preferMerchantWorkspace: true,
+            consentVersion: PilotPolicy.consentVersion
+        )
+        XCTAssertEqual(appleMerchant.role, .provider)
+        XCTAssertNotNil(appleMerchant.providerId)
+    }
+
+    @MainActor
+    func testPromotionsCatalogMatchesLiveDishesAcrossAllUserSegments() async throws {
+        let engine = InMemoryFoodLoopEngine(seedBangkokPilotData: true)
+        let vm = DiscoveryViewModel(listingRepository: engine, providerRepository: engine)
+        await vm.loadProviders(cityId: PilotCity.bangkok.id)
+
+        XCTAssertEqual(FoodLoopPromotionCatalog.bannerPromotions.count, 7, "Banner carousel should balance 5 offers + 2 feature highlights")
+        XCTAssertEqual(FoodLoopPromotionCatalog.allPromotions.count, 8)
+        XCTAssertTrue(FoodLoopPromotionCatalog.bannerPromotions.allSatisfy { !$0.bannerAssetName.isEmpty && !$0.headerActionTh.isEmpty && !$0.stickerBadgeTh.isEmpty && !$0.promoCodeBadge.isEmpty })
+        let distinctPosterStyles = Set(FoodLoopPromotionCatalog.bannerPromotions.map(\.posterStyle))
+        XCTAssertEqual(distinctPosterStyles.count, PromotionPosterStyle.allCases.count, "Carousel should showcase all 4 bespoke commercial poster styles")
+        XCTAssertTrue(FoodLoopPromotionCatalog.bannerPromotions.contains(where: { $0.action == .allStoresDirectory }))
+        XCTAssertTrue(FoodLoopPromotionCatalog.bannerPromotions.contains(where: { $0.action == .cityImpact3D }))
+        XCTAssertEqual(FoodLoopPromotionCatalog.allPromotions.last?.id, "promo_city_impact_3d", "3D Eco Garden promo should appear at the very bottom of the catalog")
+        XCTAssertEqual(FoodLoopPromotionCatalog.bannerPromotions.last?.id, "promo_city_impact_3d")
+
+        let impactPromo = try XCTUnwrap(FoodLoopPromotionCatalog.allPromotions.first(where: { $0.id == "promo_city_impact_3d" }))
+        let impactMetric = FoodLoopPromotionCatalog.liveBadgeMetric(
+            for: impactPromo,
+            in: vm.allCityListings,
+            partnerCount: vm.approvedProviders.count,
+            cityRescuedUnits: 502
+        )
+        XCTAssertTrue(impactMetric?.contains("502") == true)
+
+        for promo in FoodLoopPromotionCatalog.allPromotions {
+            let matches = FoodLoopPromotionCatalog.matchingListings(for: promo, in: vm.allCityListings)
+            XCTAssertFalse(
+                matches.isEmpty,
+                "Promotion \(promo.id) must match live bookable dishes in Bangkok inventory"
+            )
+            XCTAssertTrue(matches.allSatisfy { $0.isBookable() })
+        }
+
+        // Verify Free Community promo strictly matches free dishes and Deals promo strictly matches discounted dishes
+        let freePromo = try XCTUnwrap(FoodLoopPromotionCatalog.allPromotions.first(where: { $0.id == "promo_free_community" }))
+        let freeMatches = FoodLoopPromotionCatalog.matchingListings(for: freePromo, in: vm.allCityListings)
+        XCTAssertTrue(freeMatches.allSatisfy { $0.priceMode == .free })
+
+        let flashPromo = try XCTUnwrap(FoodLoopPromotionCatalog.allPromotions.first(where: { $0.id == "promo_last_hour_flash" }))
+        let flashMatches = FoodLoopPromotionCatalog.matchingListings(for: flashPromo, in: vm.allCityListings)
+        XCTAssertTrue(flashMatches.allSatisfy { $0.priceMode == .discounted })
+
+        // Verify bidirectional & seamless 3x ring carousel navigation (auto-advance forward & manual scroll back)
+        XCTAssertEqual(PromotionCarouselNavigator.nextIndex(after: 0, count: 7), 1)
+        XCTAssertEqual(PromotionCarouselNavigator.nextIndex(after: 6, count: 7), 0)
+        XCTAssertEqual(PromotionCarouselNavigator.previousIndex(before: 2, count: 7), 1)
+        XCTAssertEqual(PromotionCarouselNavigator.previousIndex(before: 0, count: 7), 6)
+
+        XCTAssertEqual(PromotionCarouselNavigator.loopSlotCount(for: 7), 21)
+        XCTAssertEqual(PromotionCarouselNavigator.initialSlot(forLogicalIndex: 0, count: 7), 7)
+        XCTAssertEqual(PromotionCarouselNavigator.initialSlot(forLogicalIndex: 2, count: 7), 9)
+        XCTAssertEqual(PromotionCarouselNavigator.logicalIndex(forSlot: 6, count: 7), 6)
+        XCTAssertEqual(PromotionCarouselNavigator.logicalIndex(forSlot: 14, count: 7), 0)
+        XCTAssertNil(PromotionCarouselNavigator.recenteredSlotIfNeeded(for: 7, count: 7))
+        XCTAssertEqual(PromotionCarouselNavigator.recenteredSlotIfNeeded(for: 14, count: 7), 7)
+        XCTAssertEqual(PromotionCarouselNavigator.recenteredSlotIfNeeded(for: 6, count: 7), 13)
+        XCTAssertEqual(PromotionCarouselNavigator.nearestSlot(from: 13, toLogicalIndex: 0, count: 7), 14)
+        XCTAssertEqual(PromotionCarouselNavigator.nearestSlot(from: 7, toLogicalIndex: 6, count: 7), 6)
+    }
+}

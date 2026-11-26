@@ -1,0 +1,52 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && request.auth.token.role == 'admin';
+    }
+
+    function isValidListingImage() {
+      return request.resource != null
+        && request.resource.size > 0
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType != null
+        && request.resource.contentType.matches('image/(jpeg|jpg|png|webp|heic)');
+    }
+
+    // Provider listing images uploaded strictly under owner's uid path
+    match /listings/{ownerUid}/{listingId}/{fileName} {
+      allow read: if true;
+      allow create, update: if isAuthenticated()
+        && request.auth.uid == ownerUid
+        && fileName.size() > 0
+        && fileName.size() <= 128
+        && !fileName.matches('.*\\.(exe|sh|js|html|svg|php|py|bin)$')
+        && isValidListingImage();
+      allow delete: if isAuthenticated()
+        && (request.auth.uid == ownerUid || isAdmin());
+    }
+
+    // Provider store avatars uploaded strictly under owner's uid path
+    match /providers/{ownerUid}/{fileName} {
+      allow read: if true;
+      allow create, update: if isAuthenticated()
+        && request.auth.uid == ownerUid
+        && fileName.size() > 0
+        && fileName.size() <= 128
+        && !fileName.matches('.*\\.(exe|sh|js|html|svg|php|py|bin)$')
+        && isValidListingImage();
+      allow delete: if isAuthenticated()
+        && (request.auth.uid == ownerUid || isAdmin());
+    }
+
+    // Deny everything else by default
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

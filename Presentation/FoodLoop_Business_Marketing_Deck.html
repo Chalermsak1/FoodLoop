@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>FoodLoop — Business Operations & Marketing Presentation</title>
+<style>
+  :root {
+    --deep: #083B23;
+    --forest: #0E5A36;
+    --mint: #E6F4EC;
+    --canvas: #FAFBF8;
+    --ink: #112218;
+    --sub: #4B5D53;
+    --muted: #76877D;
+    --border: #E2E8E4;
+    --gold: #F2B705;
+    --terra: #C94A1E;
+    --cobalt: #1447A8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Avenir Next", "Helvetica Neue", sans-serif;
+    background: #141A16;
+    color: var(--ink);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 0 64px;
+    gap: 28px;
+  }
+  .toolbar {
+    position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+    background: rgba(12, 30, 21, 0.92); backdrop-filter: blur(12px);
+    color: #fff; padding: 8px 18px; border-radius: 999px;
+    display: flex; align-items: center; gap: 14px; z-index: 999;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.14);
+    font-size: 13px;
+  }
+  .toolbar button {
+    background: rgba(255,255,255,0.12); color: #fff; border: none; border-radius: 999px;
+    padding: 5px 12px; cursor: pointer; font-weight: 600; font-size: 12px;
+  }
+  .toolbar button:hover { background: #16854E; }
+  .slide {
+    width: 1280px; height: 720px; background: var(--canvas);
+    border-radius: 14px; overflow: hidden; position: relative;
+    box-shadow: 0 22px 60px rgba(0,0,0,0.45);
+    display: flex; flex-direction: column;
+    padding: 36px 58px 26px;
+  }
+  .slide.dark { background: var(--deep); color: #fff; }
+  .top-bar { position: absolute; top: 0; left: 0; right: 0; height: 6px; background: var(--forest); }
+  .slide.dark .top-bar { background: var(--gold); }
+  .kicker {
+    display: inline-block; align-self: flex-start;
+    padding: 5px 13px; border-radius: 999px;
+    font-size: 11px; font-weight: 800; letter-spacing: 0.06em;
+    background: var(--mint); color: var(--forest); margin-bottom: 10px;
+  }
+  .slide.dark .kicker { background: #145B39; color: #B8F5CF; }
+  h1 { font-size: 30px; line-height: 1.12; font-weight: 800; letter-spacing: -0.02em; }
+  .subtitle { font-size: 14.5px; color: var(--sub); margin-top: 6px; line-height: 1.4; max-width: 1080px; }
+  .slide.dark .subtitle { color: #C6DED0; }
+  .body { flex: 1; display: flex; gap: 28px; margin-top: 20px; min-height: 0; align-items: stretch; }
+  .col { flex: 1; display: flex; flex-direction: column; gap: 14px; justify-content: center; }
+  .grid-2x2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; flex: 1; align-content: center; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .card {
+    background: #fff; border: 1px solid var(--border); border-radius: 14px;
+    padding: 16px 18px; position: relative; overflow: hidden;
+  }
+  .card.accent-forest { border-left: 4px solid var(--forest); }
+  .card.accent-terra { border-left: 4px solid var(--terra); }
+  .card.accent-gold { border-left: 4px solid var(--gold); }
+  .card.accent-cobalt { border-left: 4px solid var(--cobalt); }
+  .slide.dark .card {
+    background: #0E4D2F; border-color: #1E6F48; color: #fff;
+  }
+  .badge {
+    display: inline-block; font-size: 10px; font-weight: 800; letter-spacing: 0.05em;
+    padding: 3px 9px; border-radius: 999px; margin-bottom: 7px;
+  }
+  .b-forest { background: var(--mint); color: var(--forest); }
+  .b-terra { background: #FDEEE7; color: var(--terra); }
+  .b-gold { background: #FFF7DC; color: #9E6B00; }
+  .b-cobalt { background: #EAF1FD; color: var(--cobalt); }
+  .b-dark { background: #186A42; color: var(--gold); }
+  .card h3 { font-size: 15.5px; font-weight: 700; margin-bottom: 5px; }
+  .card p { font-size: 12.5px; color: var(--sub); line-height: 1.45; }
+  .slide.dark .card p { color: #CEE5D8; }
+  .phones { display: flex; align-items: center; justify-content: center; gap: 8px; flex-shrink: 0; }
+  .phones img { height: 486px; width: auto; object-fit: contain; }
+  .phones.duo img { height: 472px; }
+  .phones.duo img:nth-child(2) { margin-top: 14px; }
+  .kpi-row { display: flex; gap: 12px; margin-top: 22px; }
+  .kpi {
+    flex: 1; background: #104E31; border: 1px solid #1E6B46; border-radius: 14px; padding: 14px 16px;
+  }
+  .kpi .num { font-size: 28px; font-weight: 800; color: var(--gold); }
+  .kpi .lbl { font-size: 11.5px; color: #D5E8DD; margin-top: 4px; line-height: 1.3; }
+  .footer {
+    border-top: 1px solid var(--border); padding-top: 9px; margin-top: 12px;
+    display: flex; justify-content: space-between; font-size: 11px; color: var(--muted);
+  }
+  .slide.dark .footer { border-top-color: #1D5A3D; color: #8EB39E; }
+  .panel { background: #fff; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; flex: 1; display: flex; flex-direction: column; }
+  .panel-head { padding: 14px 20px; color: #fff; font-weight: 700; font-size: 15.5px; }
+  .panel-body { padding: 22px 22px; display: flex; flex-direction: column; gap: 16px; flex: 1; justify-content: space-between; }
+  .step-row { display: flex; gap: 13px; align-items: flex-start; }
+  .step-num { width: 28px; height: 28px; border-radius: 50%; background: var(--mint); color: var(--forest); font-weight: 800; font-size: 12.5px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 2px; }
+  .step-row h4 { font-size: 14.2px; font-weight: 700; margin-bottom: 3px; }
+  .step-row p { font-size: 12.3px; color: var(--sub); line-height: 1.44; }
+  .tier-card { background: var(--canvas); border: 1px solid var(--border); border-radius: 12px; padding: 15px 17px; flex: 1; display: flex; flex-direction: column; justify-content: center; }
+  .tier-top { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+  .tier-card p { font-size: 12.2px; color: var(--sub); line-height: 1.44; }
+  .roadmap { background: var(--deep); border-radius: 14px; padding: 22px 24px; color: #fff; }
+  .roadmap-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+  .roadmap-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .phase { background: #0E4D2F; border: 1px solid #1E6F48; border-radius: 12px; padding: 16px 18px; }
+  .phase h4 { color: var(--gold); font-size: 12px; font-weight: 800; letter-spacing: 0.04em; margin-bottom: 8px; }
+  .phase p { font-size: 12.4px; color: #DCECE2; line-height: 1.45; }
+  @media print {
+    body { background: #fff; padding: 0; gap: 0; }
+    .toolbar { display: none; }
+    .slide { border-radius: 0; box-shadow: none; page-break-after: always; }
+    @page { size: 1280px 720px; margin: 0; }
+  }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <button onclick="go(-1)">← Prev</button>
+  <span id="counter">Slide 1 / 11</span>
+  <button onclick="go(1)">Next →</button>
+  <button onclick="window.print()">Export PDF</button>
+</div>
+
+<!-- SLIDE 1 -->
+<section class="slide dark" id="s1">
+  <div class="top-bar"></div>
+  <div class="body" style="margin-top: 8px; align-items: center;">
+    <div class="col" style="max-width: 640px;">
+      <span class="kicker" style="color: var(--gold);">FOODLOOP · BANGKOK 50 DISTRICTS</span>
+      <h1 style="font-size: 46px; line-height: 1.07;">Turning Surplus Food into Revenue, Foot Traffic &amp; Verified ESG Impact</h1>
+      <p class="subtitle" style="margin-top: 14px; font-size: 15.5px;">How restaurants, cafés, bakeries, and convenience retail chains leverage FoodLoop for commercial growth, automated store operations, and high-trust sustainability marketing.</p>
+      <div class="kpi-row">
+        <div class="kpi"><div class="num">50</div><div class="lbl">Bangkok districts with live coverage</div></div>
+        <div class="kpi"><div class="num">59+</div><div class="lbl">Verified partner storefronts &amp; menus</div></div>
+        <div class="kpi"><div class="num">10 sec</div><div class="lbl">Store listing time with auto-markdown</div></div>
+      </div>
+      <p style="margin-top: 24px; font-size: 12px; color: #8DB8A0;">Business Operations &amp; Marketing Showcase · iOS / iPadOS + Firebase Platform</p>
+    </div>
+    <div style="flex: 1; background: #0C4A2D; border: 1px solid #1A6A43; border-radius: 20px; padding: 16px 10px; display: flex; justify-content: center; align-items: center; height: 615px;">
+      <div class="phones duo" style="gap: 0;">
+        <img src="assets/mockup_welcome_diner.png" style="height: 550px; margin-right: -18px; z-index: 2;" />
+        <img src="assets/mockup_promo_flash.png" style="height: 530px; margin-top: 22px;" />
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SLIDE 2 -->
+<section class="slide" id="s2">
+  <div class="top-bar"></div>
+  <span class="kicker">01 · COMMERCIAL OPPORTUNITY</span>
+  <h1>Transforming Daily Food Shrinkage into Four Measurable Business Levers</h1>
+  <p class="subtitle">Thai F&amp;B and retail chains lose 3–8% of fresh &amp; ready-to-eat inventory daily. FoodLoop converts end-of-day loss into margin, traffic, and loyalty.</p>
+  <div class="body">
+    <div class="grid-2x2">
+      <div class="card accent-terra"><span class="badge b-terra">REVENUE RECOVERY</span><h3>Monetize Unsold Perishables</h3><p>Recover 40–65% of retail value on closing-hour bentos, pastries, and fresh meals instead of writing them off as disposal cost.</p></div>
+      <div class="card accent-gold"><span class="badge b-gold">FOOT TRAFFIC &amp; UPSELL</span><h3>Drive Off-Peak Store Visits</h3><p>Every pickup brings a high-intent neighborhood shopper directly to the counter—driving incremental full-price drink &amp; snack attachment.</p></div>
+      <div class="card accent-forest"><span class="badge b-forest">LOW-FRICTION OPS</span><h3>Automate Staff Markdowns</h3><p>Replace manual chalkboards and ad-hoc discounting with 1-tap Repeat Menus, scheduled Auto-Drops, and automated last-hour price tiers.</p></div>
+      <div class="card accent-cobalt"><span class="badge b-cobalt">BRAND &amp; ESG EQUITY</span><h3>Turn Rescue into Auditable PR</h3><p>QR-verified handovers power real-time CO₂e metrics, shareable customer Impact Cards, and verifiable corporate ESG reporting.</p></div>
+    </div>
+    <div class="phones"><img src="assets/mockup_promo_bakery.png" /></div>
+  </div>
+  <div class="footer"><span>FoodLoop · Business Operations &amp; Marketing Playbook</span><strong>02 / 11</strong></div>
+</section>
+
+<!-- SLIDE 3 -->
+<section class="slide" id="s3">
+  <div class="top-bar"></div>
+  <span class="kicker">02 · ACQUISITION &amp; ONBOARDING</span>
+  <h1>Frictionless Sign-In Built for High-Conversion Consumer &amp; Merchant Growth</h1>
+  <p class="subtitle">Editorial storytelling hooks first-time visitors, while 1-tap Apple, Google, and LINE sign-in removes Thailand's #1 registration drop-off barrier.</p>
+  <div class="body">
+    <div class="phones duo">
+      <img src="assets/mockup_welcome_diner.png" />
+      <img src="assets/mockup_welcome_merchant.png" />
+    </div>
+    <div class="col">
+      <div class="card accent-forest"><span class="badge b-forest">SOCIAL LOGIN · THAILAND FIT</span><h3>Native Apple, Google &amp; LINE Authentication</h3><p>Matches Thai mobile habits with instant federated sign-in plus guest trial browsing ('ทดลองใช้ทันที'), lifting onboarding completion and reducing CAC.</p></div>
+      <div class="card accent-gold"><span class="badge b-gold">DUAL-SIDED ENTRY</span><h3>Unified Diner &amp; Partner Merchant Gateway</h3><p>Single app entry seamlessly splits consumer acquisition ('ผู้รับอาหาร') and partner store enrollment ('ร้านค้าพันธมิตร') with instant live role switching.</p></div>
+      <div class="card accent-cobalt"><span class="badge b-cobalt">BILINGUAL EXPANSION READY</span><h3>1-Tap Thai &amp; English Localization Across Every Screen</h3><p>Instantly serves both local Bangkok neighborhoods and international expat/tourist districts (Sukhumvit, Silom, Ari, Thonglor) with zero extra copy ops.</p></div>
+    </div>
+  </div>
+  <div class="footer"><span>FoodLoop · Business Operations &amp; Marketing Playbook</span><strong>03 / 11</strong></div>
+</section>
+
+<!-- SLIDE 4 -->
+<section class="slide" id="s4">
+  <div class="top-bar"></div>
+  <span class="kicker">03 · IN-APP MARKETING ENGINE</span>
+  <h1>High-Impact Spotlight Campaigns That Convert Browsers into Immediate Pickups</h1>
+  <p class="subtitle">Auto-scrolling commercial campaign billboards and a curated Offers Hub give partner brands sponsored-placement visibility wired directly to live stock.</p>
+  <div class="body">
+    <div class="col">
+      <div class="card accent-terra"><span class="badge b-terra">5 BESPOKE CAMPAIGN FORMATS</span><h3>GrabFood-Grade Merchandising Without Ad Blindness</h3><p>Scalloped coupon tickets (Flash -60%, Café ฿35), sky-billboard voucher ribbons (Free ฿0), spotlight store stages, and mystery-drop cards auto-scroll continuously.</p></div>
+      <div class="card accent-forest"><span class="badge b-forest">LIVE INVENTORY SYNC</span><h3>Every Campaign Tap Lands on Real Bookable Dishes</h3><p>Banners pull real-time counts ('81 เมนูพร้อมรับ', '59 ร้าน · 50 เขต') and deep-filter the feed immediately—zero dead promotions or out-of-stock disappointment.</p></div>
+      <div class="card accent-gold"><span class="badge b-gold">MONETIZABLE AD INVENTORY</span><h3>Sponsored Co-Marketing Slots for Chains &amp; FMCG Brands</h3><p>Dedicated Campaign Hub ('โปรโมชันและอัปเดต') supports audience-segmented tabs (Deals, Free, Dietary, Highlights) ready for featured partner placements.</p></div>
+    </div>
+    <div class="phones duo">
+      <img src="assets/mockup_promo_flash.png" />
+      <img src="assets/mockup_promo_hub.png" />
+    </div>
+  </div>
+  <div class="footer"><span>FoodLoop · Business Operations &amp; Marketing Playbook</span><strong>04 / 11</strong></div>
+</section>
+
+<!-- SLIDE 5 -->
+<section class="slide" id="s5">
+  <div class="top-bar"></div>
+  <span class="kicker">04 · STOREFRONT MERCHANDISING &amp; RETENTION</span>
+  <h1>Full Partner Menus Across All 50 Districts Turn One-Off Bargains into Repeat Fans</h1>
+  <p class="subtitle">Even when a dish sells out, partners stay discoverable—capturing organic followers and automated restock waitlist demand for tomorrow's drop.</p>
+  <div class="body">
+    <div class="phones duo">
+      <img src="assets/mockup_all_stores.png" />
+      <img src="assets/mockup_store_menu.png" />
+    </div>
+    <div class="col">
+      <div class="card accent-cobalt"><span class="badge b-cobalt">ALWAYS-ON DIGITAL STOREFRONT</span><h3>Browse Full Menus of All 59 Partner Branches</h3><p>Diners search by store, dish, or district across all 50 Bangkok zones—giving chains brand visibility all day, not just during a 30-minute clearance window.</p></div>
+      <div class="card accent-forest"><span class="badge b-forest">OWNED AUDIENCE RETENTION</span><h3>Store Follow &amp; 1-Tap Sold-Out Waitlist Alerts</h3><p>Sold-out signature items remain visible with a 'แจ้งเตือน' (Notify Me) button, building an owned opt-in alert list that fills next-day drops at zero ad cost.</p></div>
+      <div class="card accent-gold"><span class="badge b-gold">HYBRID CSR + COMMERCIAL MIX</span><h3>Free Community Drops Alongside Discounted Offers</h3><p>Stores can showcase ฿0 community sharing right next to -54% pastries—strengthening local goodwill while monetizing premium bakery &amp; hot-meal surplus.</p></div>
+    </div>
+  </div>
+  <div class="footer"><span>FoodLoop · Business Operations &amp; Marketing Playbook</span><strong>05 / 11</strong></div>
+</section>
+
+<!-- SLIDE 6 -->
+<section class="slide" id="s6">
+  <div class="top-bar"></div>
+  <span class="kicker">05 · TRUST &amp; AUDIENCE CONVERSION</span>
+  <h1>AI Search, Dietary Precision &amp; Allergen Safety Unlock High-Trust Segments</h1>
+  <p class="subtitle">Food-waste apps often fail on food-safety anxiety. FoodLoop turns strict disclosure and smart filtering into a decisive conversion advantage.</p>
+  <div class="body">
+    <div class="grid-2x2">
+      <div class="card accent-forest"><span class="badge b-forest">ON-DEVICE AI SEARCH</span><h3>Natural-Language Intent Parsing</h3><p>Understands conversational bilingual queries like 'เบเกอรี่ฟรี ไม่ใส่ถั่ว' or 'free bakery no peanuts'—instantly matching price, category, and excluded allergens.</p></div>
+      <div class="card accent-cobalt"><span class="badge b-cobalt">INCLUSIVE SEGMENTATION</span><h3>Halal, Vegetarian, Vegan &amp; Sensitivity Filters</h3><p>Dedicated dietary tags (Halal, Vegetarian, Jay/Vegan, Pork-Free, Beef-Free) expand total addressable market across diverse Bangkok communities.</p></div>
+      <div class="card accent-terra"><span class="badge b-terra">MANDATORY T-12 SAFETY</span><h3>Transparent Allergens &amp; Prep Timestamps</h3><p>Every listing enforces explicit allergen disclosure, preparation timestamps, and storage temperature—protecting both diners and partner brand liability.</p></div>
+      <div class="card accent-gold"><span class="badge b-gold">CONVERSION CLARITY</span><h3>Walking ETA, Live Stock &amp; Auto-Refund Trust</h3><p>Clear pickup cutoff, distance ETA (~6 min), and visible 'PromptPay · Auto-Refund' assurance eliminate checkout hesitation.</p></div>
+    </div>
+    <div class="phones"><img src="assets/mockup_dish_detail.png" /></div>
+  </div>
+  <div class="footer"><span>FoodLoop · Business Operations &amp; Marketing Playbook</span><strong>06 / 11</strong></div>
+</section>
+
+<!-- SLIDE 7 -->
+<section class="slide" id="s7">
+  <div class="top-bar"></div>
+  <span class="kicker">06 · MERCHANT BUSINESS OPERATIONS</span>
+  <h1>Built for Busy Store Teams: 10-Second Publishing, KDS Queue &amp; Auto-Markdowns</h1>
+  <p class="subtitle">Store adoption lives or dies on staff effort. FoodLoop strips daily surplus management down to seconds with automation designed for peak hours.</p>
+  <div class="body">
+    <div class="phones duo">
+      <img src="assets/mockup_merchant_home.png" />
+      <img src="assets/mockup_merchant_auto.png" />
+    </div>
+    <div class="col">
+      <div class="card accent-forest"><span class="badge b-forest">10-SECOND PUBLISHING</span><h3>Repeat Menu Templates &amp; Closing Surprise Bags</h3><p>Clerks reuse yesterday's verified dishes in one tap or post mixed closing-time Surprise Bags without typing descriptions or re-entering allergen data.</p></div>
+      <div class="card accent-terra"><span class="badge b-terra">REVENUE AUTOMATION</span><h3>Scheduled Auto-Drops &amp; Dynamic Last-Hour Markdown</h3><p>Chains pre-schedule nightly surplus drops and trigger automatic final-30-minute markdowns (e.g., Auto -60%) to maximize sell-through before doors close.</p></div>
+      <div class="card accent-cobalt"><span class="badge b-cobalt">REAL-TIME KITCHEN CONTROL</span><h3>Live KDS Queue &amp; Instant PromptPay Settlement View</h3><p>Unified Kitchen Display queue, batch order acceptance, and transparent PromptPay payout tracking keep store managers in control on iPhone or iPad Hub.</p></div>
+    </div>
+  </div>
+  <div class="footer"><span>FoodLoop · Business Operations &amp; Marketing Playbook</span><strong>07 / 11</strong></div>
+</section>
+
+<!-- SLIDE 8 -->
+<section class="slide" id="s8">
+  <div class="top-bar"></div>
+  <span class="kicker">07 · CASHLESS SETTLEMENT &amp; COUNTER INTEGRITY</span>
+  <h1>Zero-Fee PromptPay QR Escrow &amp; Anti-Fraud Single-Use QR Handover</h1>
+  <p class="subtitle">Eliminates no-show losses, cash-handling errors, and counter disputes with Thailand's native banking rails and auditable 5-stage order tracking.</p>
+  <div class="body">
+    <div class="col">
+      <div class="card accent-cobalt"><span class="badge b-cobalt">THAI PAYMENT RAILS</span><h3>EMVCo PromptPay QR Checkout (฿0 Customer Fee)</h3><p>Compatible with K PLUS, SCB EASY, Krungthai NEXT, and KMA via escrow settlement—lowering payment friction and guaranteeing merchant payout on pickup.</p></div>
+      <div class="card accent-gold"><span class="badge b-gold">SMART INVENTORY PROTECTION</span><h3>Auto-Refund Release &amp; Atomic Stock Locking</h3><p>If a diner runs late and releases early, stock returns automatically for nearby shoppers while PromptPay auto-refunds—minimizing wasted holds.</p></div>
+      <div class="card accent-forest"><span class="badge b-forest">ZERO-PII COUNTER AUDIT</span><h3>5-Stage Cold-Chain SOP &amp; Single-Use QR Verification</h3><p>Opaque cryptographic pickup tokens prevent screenshot replay fraud, protect PDPA privacy, and log verified cold-chain handover timestamps.</p></div>
+    </div>
+    <div class="phones duo">
+      <img src="assets/mockup_promptpay.png" />
+      <img src="assets/mockup_simulation.png" />
+    </div>
+  </div>
+  <div class="footer"><span>FoodLoop · Business Operations &amp; Marketing Playbook</span><strong>08 / 11</strong></div>
+</section>
+
+<!-- SLIDE 9 -->
+<section class="slide dark" id="s9">
+  <div class="top-bar"></div>
+  <span class="kicker">08 · ESG &amp; VIRAL BRAND MARKETING</span>
+  <h1>Turning Verified Food Rescue into Shareable Social Proof &amp; Corporate ESG Value</h1>
+  <p class="subtitle">Every QR-verified handover grows an interactive 3D RealityKit Eco-Garden—converting sustainability from an abstract claim into emotional brand affinity.</p>
+  <div class="body">
+    <div class="phones duo">
+      <img src="assets/mockup_impact_3d.png" />
+      <img src="assets/mockup_promo_eco3d.png" />
+    </div>
+    <div class="col">
+      <div class="card"><span class="badge b-dark">GAMIFIED COMMUNITY GROWTH</span><h3>Interactive 3D Eco-Habitat (Seed → Sanctuary)</h3><p>Unlocked strictly by backend-verified QR handovers (Free + Discounted)—rewarding repeat rescues with evolving 3D canopies and citywide milestones.</p></div>
+      <div class="card"><span class="badge b-dark">ORGANIC SOCIAL PR</span><h3>1-Tap Shareable Verified Impact Cards</h3><p>Diners and stores export branded impact cards to Instagram Stories &amp; LINE, generating authentic word-of-mouth acquisition for partner brands.</p></div>
+      <div class="card"><span class="badge b-dark">ENTERPRISE ESG REPORTING</span><h3>Auditable CO₂e &amp; Meal-Diversion Telemetry</h3><p>Zero self-reported fluff: every rescued meal ties to a cryptographic handover record, ready for retail chain annual ESG disclosures and CSR campaigns.</p></div>
+    </div>
+  </div>
+  <div class="footer"><span>FoodLoop · Business Operations &amp; Marketing Playbook</span><strong>09 / 11</strong></div>
+</section>
+
+<!-- SLIDE 10 -->
+<section class="slide" id="s10">
+  <div class="top-bar"></div>
+  <span class="kicker">09 · CHAIN &amp; RETAIL EXPANSION PLAYBOOK</span>
+  <h1>Unlocking Scale with Convenience Chains &amp; Yellow-Sticker ('ป้ายเหลือง') Markdowns</h1>
+  <p class="subtitle">MaxValu, Tops Daily, CJ MORE, and 7-Eleven already mark down fresh food nightly. FoodLoop solves store-floor friction to digitize this massive supply.</p>
+  <div class="body">
+    <div class="panel">
+      <div class="panel-head" style="background: var(--forest);">How FoodLoop Solves Convenience Store Operations</div>
+      <div class="panel-body">
+        <div class="step-row"><div class="step-num">1</div><div><h4>Zero Walk-In Stock Collisions</h4><p>Counter-Held Yellow-Sticker Surprise Bags ('ถุงป้ายเหลือง') guarantee reserved stock; optional Live Shelf Radar drives walk-ins without reservation conflicts.</p></div></div>
+        <div class="step-row"><div class="step-num">2</div><div><h4>Under-5-Second Staff Workflow</h4><p>Barcode / markdown-sticker quick-scan auto-fills SKU name, photo, price tier, and factory allergen labels—eliminating manual typing for busy clerks.</p></div></div>
+        <div class="step-row"><div class="step-num">3</div><div><h4>Evening Basket Attachment Lift</h4><p>App users picking up a ฿39–฿59 discounted bento bag routinely add full-margin beverages, snacks, and household essentials at checkout.</p></div></div>
+        <div class="step-row"><div class="step-num">4</div><div><h4>Enterprise POS / ESG Readiness</h4><p>Scales from standing nightly bag templates in pilot branches to automated POS markdown-printer integration with chain-wide ESG dashboards.</p></div></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-head" style="background: var(--cobalt);">Recommended Go-To-Market Partner Sequence</div>
+      <div class="panel-body">
+        <div class="tier-card"><div class="tier-top"><span class="badge b-forest" style="margin:0;">TIER 1 · FAST PILOT</span><strong style="font-size:13.5px;">MaxValu · Tops Daily · Bakery Chains</strong></div><p>High daily bento/bakery markdown volume, strong Japanese/corporate ESG mandate, and fast 3–5 branch pilot sign-off in Pathum Wan, Silom &amp; Sukhumvit.</p></div>
+        <div class="tier-card"><div class="tier-top"><span class="badge b-gold" style="margin:0;">TIER 2 · URBAN SCALE</span><strong style="font-size:13.5px;">CJ MORE · Lotus's Go Fresh · Mini Big C</strong></div><p>Challenger chains competing aggressively for evening neighborhood foot traffic and digital discovery differentiation across outer Bangkok districts.</p></div>
+        <div class="tier-card"><div class="tier-top"><span class="badge b-terra" style="margin:0;">TIER 3 · FLAGSHIP</span><strong style="font-size:13.5px;">7-Eleven (CP ALL) &amp; Hypermarkets</strong></div><p>Approach with proven pilot data—sell-through %, incremental counter spend, kg CO₂e saved, and zero food-safety incidents—for national enterprise rollout.</p></div>
+      </div>
+    </div>
+  </div>
+  <div class="footer"><span>FoodLoop · Business Operations &amp; Marketing Playbook</span><strong>10 / 11</strong></div>
+</section>
+
+<!-- SLIDE 11 -->
+<section class="slide" id="s11">
+  <div class="top-bar"></div>
+  <span class="kicker">10 · BUSINESS MODEL &amp; EXECUTION ROADMAP</span>
+  <h1>Scalable Multi-Stream Monetization &amp; 90-Day Bangkok Launch Plan</h1>
+  <p class="subtitle">FoodLoop aligns incentives across every stakeholder: ฿0 barrier for community sharing, performance-based revenue on commercial deals, and high-margin B2B tools.</p>
+  <div style="flex:1; display:flex; flex-direction:column; justify-content:space-between; gap: 22px; margin-top: 22px;">
+    <div class="grid-3" style="flex: 1;">
+      <div class="card accent-forest" style="padding: 20px 22px; display:flex; flex-direction:column; justify-content:center;"><span class="badge b-forest" style="align-self:flex-start;">STREAM 1 · CORE</span><h3>Surplus Deal Commission</h3><p>12–18% take-rate on discounted surplus sales settled via PromptPay escrow; 0% fee on ฿0 community meals to maximize goodwill &amp; supply density.</p></div>
+      <div class="card accent-terra" style="padding: 20px 22px; display:flex; flex-direction:column; justify-content:center;"><span class="badge b-terra" style="align-self:flex-start;">STREAM 2 · MARKETING</span><h3>Sponsored Spotlight Campaigns</h3><p>High-impact featured placements in the auto-scrolling Spotlight Carousel &amp; Campaign Hub for chain launches, seasonal bakery drops, and brand co-marketing.</p></div>
+      <div class="card accent-cobalt" style="padding: 20px 22px; display:flex; flex-direction:column; justify-content:center;"><span class="badge b-cobalt" style="align-self:flex-start;">STREAM 3 · B2B SAAS</span><h3>Enterprise Multi-Branch &amp; ESG Suite</h3><p>Monthly branch subscription unlocking Auto-Drops, dynamic last-hour markdown rules, KDS analytics, and auditable PDF/CSV ESG impact reporting.</p></div>
+    </div>
+    <div class="roadmap">
+      <div class="roadmap-head">
+        <h3 style="font-size: 17px; font-weight: 800;">90-Day Commercial Pilot Roadmap</h3>
+        <span style="font-size: 12px; font-weight: 700; color: var(--gold);">Target KPIs: &gt;75% Sell-Through · &gt;25% Repeat Rate · 0 Safety Incidents</span>
+      </div>
+      <div class="roadmap-grid">
+        <div class="phase"><h4>DAYS 1–30 · ANCHOR DENSITY</h4><p>Onboard 50–100 bakeries, cafés &amp; restaurants across Pathum Wan, Silom &amp; Sukhumvit; activate Follow + Waitlist loops and LINE social sign-in.</p></div>
+        <div class="phase"><h4>DAYS 31–60 · RETAIL PILOT</h4><p>Launch 5-branch Yellow-Sticker ('ป้ายเหลือง') pilot with MaxValu / Tops Daily using counter-held Surprise Bags and measure basket-attachment lift.</p></div>
+        <div class="phase"><h4>DAYS 61–90 · BRAND SCALE</h4><p>Monetize Spotlight Carousel campaigns, roll out Enterprise ESG reports for chain HQ, and expand citywide across all 50 Bangkok districts.</p></div>
+      </div>
+    </div>
+  </div>
+  <div class="footer"><span>FoodLoop · Business Operations &amp; Marketing Playbook</span><strong>11 / 11</strong></div>
+</section>
+
+<script>
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  let idx = 0;
+  function updateCounter() {
+    document.getElementById('counter').textContent = `Slide ${idx + 1} / ${slides.length}`;
+  }
+  function go(delta) {
+    idx = Math.max(0, Math.min(slides.length - 1, idx + delta));
+    slides[idx].scrollIntoView({ behavior: 'smooth', block: 'center' });
+    updateCounter();
+  }
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); go(1); }
+    if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); go(-1); }
+  });
+</script>
+</body>
+</html>

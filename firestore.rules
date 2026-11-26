@@ -1,0 +1,623 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model — FoodLoop MVP
+// ===============================================================
+//
+// Authority & RBAC Model:
+//   - Admin/Moderator authority is derived EXCLUSIVELY from Firebase Auth
+//     custom claims: request.auth.token.role == 'admin'.
+//   - Client-supplied role, providerId, or verificationStatus fields are
+//     NEVER trusted for authorization.
+//   - All sensitive workflow transitions (provider onboarding/approval,
+//     listing publishing, reservation creation/T-10 cancellation/redemption,
+//     safety reports, audit logs, and impact aggregation) execute exclusively
+//     via backend Cloud Functions using the Firebase Admin SDK.
+//
+// Collection: users
+// Document ID: {uid} (matches Firebase Auth UID)
+// Fields:
+//   - displayName: string (required, 1..100 chars)
+//   - email: string (required, valid email <= 254 chars, immutable by client)
+//   - consentVersion: string (required, 1..40 chars)
+//   - selectedCityId: string (required, 1..60 chars)
+//   - selectedZoneId: string | null (optional, 0..60 chars)
+//   - phoneNumber: string | null (optional, 0..30 chars)
+//   - avatarPresetId: string | null (optional, 1..40 chars, allowlist: 'leaf' | 'bowl' | 'heart' | 'sprout' | 'sun' | 'sparkle')
+//   - pickupBio: string | null (optional, 0..140 chars)
+//   - personalAllergens: list<string> | null (optional, max 20 items, joined total <= 600 chars)
+//   - createdAt: timestamp (required, == request.time on create, immutable)
+//   - updatedAt: timestamp (required, == request.time on create & update)
+//   - [Server-managed only, never client-writable]: role, providerId,
+//     identityStatus, identityFullName, identityDocumentType,
+//     identityMaskedNumber, identityPhoneVerified, identitySelfieSubmitted,
+//     identityMemberCode, identitySubmittedAt, identityVerifiedAt
+//
+// Collection: providers
+// Document ID: {providerId}
+// Fields:
+//   - ownerUid: string (required, immutable by client)
+//   - verificationStatus: string ('pending' | 'approved' | 'rejected' | 'suspended', immutable by client)
+//   - approvedAt: timestamp | null (optional, immutable by client)
+//   - name: string (required, 1..120 chars)
+//   - phone: string (required, 6..30 chars)
+//   - pickupAddress: string (required, 1..300 chars)
+//   - pickupInstructions: string | null (optional, 0..500 chars)
+//   - openingHours: string | null (optional, 0..200 chars)
+//   - cityId: string (required, immutable by client)
+//   - zoneId: string | null (optional, immutable by client)
+//   - geoPoint: latlng | null (optional, immutable by client)
+//   - createdAt: timestamp (required, immutable by client)
+//   - updatedAt: timestamp (required, == request.time on client update)
+//
+// Collection: listingDrafts
+// Document ID: {draftId}
+// Fields:
+//   - providerId: string (required, valid doc ID, approved provider owned by caller, immutable)
+//   - providerOwnerUid: string (required, == request.auth.uid, immutable)
+//   - title: string (required, 1..120 chars)
+//   - description: string | null (optional, 0..1000 chars)
+//   - category: string | null (optional, 0..60 chars)
+//   - totalQuantity: int (required, 1..50)
+//   - priceMode: string (required, 'free' | 'discounted')
+//   - currency: string (required, 'THB')
+//   - offerPriceSatang: int (required, 0..10000000; must be 0 when priceMode == 'free')
+//   - originalPriceSatang: int | null (optional, 0..10000000)
+//   - allergenDisclosure: list<string> (required, size <= 30, total joined length <= 1200 chars)
+//   - allergenUnknown: bool (required)
+//   - imagePaths: list<string> (required, size <= 5, each scoped to listings/{ownerUid}/{listingId}/{fileName})
+//   - pickupStartAt: timestamp | null (optional)
+//   - pickupEndAt: timestamp | null (optional; if both set, pickupEndAt > pickupStartAt)
+//   - pickupInstructions: string | null (optional, 0..500 chars)
+//   - dietaryTags: list<string> | null (optional, size <= 15, total joined length <= 500 chars)
+//   - estimatedWeightGrams: int | null (optional, 1..50000)
+//   - unitLabel: string | null (optional, 0..40 chars)
+//   - cityId: string | null (optional, 1..60 chars)
+//   - zoneId: string | null (optional, 0..60 chars)
+//   - bestBeforeAt: timestamp | null (optional)
+//   - storageNotes: string | null (optional, 0..300 chars)
+//   - createdAt: timestamp (required, == request.time on create, immutable)
+//   - updatedAt: timestamp (required, == request.time on create & update)
+//
+// Collection: foodListings (100% Cloud Functions writes)
+// Document ID: {listingId}
+// Key authorization fields: status ('published' publicly readable), providerOwnerUid
+//
+// Collection: reservations (100% Cloud Functions writes — enforces T-10 rules)
+// Document ID: {reservationId}
+// Key authorization fields: seekerUid, providerOwnerUid
+//
+// Collection: idempotency (100% backend Admin SDK only; no client read/write)
+// Document ID: {key}
+//
+// Collection: reports (100% Cloud Functions writes)
+// Document ID: {reportId}
+// Key authorization fields: reporterUid
+//
+// Collection: auditEvents (100% backend Admin SDK writes; Admin read only)
+// Document ID: {eventId}
+//
+// Collection: impactEvents (100% backend Admin SDK writes)
+// Document ID: {eventId}
+// Key authorization fields: providerOwnerUid
+//
+// Collection: impactSummaries (100% backend Admin SDK writes)
+// Document ID: {summaryId}
+// Key authorization fields: scope ('city' | 'provider' | 'seeker'), seekerUid (for seeker scope)
+//   - 'city' and 'provider' scopes contain aggregate counts only (zero PII).
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Core Auth & Ownership Helpers
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Role authority derived strictly from signed Firebase Auth custom claims.
+    function isAdmin() {
+      return isAuthenticated() &&
+             'role' in request.auth.token &&
+             request.auth.token.role == 'admin';
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function uidUnchanged(field) {
+      return isAuthenticated() &&
+             field in request.resource.data &&
+             request.resource.data[field] is string &&
+             request.resource.data[field] == request.auth.uid;
+    }
+
+    function uidNotModified(field) {
+      return field in resource.data &&
+             field in request.resource.data &&
+             request.resource.data[field] == resource.data[field];
+    }
+
+    // ===============================================================
+    // Schema, Diff & Primitive Validation Helpers
+    // ===============================================================
+
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    function onlyAffectsFields(fields) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptionalNullableString(data, field, minLen, maxLen) {
+      return !(field in data) ||
+             data[field] == null ||
+             (data[field] is string &&
+              data[field].size() >= minLen &&
+              data[field].size() <= maxLen);
+    }
+
+    function isOptionalNullableTimestamp(data, field) {
+      return !(field in data) ||
+             data[field] == null ||
+             data[field] is timestamp;
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+             email.size() >= 3 &&
+             email.size() <= 254 &&
+             email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidDocId(id) {
+      return id is string &&
+             id.size() >= 1 &&
+             id.size() <= 128 &&
+             id.matches("^[a-zA-Z0-9._-]+$") &&
+             id != '.' &&
+             id != '..';
+    }
+
+    // ===============================================================
+    // Deep Array & Storage Path Validation Helpers
+    // ===============================================================
+
+    // Validates a list of strings with both item-count and aggregate byte/char caps.
+    // Note: list.join(',') fails closed in CEL if any element is not a string,
+    // providing full-array type safety and DoS protection in O(1) rule expressions.
+    function isValidStringList(items, maxItems, maxTotalChars) {
+      return items is list &&
+             items.size() <= maxItems &&
+             items.join(',').size() <= maxTotalChars;
+    }
+
+    // Matches storage.rules path: listings/{ownerUid}/{listingId}/{fileName}
+    function isValidListingImagePathParts(parts, ownerUid) {
+      return parts.size() == 4 &&
+             parts[0] == 'listings' &&
+             parts[1] == ownerUid &&
+             parts[2].size() >= 1 &&
+             parts[2].size() <= 128 &&
+             parts[2] != '.' &&
+             parts[2] != '..' &&
+             parts[3].size() >= 1 &&
+             parts[3].size() <= 128 &&
+             parts[3] != '.' &&
+             parts[3] != '..' &&
+             !parts[3].lower().matches('.*\\.(exe|sh|js|html|svg|php|py|bin)$');
+    }
+
+    function isValidListingImagePath(path, ownerUid) {
+      return path is string &&
+             path.size() > 0 &&
+             path.size() <= 300 &&
+             isValidListingImagePathParts(path.split('/'), ownerUid);
+    }
+
+    function isValidImagePaths(paths, ownerUid) {
+      return paths is list &&
+             paths.size() <= 5 &&
+             (paths.size() < 1 || isValidListingImagePath(paths[0], ownerUid)) &&
+             (paths.size() < 2 || isValidListingImagePath(paths[1], ownerUid)) &&
+             (paths.size() < 3 || isValidListingImagePath(paths[2], ownerUid)) &&
+             (paths.size() < 4 || isValidListingImagePath(paths[3], ownerUid)) &&
+             (paths.size() < 5 || isValidListingImagePath(paths[4], ownerUid));
+    }
+
+    // ===============================================================
+    // Server-Verified Provider Authorization Helper
+    // ===============================================================
+
+    function hasApprovedProviderDoc(providerId) {
+      let provider = get(/databases/$(database)/documents/providers/$(providerId));
+      return provider.data.ownerUid == request.auth.uid &&
+             provider.data.verificationStatus == 'approved';
+    }
+
+    function isApprovedProviderOwner(providerId) {
+      return isAuthenticated() &&
+             isValidDocId(providerId) &&
+             exists(/databases/$(database)/documents/providers/$(providerId)) &&
+             hasApprovedProviderDoc(providerId);
+    }
+
+    // ===============================================================
+    // Domain Validators (Invoked in BOTH create and update rules)
+    // ===============================================================
+
+    function isOptionalNullableAvatarPreset(data, field) {
+      return !(field in data) ||
+             data[field] == null ||
+             (data[field] is string &&
+              data[field].size() >= 1 &&
+              data[field].size() <= 40 &&
+              data[field] in ['leaf', 'bowl', 'heart', 'sprout', 'sun', 'sparkle']);
+    }
+
+    function isValidUser(data) {
+      return hasRequiredFields(data, [
+               'displayName',
+               'email',
+               'consentVersion',
+               'selectedCityId',
+               'createdAt',
+               'updatedAt'
+             ]) &&
+             isValidString(data.displayName, 1, 100) &&
+             isValidEmail(data.email) &&
+             isValidString(data.consentVersion, 1, 40) &&
+             isValidString(data.selectedCityId, 1, 60) &&
+             isOptionalNullableString(data, 'selectedZoneId', 0, 60) &&
+             isOptionalNullableString(data, 'phoneNumber', 0, 30) &&
+             isOptionalNullableAvatarPreset(data, 'avatarPresetId') &&
+             isOptionalNullableString(data, 'pickupBio', 0, 140) &&
+             (!('personalAllergens' in data) ||
+              data.personalAllergens == null ||
+              isValidStringList(data.personalAllergens, 20, 600)) &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidProvider(data) {
+      return hasRequiredFields(data, [
+               'ownerUid',
+               'verificationStatus',
+               'name',
+               'phone',
+               'pickupAddress',
+               'cityId',
+               'createdAt',
+               'updatedAt'
+             ]) &&
+             isValidString(data.name, 1, 120) &&
+             isValidString(data.phone, 6, 30) &&
+             isValidString(data.pickupAddress, 1, 300) &&
+             isOptionalNullableString(data, 'pickupInstructions', 0, 500) &&
+             isOptionalNullableString(data, 'openingHours', 0, 200) &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidListingDraftPricing(data) {
+      return data.priceMode is string &&
+             data.priceMode in ['free', 'discounted'] &&
+             data.currency is string &&
+             data.currency == 'THB' &&
+             data.offerPriceSatang is int &&
+             data.offerPriceSatang >= 0 &&
+             data.offerPriceSatang <= 10000000 &&
+             ((data.priceMode == 'free' && data.offerPriceSatang == 0) ||
+              data.priceMode == 'discounted') &&
+             (!('originalPriceSatang' in data) ||
+              data.originalPriceSatang == null ||
+              (data.originalPriceSatang is int &&
+               data.originalPriceSatang >= 0 &&
+               data.originalPriceSatang <= 10000000));
+    }
+
+    function isValidListingDraft(data) {
+      return hasOnlyAllowedFields(data, [
+               'providerId',
+               'providerOwnerUid',
+               'title',
+               'description',
+               'category',
+               'totalQuantity',
+               'priceMode',
+               'currency',
+               'offerPriceSatang',
+               'originalPriceSatang',
+               'allergenDisclosure',
+               'allergenUnknown',
+               'imagePaths',
+               'pickupStartAt',
+               'pickupEndAt',
+               'pickupInstructions',
+               'dietaryTags',
+               'estimatedWeightGrams',
+               'unitLabel',
+               'cityId',
+               'zoneId',
+               'bestBeforeAt',
+               'storageNotes',
+               'createdAt',
+               'updatedAt'
+             ]) &&
+             hasRequiredFields(data, [
+               'providerId',
+               'providerOwnerUid',
+               'title',
+               'totalQuantity',
+               'priceMode',
+               'currency',
+               'offerPriceSatang',
+               'allergenDisclosure',
+               'allergenUnknown',
+               'imagePaths',
+               'createdAt',
+               'updatedAt'
+             ]) &&
+             isValidDocId(data.providerId) &&
+             data.providerOwnerUid is string &&
+             data.providerOwnerUid == request.auth.uid &&
+             isValidString(data.title, 1, 120) &&
+             isOptionalNullableString(data, 'description', 0, 1000) &&
+             isOptionalNullableString(data, 'category', 0, 60) &&
+             data.totalQuantity is int &&
+             data.totalQuantity >= 1 &&
+             data.totalQuantity <= 50 &&
+             isValidListingDraftPricing(data) &&
+             isValidStringList(data.allergenDisclosure, 30, 1200) &&
+             data.allergenUnknown is bool &&
+             isValidImagePaths(data.imagePaths, request.auth.uid) &&
+             isOptionalNullableTimestamp(data, 'pickupStartAt') &&
+             isOptionalNullableTimestamp(data, 'pickupEndAt') &&
+             (!('pickupStartAt' in data) || data.pickupStartAt == null ||
+              !('pickupEndAt' in data) || data.pickupEndAt == null ||
+              data.pickupEndAt > data.pickupStartAt) &&
+             isOptionalNullableString(data, 'pickupInstructions', 0, 500) &&
+             (!('dietaryTags' in data) ||
+              data.dietaryTags == null ||
+              isValidStringList(data.dietaryTags, 15, 500)) &&
+             (!('estimatedWeightGrams' in data) ||
+              data.estimatedWeightGrams == null ||
+              (data.estimatedWeightGrams is int &&
+               data.estimatedWeightGrams >= 1 &&
+               data.estimatedWeightGrams <= 50000)) &&
+             isOptionalNullableString(data, 'unitLabel', 0, 40) &&
+             isOptionalNullableString(data, 'cityId', 1, 60) &&
+             isOptionalNullableString(data, 'zoneId', 0, 60) &&
+             isOptionalNullableTimestamp(data, 'bestBeforeAt') &&
+             isOptionalNullableString(data, 'storageNotes', 0, 300) &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // 1. User profiles (contains PII — strictly owner or admin read only)
+    match /users/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+
+      allow create: if isOwner(uid) &&
+                       hasOnlyAllowedFields(request.resource.data, [
+                         'displayName',
+                         'email',
+                         'consentVersion',
+                         'selectedCityId',
+                         'selectedZoneId',
+                         'phoneNumber',
+                         'avatarPresetId',
+                         'pickupBio',
+                         'personalAllergens',
+                         'createdAt',
+                         'updatedAt'
+                       ]) &&
+                       isValidUser(request.resource.data) &&
+                       request.resource.data.createdAt == request.time &&
+                       request.resource.data.updatedAt == request.time;
+
+      allow update: if isOwner(uid) &&
+                       onlyAffectsFields([
+                         'displayName',
+                         'consentVersion',
+                         'selectedCityId',
+                         'selectedZoneId',
+                         'phoneNumber',
+                         'avatarPresetId',
+                         'pickupBio',
+                         'personalAllergens',
+                         'updatedAt'
+                       ]) &&
+                       areImmutableFieldsUnchanged([
+                         'email',
+                         'createdAt',
+                         'role',
+                         'providerId',
+                         'identityStatus',
+                         'identityFullName',
+                         'identityDocumentType',
+                         'identityMaskedNumber',
+                         'identityPhoneVerified',
+                         'identitySelfieSubmitted',
+                         'identityMemberCode',
+                         'identitySubmittedAt',
+                         'identityVerifiedAt'
+                       ]) &&
+                       isValidUser(request.resource.data) &&
+                       request.resource.data.createdAt == resource.data.createdAt &&
+                       request.resource.data.updatedAt == request.time;
+
+      allow delete: if false;
+    }
+
+    // 2. Providers (created/approved via Cloud Functions; limited owner edits)
+    match /providers/{providerId} {
+      allow read: if resource.data.verificationStatus == 'approved' ||
+                     (isAuthenticated() && resource.data.ownerUid == request.auth.uid) ||
+                     isAdmin();
+
+      allow create: if false;
+
+      allow update: if isAuthenticated() &&
+                       resource.data.ownerUid == request.auth.uid &&
+                       resource.data.verificationStatus in ['pending', 'approved'] &&
+                       onlyAffectsFields([
+                         'name',
+                         'phone',
+                         'pickupAddress',
+                         'pickupInstructions',
+                         'openingHours',
+                         'updatedAt'
+                       ]) &&
+                       areImmutableFieldsUnchanged([
+                         'ownerUid',
+                         'verificationStatus',
+                         'approvedAt',
+                         'cityId',
+                         'zoneId',
+                         'geoPoint',
+                         'createdAt'
+                       ]) &&
+                       uidNotModified('ownerUid') &&
+                       isValidProvider(request.resource.data) &&
+                       request.resource.data.createdAt == resource.data.createdAt &&
+                       request.resource.data.updatedAt == request.time;
+
+      allow delete: if false;
+    }
+
+    // 3. Private provider listing drafts (validated & published via publishListing CF)
+    match /listingDrafts/{draftId} {
+      allow read: if (isAuthenticated() && resource.data.providerOwnerUid == request.auth.uid) ||
+                     isAdmin();
+
+      allow create: if isAuthenticated() &&
+                       uidUnchanged('providerOwnerUid') &&
+                       isValidListingDraft(request.resource.data) &&
+                       isApprovedProviderOwner(request.resource.data.providerId) &&
+                       request.resource.data.createdAt == request.time &&
+                       request.resource.data.updatedAt == request.time;
+
+      allow update: if isAuthenticated() &&
+                       resource.data.providerOwnerUid == request.auth.uid &&
+                       onlyAffectsFields([
+                         'title',
+                         'description',
+                         'category',
+                         'totalQuantity',
+                         'priceMode',
+                         'currency',
+                         'offerPriceSatang',
+                         'originalPriceSatang',
+                         'allergenDisclosure',
+                         'allergenUnknown',
+                         'imagePaths',
+                         'pickupStartAt',
+                         'pickupEndAt',
+                         'pickupInstructions',
+                         'dietaryTags',
+                         'estimatedWeightGrams',
+                         'unitLabel',
+                         'cityId',
+                         'zoneId',
+                         'bestBeforeAt',
+                         'storageNotes',
+                         'updatedAt'
+                       ]) &&
+                       areImmutableFieldsUnchanged([
+                         'providerId',
+                         'providerOwnerUid',
+                         'createdAt'
+                       ]) &&
+                       uidNotModified('providerOwnerUid') &&
+                       request.resource.data.providerId == resource.data.providerId &&
+                       request.resource.data.createdAt == resource.data.createdAt &&
+                       request.resource.data.updatedAt == request.time &&
+                       isValidListingDraft(request.resource.data) &&
+                       isApprovedProviderOwner(resource.data.providerId);
+
+      allow delete: if (isAuthenticated() && resource.data.providerOwnerUid == request.auth.uid) ||
+                       isAdmin();
+    }
+
+    // 4. Published food listings (100% Cloud Functions writes)
+    match /foodListings/{listingId} {
+      allow read: if resource.data.status == 'published' ||
+                     (isAuthenticated() && resource.data.providerOwnerUid == request.auth.uid) ||
+                     isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // 5. Reservations (100% Cloud Functions writes — enforces T-10 rules)
+    match /reservations/{reservationId} {
+      allow read: if (isAuthenticated() &&
+                      (resource.data.seekerUid == request.auth.uid ||
+                       resource.data.providerOwnerUid == request.auth.uid)) ||
+                     isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // 6. Idempotency keys (backend Admin SDK only)
+    match /idempotency/{key} {
+      allow read, write: if false;
+    }
+
+    // 7. Safety & abuse reports (Cloud Functions writes only)
+    match /reports/{reportId} {
+      allow read: if (isAuthenticated() && resource.data.reporterUid == request.auth.uid) ||
+                     isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // 8. Audit events (backend Admin SDK writes; Admin read only)
+    match /auditEvents/{eventId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // 9. Impact events (backend Admin SDK writes; owning provider or Admin read)
+    match /impactEvents/{eventId} {
+      allow read: if (isAuthenticated() && resource.data.providerOwnerUid == request.auth.uid) ||
+                     isAdmin();
+      allow write: if false;
+    }
+
+    // 10. Impact summaries (backend Admin SDK writes; scoped reads)
+    match /impactSummaries/{summaryId} {
+      allow read: if resource.data.scope == 'city' ||
+                     resource.data.scope == 'provider' ||
+                     (resource.data.scope == 'seeker' &&
+                      isAuthenticated() &&
+                      resource.data.seekerUid == request.auth.uid) ||
+                     isAdmin();
+      allow write: if false;
+    }
+
+    // Explicit default-deny fallback for all unmatched paths and subcollections
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

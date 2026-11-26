@@ -1,0 +1,12 @@
+{
+  "images" : [
+    {
+      "filename" : "FoodKrapow.jpg",
+      "idiom" : "universal"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}
