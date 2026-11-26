@@ -1462,7 +1462,9 @@ public struct DiscoverPromotionsCarousel: View {
     let initialSlideIndex: Int
     let onTriggerAction: (PromotionAction) -> Void
     let onOpenAllPromotions: () -> Void
+    let onOpenCouponVault: () -> Void
 
+    @State private var couponStore = FoodLoopCouponStore.shared
     @State private var scrolledSlot: Int?
     @State private var frozenProgress: CGFloat = 0
     @State private var slideStartDate: Date = Date()
@@ -1490,7 +1492,8 @@ public struct DiscoverPromotionsCarousel: View {
         cityRescuedUnits: Int = 0,
         initialSlideIndex: Int = 0,
         onTriggerAction: @escaping (PromotionAction) -> Void,
-        onOpenAllPromotions: @escaping () -> Void
+        onOpenAllPromotions: @escaping () -> Void,
+        onOpenCouponVault: (() -> Void)? = nil
     ) {
         self.promotions = promotions
         self.allListings = allListings
@@ -1499,6 +1502,7 @@ public struct DiscoverPromotionsCarousel: View {
         self.initialSlideIndex = initialSlideIndex
         self.onTriggerAction = onTriggerAction
         self.onOpenAllPromotions = onOpenAllPromotions
+        self.onOpenCouponVault = onOpenCouponVault ?? onOpenAllPromotions
         let startSlot = PromotionCarouselNavigator.initialSlot(
             forLogicalIndex: initialSlideIndex,
             count: promotions.count
@@ -1681,6 +1685,13 @@ public struct DiscoverPromotionsCarousel: View {
                 .buttonStyle(.plain)
             }
             .padding(.horizontal, 18)
+
+            // Interactive Collectible Discount Vouchers + Quick Promo Discovery Shortcuts
+            DiscoverCouponAndPromoStrip(
+                onOpenCouponVault: onOpenCouponVault,
+                onTriggerAction: onTriggerAction
+            )
+            .padding(.top, 6)
         }
         .onDisappear {
             settleTask?.cancel()
@@ -1814,7 +1825,7 @@ public struct DiscoverPromotionsCarousel: View {
         let captionDetail = liveMetric ?? promo.subtitle
 
         return VStack(alignment: .leading, spacing: 8) {
-            // 1. Per-Card Bold Action Header ("จองเลย ›" / "สั่งเลย ›" — matching reference style)
+            // 1. Per-Card Bold Action Header ("จองเลย ›" / "เลือกเลย ›") + Live Flash Timer & Voucher Wallet Pill
             HStack(spacing: 6) {
                 Text(promo.headerAction)
                     .flSingleLineHeading(size: 17, weight: .bold)
@@ -1827,7 +1838,36 @@ public struct DiscoverPromotionsCarousel: View {
                     .background(Color(hex: 0x9CA3AF))
                     .clipShape(Circle())
 
-                Spacer(minLength: 0)
+                Spacer(minLength: 4)
+
+                if promo.audience == .deals {
+                    FlashPromoCountdownPill()
+                }
+
+                Button {
+                    FoodLoopHaptics.lightTap()
+                    onOpenCouponVault()
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "ticket.fill")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(Color(hex: 0xC62828))
+                        Text(
+                            couponStore.availableClaimedCount > 0
+                                ? FL.t("คูปอง (\(couponStore.availableClaimedCount))", "Vouchers (\(couponStore.availableClaimedCount))")
+                                : FL.t("เก็บคูปอง", "Vouchers")
+                        )
+                        .flSingleLineMeta(size: 11, weight: .bold)
+                        .foregroundStyle(FoodLoopColors.forest)
+                    }
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4.5)
+                    .background(Color.white)
+                    .clipShape(Capsule())
+                    .overlay(Capsule().stroke(FoodLoopColors.forest.opacity(0.18), lineWidth: 1))
+                    .shadow(color: Color.black.opacity(0.04), radius: 3, y: 1)
+                }
+                .buttonStyle(TactilePressButtonStyle(pressedScale: 0.94, enableHaptic: false))
             }
 
             // 2. Bespoke Commercial Poster Artwork (4 distinct agency-grade layouts)
@@ -1867,7 +1907,14 @@ public struct DiscoverPromotionsCarousel: View {
     }
 }
 
-// MARK: - Curated Promotions & Campaigns Hub Sheet (`โปรโมชันและอัปเดต`)
+// MARK: - Curated Promotions & Coupon Vault Hub Sheet (`โปรโมชัน & คูปองส่วนลด`)
+
+public enum PromotionsHubTab: String, CaseIterable, Identifiable, Sendable {
+    case vouchers
+    case campaigns
+
+    public var id: String { rawValue }
+}
 
 public struct PromotionsHubSheet: View {
     @Environment(\.dismiss) private var dismiss
@@ -1878,18 +1925,22 @@ public struct PromotionsHubSheet: View {
     let onSelectAction: (PromotionAction) -> Void
     let onOpenHowItWorks: () -> Void
 
+    @State private var selectedTab: PromotionsHubTab
     @State private var selectedAudience: PromotionAudience = .all
+    @State private var couponStore = FoodLoopCouponStore.shared
 
     public init(
         allListings: [FoodListing],
         partnerCount: Int,
         cityRescuedUnits: Int = 0,
+        initialTab: PromotionsHubTab = .campaigns,
         onSelectAction: @escaping (PromotionAction) -> Void,
         onOpenHowItWorks: @escaping () -> Void
     ) {
         self.allListings = allListings
         self.partnerCount = partnerCount
         self.cityRescuedUnits = cityRescuedUnits
+        self._selectedTab = State(initialValue: initialTab)
         self.onSelectAction = onSelectAction
         self.onOpenHowItWorks = onOpenHowItWorks
     }
@@ -1909,36 +1960,62 @@ public struct PromotionsHubSheet: View {
                 let posterWidth = max(280, geo.size.width - 52)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
-                        // Single-line audience & updates filter pills
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 7) {
-                                ForEach(PromotionAudience.allCases) { audience in
-                                    let isSelected = selectedAudience == audience
-                                    Button {
-                                        FoodLoopHaptics.selectionTick()
-                                        withAnimation(FoodLoopSpring.snappy) {
-                                            selectedAudience = audience
-                                        }
-                                    } label: {
-                                        Text(audience.localizedTitle)
-                                            .flSingleLineMeta(size: 12.5, weight: isSelected ? .semibold : .medium)
-                                            .foregroundStyle(isSelected ? .white : FoodLoopColors.inkPrimary)
-                                            .padding(.horizontal, 13)
-                                            .padding(.vertical, 7)
-                                            .background(isSelected ? FoodLoopColors.forest : Color.white)
-                                            .clipShape(Capsule())
-                                            .overlay(Capsule().stroke(isSelected ? Color.clear : FoodLoopColors.border, lineWidth: 1))
-                                            .fixedSize()
-                                    }
-                                    .buttonStyle(.plain)
+                        // Top Segmented Switcher: Discount Vouchers Wallet | All Campaigns
+                        HStack(spacing: 6) {
+                            hubTabPill(
+                                tab: .vouchers,
+                                icon: "ticket.fill",
+                                title: FL.t("คูปองส่วนลด (\(couponStore.allCoupons.count))", "Vouchers (\(couponStore.allCoupons.count))")
+                            )
+                            hubTabPill(
+                                tab: .campaigns,
+                                icon: "sparkles",
+                                title: FL.t("แคมเปญ (\(FoodLoopPromotionCatalog.allPromotions.count))", "Campaigns (\(FoodLoopPromotionCatalog.allPromotions.count))")
+                            )
+                        }
+                        .padding(4)
+                        .background(Color(hex: 0xECF4EF))
+                        .clipShape(Capsule())
+
+                        if selectedTab == .vouchers {
+                            FoodLoopCouponVaultContentView { action in
+                                dismiss()
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
+                                    onSelectAction(action)
                                 }
                             }
-                        }
+                        } else {
+                            // Single-line audience & updates filter pills
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 7) {
+                                    ForEach(PromotionAudience.allCases) { audience in
+                                        let isSelected = selectedAudience == audience
+                                        Button {
+                                            FoodLoopHaptics.selectionTick()
+                                            withAnimation(FoodLoopSpring.snappy) {
+                                                selectedAudience = audience
+                                            }
+                                        } label: {
+                                            Text(audience.localizedTitle)
+                                                .flSingleLineMeta(size: 12.5, weight: isSelected ? .semibold : .medium)
+                                                .foregroundStyle(isSelected ? .white : FoodLoopColors.inkPrimary)
+                                                .padding(.horizontal, 13)
+                                                .padding(.vertical, 7)
+                                                .background(isSelected ? FoodLoopColors.forest : Color.white)
+                                                .clipShape(Capsule())
+                                                .overlay(Capsule().stroke(isSelected ? Color.clear : FoodLoopColors.border, lineWidth: 1))
+                                                .fixedSize()
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                }
+                            }
 
-                        // Bespoke Commercial Campaign Cards
-                        LazyVStack(spacing: 16) {
-                            ForEach(filteredPromotions) { promo in
-                                promoHubCampaignCard(promo, posterWidth: posterWidth)
+                            // Bespoke Commercial Campaign Cards
+                            LazyVStack(spacing: 16) {
+                                ForEach(filteredPromotions) { promo in
+                                    promoHubCampaignCard(promo, posterWidth: posterWidth)
+                                }
                             }
                         }
 
@@ -1971,7 +2048,7 @@ public struct PromotionsHubSheet: View {
                 }
             }
             .background(FoodLoopColors.canvas)
-            .navigationTitle(FL.t("โปรโมชันและอัปเดต", "Offers & Highlights"))
+            .navigationTitle(FL.t("โปรโมชัน & คูปองส่วนลด", "Offers & Vouchers"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -1979,6 +2056,30 @@ public struct PromotionsHubSheet: View {
                 }
             }
         }
+    }
+
+    private func hubTabPill(tab: PromotionsHubTab, icon: String, title: String) -> some View {
+        let isActive = selectedTab == tab
+        return Button {
+            FoodLoopHaptics.selectionTick()
+            withAnimation(FoodLoopSpring.snappy) {
+                selectedTab = tab
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: icon)
+                    .font(.caption.weight(.bold))
+                Text(title)
+                    .font(.caption.weight(.bold))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(isActive ? .white : FoodLoopColors.forest)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 8.5)
+            .background(isActive ? FoodLoopColors.forest : Color.clear)
+            .clipShape(Capsule())
+        }
+        .buttonStyle(.plain)
     }
 
     private func promoHubCampaignCard(_ promo: FoodLoopPromotion, posterWidth: CGFloat) -> some View {

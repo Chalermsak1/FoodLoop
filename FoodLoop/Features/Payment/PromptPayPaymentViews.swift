@@ -47,6 +47,9 @@ public struct PromptPayCheckoutSheet: View {
     let onCompleted: (PickupPass, PromptPayTransaction) -> Void
 
     @State private var paymentManager = PromptPayPaymentManager.shared
+    @State private var couponStore = FoodLoopCouponStore.shared
+    @State private var selectedCouponId: String?
+    @State private var showCouponPickerSheet = false
     @State private var transaction: PromptPayTransaction?
     @State private var selectedBank: SimulatedThaiBank = .kPlus
     @State private var now: Date = Date()
@@ -69,13 +72,29 @@ public struct PromptPayCheckoutSheet: View {
         self.onCompleted = onCompleted
     }
 
-    private var totalSatang: Int {
+    private var subtotalSatang: Int {
         max(0, listing.offerPriceSatang * quantity)
     }
 
+    private var activeCoupon: FoodLoopCoupon? {
+        guard let id = selectedCouponId else { return nil }
+        return couponStore.allCoupons.first(where: { $0.id == id })
+    }
+
+    private var appliedCouponDiscountSatang: Int {
+        guard let coupon = activeCoupon else { return 0 }
+        return couponStore.discountSatang(for: coupon, listing: listing, quantity: quantity)
+    }
+
+    private var totalSatang: Int {
+        max(0, subtotalSatang - appliedCouponDiscountSatang)
+    }
+
     private var originalTotalSatang: Int? {
-        guard let orig = listing.originalPriceSatang, orig > listing.offerPriceSatang else { return nil }
-        return orig * quantity
+        if let orig = listing.originalPriceSatang, orig * quantity > totalSatang {
+            return orig * quantity
+        }
+        return appliedCouponDiscountSatang > 0 ? subtotalSatang : nil
     }
 
     private var savedSatang: Int {
@@ -179,12 +198,18 @@ public struct PromptPayCheckoutSheet: View {
                 }
             }
             .onAppear {
+                if selectedCouponId == nil,
+                   let best = couponStore.bestEligibleClaimedCoupon(for: listing, quantity: quantity)
+                {
+                    selectedCouponId = best.id
+                }
                 if transaction == nil {
                     let uid = session.currentUser?.id ?? "guest"
                     transaction = paymentManager.createPendingCheckout(
                         listing: listing,
                         quantity: quantity,
-                        seekerUid: uid
+                        seekerUid: uid,
+                        discountSatang: appliedCouponDiscountSatang
                     )
                 }
                 if !reduceMotion {
@@ -192,6 +217,16 @@ public struct PromptPayCheckoutSheet: View {
                         scanLaserY = 78
                     }
                 }
+            }
+            .onChange(of: selectedCouponId) { _, _ in
+                if let txId = transaction?.id,
+                   let updated = paymentManager.updatePendingCheckoutAmount(txId, amountSatang: totalSatang)
+                {
+                    transaction = updated
+                }
+            }
+            .sheet(isPresented: $showCouponPickerSheet) {
+                checkoutCouponPickerSheet
             }
             .task {
                 while !Task.isCancelled {
@@ -296,9 +331,187 @@ public struct PromptPayCheckoutSheet: View {
                     }
                 }
             }
+
+            Divider()
+
+            // Interactive FoodLoop Discount Coupon Row (Auto-applied or 1-tap Picker)
+            Button {
+                FoodLoopHaptics.lightTap()
+                showCouponPickerSheet = true
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "ticket.fill")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(appliedCouponDiscountSatang > 0 ? Color(hex: 0x16854E) : Color(hex: 0xC62828))
+                        .frame(width: 26, height: 26)
+                        .background(appliedCouponDiscountSatang > 0 ? FoodLoopColors.mint : Color(hex: 0xFEECEB))
+                        .clipShape(Circle())
+
+                    if let coupon = activeCoupon, appliedCouponDiscountSatang > 0 {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(FL.t("ใช้คูปอง \(coupon.code) แล้ว", "Voucher \(coupon.code) applied"))
+                                .font(.caption.bold())
+                                .foregroundStyle(FoodLoopColors.forest)
+                            Text(coupon.title)
+                                .font(.caption2)
+                                .foregroundStyle(FoodLoopColors.inkSecondary)
+                                .lineLimit(1)
+                        }
+                        Spacer()
+                        Text("-\(THBFormatter.format(satang: appliedCouponDiscountSatang))")
+                            .font(.caption.weight(.heavy).monospacedDigit())
+                            .foregroundStyle(Color(hex: 0x16854E))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3.5)
+                            .background(FoodLoopColors.mint)
+                            .clipShape(Capsule())
+                    } else {
+                        let eligibleCount = couponStore.allCoupons.filter {
+                            couponStore.discountSatang(for: $0, listing: listing, quantity: quantity) > 0
+                        }.count
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(FL.t("คูปองส่วนลด FoodLoop", "FoodLoop Discount Voucher"))
+                                .font(.caption.bold())
+                                .foregroundStyle(FoodLoopColors.inkPrimary)
+                            Text(
+                                eligibleCount > 0
+                                    ? FL.t("มี \(eligibleCount) คูปองที่ใช้กับรายการนี้ได้", "\(eligibleCount) eligible vouchers available")
+                                    : FL.t("แตะเพื่อกรอกโค้ดหรือดูคูปอง", "Tap to enter a code or view vouchers")
+                            )
+                            .font(.caption2)
+                            .foregroundStyle(FoodLoopColors.inkSecondary)
+                        }
+                        Spacer()
+                        Text(FL.t("เลือกโค้ด", "Apply"))
+                            .font(.caption2.bold())
+                            .foregroundStyle(FoodLoopColors.forest)
+                    }
+
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(FoodLoopColors.mutedInk)
+                }
+            }
+            .buttonStyle(.plain)
         }
         .padding(15)
         .foodLoopCard()
+    }
+
+    private var checkoutCouponPickerSheet: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    if selectedCouponId != nil {
+                        Button(role: .destructive) {
+                            FoodLoopHaptics.selectionTick()
+                            selectedCouponId = nil
+                            showCouponPickerSheet = false
+                        } label: {
+                            HStack {
+                                Image(systemName: "xmark.circle.fill")
+                                Text(FL.t("ไม่ใช้คูปองส่วนลดสำหรับรายการนี้", "Remove voucher from this order"))
+                                    .font(.caption.bold())
+                                Spacer()
+                            }
+                            .foregroundStyle(FoodLoopColors.danger)
+                            .padding(12)
+                            .background(FoodLoopColors.dangerSurface)
+                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    ForEach(couponStore.allCoupons) { coupon in
+                        let discount = couponStore.discountSatang(for: coupon, listing: listing, quantity: quantity)
+                        let isEligible = discount > 0
+                        let isSelected = selectedCouponId == coupon.id
+                        let isRedeemed = couponStore.isRedeemed(coupon.id)
+                        let accent = Color(hex: coupon.accentHex)
+
+                        Button {
+                            guard isEligible && !isRedeemed else { return }
+                            FoodLoopHaptics.successBurst()
+                            _ = couponStore.claimCoupon(id: coupon.id)
+                            selectedCouponId = coupon.id
+                            showCouponPickerSheet = false
+                        } label: {
+                            HStack(spacing: 12) {
+                                VStack(spacing: 2) {
+                                    Text(coupon.valueLabel)
+                                        .font(.caption.weight(.black))
+                                        .foregroundStyle(.white)
+                                    Text(coupon.code)
+                                        .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                        .foregroundStyle(.white.opacity(0.9))
+                                }
+                                .frame(width: 78, height: 58)
+                                .background(isEligible ? accent : FoodLoopColors.mutedInk)
+                                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(coupon.title)
+                                        .font(.subheadline.bold())
+                                        .foregroundStyle(isEligible ? FoodLoopColors.inkPrimary : FoodLoopColors.mutedInk)
+                                    Text(coupon.condition)
+                                        .font(.caption2)
+                                        .foregroundStyle(FoodLoopColors.inkSecondary)
+                                    if isEligible {
+                                        Text(FL.t("ลดเพิ่มทันที \(THBFormatter.format(satang: discount))", "Saves \(THBFormatter.format(satang: discount)) on this order"))
+                                            .font(.caption2.bold())
+                                            .foregroundStyle(Color(hex: 0x16854E))
+                                    } else if isRedeemed {
+                                        Text(FL.t("ใช้สิทธิ์ไปแล้ว", "Already redeemed"))
+                                            .font(.caption2.weight(.semibold))
+                                            .foregroundStyle(FoodLoopColors.mutedInk)
+                                    } else {
+                                        Text(FL.t("ยังไม่ตรงเงื่อนไขขั้นต่ำหรือหมวดหมู่", "Order does not meet min spend or category"))
+                                            .font(.caption2)
+                                            .foregroundStyle(FoodLoopColors.mutedInk)
+                                    }
+                                }
+
+                                Spacer()
+
+                                if isSelected {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .font(.title3)
+                                        .foregroundStyle(FoodLoopColors.forest)
+                                } else if isEligible {
+                                    Text(FL.t("ใช้เลย", "Use"))
+                                        .font(.caption.bold())
+                                        .foregroundStyle(.white)
+                                        .padding(.horizontal, 11)
+                                        .padding(.vertical, 6)
+                                        .background(FoodLoopColors.forest)
+                                        .clipShape(Capsule())
+                                }
+                            }
+                            .padding(12)
+                            .background(Color.white)
+                            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                    .stroke(isSelected ? FoodLoopColors.forest : FoodLoopColors.border, lineWidth: isSelected ? 1.8 : 1)
+                            )
+                            .opacity(isEligible ? 1.0 : 0.62)
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(!isEligible || isRedeemed)
+                    }
+                }
+                .padding(16)
+            }
+            .background(FoodLoopColors.canvas)
+            .navigationTitle(FL.t("เลือกคูปองส่วนลด", "Choose Voucher"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(FL.t("ปิด", "Done")) { showCouponPickerSheet = false }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
     }
 
     private var dynamicQRCard: some View {
@@ -601,6 +814,10 @@ public struct PromptPayCheckoutSheet: View {
                 bank: selectedBank,
                 reservation: pass.reservation
             ) ?? tx
+
+            if let appliedId = selectedCouponId, appliedCouponDiscountSatang > 0 {
+                couponStore.markRedeemed(id: appliedId)
+            }
 
             FoodLoopHaptics.successBurst()
             withAnimation(FoodLoopSpring.bouncy) {

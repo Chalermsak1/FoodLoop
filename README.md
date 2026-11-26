@@ -18,12 +18,12 @@
 ## Overview
 
 <p align="center">
-  <img src="docs/images/foodloop-overview-hero.png" alt="FoodLoop iOS app showcasing the Bangkok Boutique Café Welcome screen, Flash Deals Discovery Feed, Interactive 3D Eco-Garden, and iOS 18 App Icon" width="100%" />
+  <img src="docs/images/foodloop-overview-hero.png" alt="FoodLoop iOS app showcasing Free Community Sharing, Afternoon Bakery Flash Countdown with Collectible Discount Coupons, Interactive 3D Eco-Garden, and iOS 18 App Icon" width="100%" />
 </p>
 
 Every evening across Bangkok, neighborhood bakeries, cafés, restaurants, and kitchens still have freshly prepared pastries, bentos, and hot meals left on the counter as closing time approaches. Too often, that perfectly good food is written off and thrown away.
 
-**FoodLoop** turns daily food surplus into measurable revenue recovery and verifiable environmental impact. Diners browse live offers across **59+ partner storefronts spanning all 50 Bangkok districts**—claiming community-shared meals for **free (฿0)** or rescuing last-hour favorites at **up to 60% off** with mandatory allergen disclosures, walking ETA, zero-fee PromptPay QR checkout, and Dynamic Island countdowns. For merchants, FoodLoop automates end-of-day markdowns with 10-second menu templates, scheduled Cloud Functions auto-markdowns, and a real-time KDS pickup queue. Every single-use QR handover grows a living **3D RealityKit Eco-Garden** and updates auditable CO₂e and meal-rescue metrics.
+**FoodLoop** turns daily food surplus into measurable revenue recovery and verifiable environmental impact. Diners browse live offers across **59+ partner storefronts spanning all 50 Bangkok districts**—claiming community-shared meals for **free (฿0)** or rescuing last-hour favorites at **up to 60% off** with **live flash countdowns, 1-tap collectible discount coupons (`RESCUE20`, `FLASH15`, `BAKERY25`, `BYOC10`), mandatory allergen disclosures, walking ETA, zero-fee PromptPay QR checkout, and Dynamic Island countdowns**. For merchants, FoodLoop automates end-of-day markdowns with 10-second menu templates, scheduled Cloud Functions auto-markdowns, and a real-time KDS pickup queue. Every single-use QR handover grows a living **3D RealityKit Eco-Garden** and updates auditable CO₂e and meal-rescue metrics.
 
 Built natively for **iPhone and iPad (iOS/iPadOS 17.0+)** with instant **Thai & English** switching, FoodLoop ships ready to run immediately in a seeded Bangkok Pilot Engine and transitions seamlessly to live **Firebase Auth (Apple / Google), Firestore, Cloud Functions (`asia-southeast1`), Storage, and APNs/FCM Push Notifications** the moment `GoogleService-Info.plist` is added.
 
@@ -47,13 +47,13 @@ Built natively for **iPhone and iPad (iOS/iPadOS 17.0+)** with instant **Thai & 
 ### For Diners — Discover, Verify & Pick Up Effortlessly
 
 <p align="center">
-  <img src="docs/images/foodloop-diner-journey.png" alt="FoodLoop diner experience showing Campaigns Hub, Full Partner Storefronts, Allergen Safety Details, and PromptPay QR Escrow" width="100%" />
+  <img src="docs/images/foodloop-diner-journey.png" alt="FoodLoop diner experience showing Coupon Vault and Campaigns, Full Partner Storefronts, Allergen Safety Details, and PromptPay QR Checkout with Auto-Applied Vouchers" width="100%" />
 </p>
 
-- **Spotlight Campaigns & Offers Hub** — Auto-scrolling commercial campaign billboards (`Flash -60%`, `Free ฿0`, `Café Break`, `59 Partner Stores`, and `Surprise Bags`) wired directly to live, bookable inventory.
+- **Spotlight Campaigns, Flash Countdowns & Collectible Discount Coupons** — Auto-scrolling commercial campaign billboards (`Flash -60%`, `Free ฿0`, `Café Break`, `59 Partner Stores`, and `Surprise Bags`) paired with a live closing-hour countdown timer, a scalloped ticket-stub **Collectible Coupon Rail** (`RESCUE20`, `FLASH15`, `BAKERY25`, `BYOC10`, `HEALTHY20`, `FIRST30`), quick promo filter pills, and a full **Coupon Vault** with 1-tap Collect All and manual promo code redemption.
 - **Always-On Partner Storefronts & Waitlists** — Browse full store menus across all 50 Bangkok districts even outside flash windows, follow favorite spots, and tap **Notify Me** on sold-out dishes to catch released stock.
 - **On-Device Vision & Natural-Language Allergen Safety** — Parses bilingual Thai/English search intents (*"เบเกอรี่ฟรี ไม่ใส่ถั่ว"* / *"free bakery no peanuts"*), supports on-device Vision ingredient label scanning, and enforces Halal, Vegetarian, Vegan/Jay, Pork-Free, and T-12 allergen & preparation-time disclosures.
-- **Zero-Fee PromptPay QR Escrow & Live Activities** — Native Thai banking QR checkout with automatic stock release, refund protection, offline pickup pass caching, Siri App Intents, and live Dynamic Island pickup countdowns.
+- **Zero-Fee PromptPay QR Escrow with Auto-Best Vouchers** — Automatically applies the best eligible collected coupon in checkout (with a 1-tap voucher picker), regenerates the live EMVCo Thai QR payload for the net discounted total, and protects diners with automatic stock release, refund protection, offline pickup passes, Siri App Intents, and Dynamic Island countdowns.
 
 ### For Partner Stores — Built for Peak-Hour Kitchens
 

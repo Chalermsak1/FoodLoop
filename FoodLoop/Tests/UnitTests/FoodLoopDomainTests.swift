@@ -1826,4 +1826,75 @@ final class FoodLoopDomainTests: XCTestCase {
         XCTAssertEqual(session.activeWorkspace, .seeker)
         XCTAssertEqual(session.pendingDeepLinkReservationId, "res_push_123")
     }
+
+    @MainActor
+    func testCouponWalletClaimRedeemAndPromptPayDiscountMath() async throws {
+        let suiteName = "com.foodloop.tests.coupons.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let store = FoodLoopCouponStore(defaults: defaults)
+        store.switchUser(uid: "seeker_coupon_tester")
+        XCTAssertEqual(store.availableClaimedCount, 0)
+
+        // 1. Claim by promo code (case-insensitive & whitespace trimmed)
+        let claimOutcome = store.claimByCode("  rescue20 ")
+        guard case .claimed(let rescueCoupon) = claimOutcome else {
+            return XCTFail("Expected RESCUE20 to claim cleanly")
+        }
+        XCTAssertEqual(rescueCoupon.code, "RESCUE20")
+        XCTAssertEqual(store.availableClaimedCount, 1)
+        XCTAssertEqual(store.claimByCode("RESCUE20"), .alreadyClaimed(rescueCoupon))
+        XCTAssertEqual(store.claimByCode("UNKNOWN999"), .invalidCode)
+
+        // 2. Claim percent-off FLASH15 and Bakery-only BAKERY25
+        let flashOutcome = store.claimByCode("FLASH15")
+        guard case .claimed(let flashCoupon) = flashOutcome else {
+            return XCTFail("Expected FLASH15 to claim cleanly")
+        }
+        let bakeryOutcome = store.claimByCode("BAKERY25")
+        guard case .claimed(let bakeryCoupon) = bakeryOutcome else {
+            return XCTFail("Expected BAKERY25 to claim cleanly")
+        }
+
+        let engine = InMemoryFoodLoopEngine(seedBangkokPilotData: true)
+        let all = try await engine.fetchListingsPage(filter: ListingFilter(), limit: 60, cursor: nil).items
+        let bakeryPaid = try XCTUnwrap(
+            all.first(where: { $0.category == .bakery && $0.priceMode == .discounted && $0.offerPriceSatang >= 8_000 })
+                ?? all.first(where: { $0.priceMode == .discounted && $0.offerPriceSatang >= 8_000 })
+        )
+
+        // RESCUE20 gives exact 2000 satang (฿20) off on eligible order
+        XCTAssertEqual(store.discountSatang(for: rescueCoupon, listing: bakeryPaid, quantity: 1), 2_000)
+
+        // FLASH15 gives 15% rounded to whole baht, capped at 3500 satang
+        let flashDiscount = store.discountSatang(for: flashCoupon, listing: bakeryPaid, quantity: 1)
+        XCTAssertGreaterThan(flashDiscount, 0)
+        XCTAssertLessThanOrEqual(flashDiscount, 3_500)
+
+        // Best eligible claimed coupon picks the highest savings automatically
+        let best = try XCTUnwrap(store.bestEligibleClaimedCoupon(for: bakeryPaid, quantity: 1))
+        if bakeryPaid.category == .bakery {
+            XCTAssertEqual(best.id, bakeryCoupon.id, "BAKERY25 (฿25) should beat RESCUE20 (฿20) on eligible bakery")
+        }
+
+        // 3. PromptPayPaymentManager applies discount cleanly to EMVCo QR & updates dynamically
+        let pm = PromptPayPaymentManager(seedPilotTransactions: false, defaults: defaults)
+        let tx = pm.createPendingCheckout(
+            listing: bakeryPaid,
+            quantity: 1,
+            seekerUid: "seeker_coupon_tester",
+            discountSatang: 2_000
+        )
+        XCTAssertEqual(tx.amountSatang, bakeryPaid.offerPriceSatang - 2_000)
+
+        let updated = try XCTUnwrap(pm.updatePendingCheckoutAmount(tx.id, amountSatang: bakeryPaid.offerPriceSatang))
+        XCTAssertEqual(updated.amountSatang, bakeryPaid.offerPriceSatang)
+
+        // 4. Marking redeemed removes it from available pool and blocks re-claim
+        store.markRedeemed(id: rescueCoupon.id)
+        XCTAssertTrue(store.isRedeemed(rescueCoupon.id))
+        XCTAssertEqual(store.claimByCode("RESCUE20"), .alreadyRedeemed(rescueCoupon))
+        XCTAssertEqual(store.discountSatang(for: rescueCoupon, listing: bakeryPaid, quantity: 1), 0)
+    }
 }

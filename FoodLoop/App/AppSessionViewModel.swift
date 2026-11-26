@@ -419,6 +419,7 @@ public final class AppSessionViewModel {
         lastSeekerUserId = nil
         favoritesStore.switchUser(uid: nil)
         DinerEngagementStore.shared.switchUser(uid: nil)
+        FoodLoopCouponStore.shared.switchUser(uid: nil)
         OfflinePickupPassCache.shared.switchUser(uid: nil)
         Task {
             await PickupLiveActivityManager.shared.endAllActivities(immediate: true)
@@ -479,6 +480,7 @@ public final class AppSessionViewModel {
         }
         favoritesStore.switchUser(uid: user.id)
         DinerEngagementStore.shared.switchUser(uid: user.id)
+        FoodLoopCouponStore.shared.switchUser(uid: user.id)
         OfflinePickupPassCache.shared.switchUser(uid: user.id)
         Task {
             await FoodLoopPushNotificationService.shared.syncDeviceRegistration(forUid: user.id)

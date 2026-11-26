@@ -33,11 +33,14 @@ public final class PromptPayPaymentManager {
         listing: FoodListing,
         quantity: Int,
         seekerUid: String,
+        discountSatang: Int = 0,
         now: Date = Date()
     ) -> PromptPayTransaction {
         sequenceCounter += 1
-        let amountSatang = max(0, listing.offerPriceSatang * quantity)
-        let originalSatang = listing.originalPriceSatang.map { $0 * quantity }
+        let baseSatang = max(0, listing.offerPriceSatang * quantity)
+        let appliedDiscount = max(0, min(discountSatang, max(0, baseSatang - FoodLoopCouponStore.minimumPayableFloorSatang)))
+        let amountSatang = max(0, baseSatang - appliedDiscount)
+        let originalSatang = listing.originalPriceSatang.map { $0 * quantity } ?? (appliedDiscount > 0 ? baseSatang : nil)
         let ref = String(format: "PP20261124-%04d", sequenceCounter)
         let emv = PromptPayQRBuilder.buildPayload(
             proxyId: "0105569012882",
@@ -72,6 +75,29 @@ public final class PromptPayPaymentManager {
             refundReason: nil
         )
         transactions.insert(tx, at: 0)
+        persistTransactions()
+        return tx
+    }
+
+    /// Updates a pending checkout's payable amount & regenerates its EMVCo PromptPay QR payload
+    /// whenever the user applies or removes a FoodLoop discount coupon before paying.
+    @discardableResult
+    public func updatePendingCheckoutAmount(
+        _ transactionId: String,
+        amountSatang: Int
+    ) -> PromptPayTransaction? {
+        guard let idx = transactions.firstIndex(where: { $0.id == transactionId && $0.status == .pending }) else {
+            return nil
+        }
+        var tx = transactions[idx]
+        let clamped = max(0, amountSatang)
+        tx.amountSatang = clamped
+        tx.emvPayload = PromptPayQRBuilder.buildPayload(
+            proxyId: "0105569012882",
+            amountSatang: clamped,
+            reference: tx.referenceCode
+        )
+        transactions[idx] = tx
         persistTransactions()
         return tx
     }

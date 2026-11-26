@@ -14,7 +14,7 @@ public struct DiscoverView: View {
     @State private var selectedListing: FoodListing?
     @State private var selectedProvider: ProviderProfile?
     @State private var showAllStoresSheet: Bool = false
-    @State private var showPromotionsHub: Bool = false
+    @State private var presentedPromotionsHubTab: PromotionsHubTab?
     @State private var showDistrictPicker: Bool = false
     @State private var simulationBannerTarget: Reservation?
     @State private var previewPromptPayListing: FoodListing?
@@ -121,11 +121,12 @@ public struct DiscoverView: View {
             .sheet(isPresented: $showHowItWorks) {
                 HowFoodLoopWorksSheet()
             }
-            .sheet(isPresented: $showPromotionsHub) {
+            .sheet(item: $presentedPromotionsHubTab) { initialTab in
                 PromotionsHubSheet(
                     allListings: viewModel.allCityListings.isEmpty ? viewModel.listings : viewModel.allCityListings,
                     partnerCount: max(5, viewModel.approvedProviders.count),
                     cityRescuedUnits: cityImpactSummary.totalUnits,
+                    initialTab: initialTab,
                     onSelectAction: { action in
                         applyPromotionAction(action)
                     },
@@ -230,10 +231,15 @@ public struct DiscoverView: View {
                     try? await Task.sleep(for: .milliseconds(350))
                     showAllStoresSheet = true
                 } else if ProcessInfo.processInfo.arguments.contains("--preview-promo-hub"),
-                          !showPromotionsHub
+                          presentedPromotionsHubTab == nil
                 {
                     try? await Task.sleep(for: .milliseconds(350))
-                    showPromotionsHub = true
+                    presentedPromotionsHubTab = .campaigns
+                } else if ProcessInfo.processInfo.arguments.contains("--preview-coupon-vault"),
+                          presentedPromotionsHubTab == nil
+                {
+                    try? await Task.sleep(for: .milliseconds(350))
+                    presentedPromotionsHubTab = .vouchers
                 }
                 #endif
             }
@@ -1222,7 +1228,10 @@ public struct DiscoverView: View {
                 applyPromotionAction(action)
             },
             onOpenAllPromotions: {
-                showPromotionsHub = true
+                presentedPromotionsHubTab = .campaigns
+            },
+            onOpenCouponVault: {
+                presentedPromotionsHubTab = .vouchers
             }
         )
     }
