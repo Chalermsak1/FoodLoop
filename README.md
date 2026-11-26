@@ -4,10 +4,10 @@
 
 **Rescuing freshly prepared surplus meals across all 50 districts of Bangkok.**
 
-[![Platform](https://img.shields.io/badge/Platform-iOS%20%26%20iPadOS%2017%2B-0E5A36?style=for-the-badge&logo=apple&logoColor=white)](https://developer.apple.com/ios/)
-[![SwiftUI](https://img.shields.io/badge/Built%20With-SwiftUI%20%2B%20RealityKit-16854E?style=for-the-badge&logo=swift&logoColor=white)](https://developer.apple.com/xcode/swiftui/)
-[![Firebase](https://img.shields.io/badge/Backend-Firebase%20%2B%20TypeScript-F2B705?style=for-the-badge&logo=firebase&logoColor=112218)](https://firebase.google.com/)
-[![Languages](https://img.shields.io/badge/Languages-Thai%20%26%20English-1447A8?style=for-the-badge)](README.md)
+[![Platform](https://img.shields.io/badge/Platform-iOS%20%26%20iPadOS%2017%2B-C81E2B?style=for-the-badge&logo=apple&logoColor=white)](https://developer.apple.com/ios/)
+[![SwiftUI](https://img.shields.io/badge/Built%20With-SwiftUI%20%2B%20RealityKit-EA580C?style=for-the-badge&logo=swift&logoColor=white)](https://developer.apple.com/xcode/swiftui/)
+[![Firebase](https://img.shields.io/badge/Backend-Firebase%20%2B%20TypeScript-F59E0B?style=for-the-badge&logo=firebase&logoColor=1A060B)](https://firebase.google.com/)
+[![Languages](https://img.shields.io/badge/Languages-Thai%20%26%20English-0E8A4E?style=for-the-badge)](README.md)
 
 </div>
 
