@@ -65,6 +65,7 @@ public protocol AuthRepository: Sendable {
     ) async throws -> UserProfile
     func changePassword(currentPassword: String, newPassword: String) async throws
     func signOut() async throws
+    func deleteAccount(reason: String?) async throws
     func updatePreferences(cityId: String, zoneId: String?) async throws -> UserProfile
     func updateSeekerProfile(_ input: UpdateSeekerProfileInput) async throws -> UserProfile
     func submitIdentityVerification(_ input: SubmitIdentityVerificationInput) async throws -> UserProfile
@@ -81,6 +82,8 @@ public protocol ProviderRepository: Sendable {
 
 public protocol ListingRepository: Sendable {
     func observeListings(filter: ListingFilter) -> AsyncThrowingStream<[FoodListing], Error>
+    func fetchListingsPage(filter: ListingFilter, limit: Int, cursor: String?) async throws -> ListingPage
+    func fetchNearbyListings(center: GeoCoordinate, radiusMeters: Double, limit: Int) async throws -> [FoodListing]
     func observeProviderListings(ownerUid: String) -> AsyncThrowingStream<[FoodListing], Error>
     func fetchListing(id: String) async throws -> FoodListing
     func uploadListingPhoto(ownerUid: String, jpegData: Data) async throws -> String

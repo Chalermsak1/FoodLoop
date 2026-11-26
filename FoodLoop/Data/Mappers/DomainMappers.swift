@@ -52,7 +52,11 @@ public enum DomainMappers {
             verificationStatus: VerificationStatus(rawValue: dto.verificationStatus) ?? .pending,
             verificationNotes: dto.verificationNotes,
             approvedAt: dto.approvedAt?.dateValue(),
-            createdAt: dto.createdAt?.dateValue() ?? Date()
+            createdAt: dto.createdAt?.dateValue() ?? Date(),
+            geohash: dto.geohash,
+            activeListingCount: dto.activeListingCount,
+            minOfferPriceSatang: dto.minOfferPriceSatang,
+            coverImagePath: dto.coverImagePath
         )
     }
 

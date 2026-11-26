@@ -52,17 +52,19 @@ public enum FirebaseBootstrap {
             FirebaseApp.configure()
         }
 
+        // Configure bounded persistent Firestore offline cache (64 MB) for fast warm starts & reduced read volume.
+        let settings = Firestore.firestore().settings
+        settings.cacheSettings = PersistentCacheSettings(sizeBytes: NSNumber(value: 64 * 1024 * 1024))
         #if DEBUG
         if ProcessInfo.processInfo.environment["FOODLOOP_USE_EMULATORS"] == "1" {
             Auth.auth().useEmulator(withHost: "127.0.0.1", port: 9099)
-            let settings = Firestore.firestore().settings
             settings.host = "127.0.0.1:8080"
             settings.isSSLEnabled = false
-            Firestore.firestore().settings = settings
             Functions.functions(region: "asia-southeast1").useEmulator(withHost: "127.0.0.1", port: 5001)
             Storage.storage().useEmulator(withHost: "127.0.0.1", port: 9199)
         }
         #endif
+        Firestore.firestore().settings = settings
 
         isFirebaseConfigured = true
     }

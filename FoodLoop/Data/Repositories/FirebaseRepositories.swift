@@ -100,9 +100,53 @@ public final class FirebaseRepositoryContainer:
         preferMerchantWorkspace: Bool,
         consentVersion: String
     ) async throws -> UserProfile {
-        throw FoodLoopError.invalidInput(
-            "การเชื่อมต่อ \(provider.displayName) OAuth บน Firebase Live ต้องเปิดใช้งาน Provider ใน Firebase Console ก่อน"
-        )
+        do {
+            let outcome: FederatedAuthOutcome
+            switch provider {
+            case .apple:
+                outcome = try await FirebaseSocialAuthCoordinator.shared.signInWithApple()
+            case .google:
+                outcome = try await FirebaseSocialAuthCoordinator.shared.signInWithGoogle()
+            case .line:
+                let isEn = FoodLoopLanguageManager.currentLanguageThreadSafe == .english
+                throw FoodLoopError.invalidInput(
+                    isEn
+                        ? "LINE Login requires enabling the OpenID Connect provider (oidc.line) in Firebase Console."
+                        : "การเข้าสู่ระบบด้วย LINE บนระบบจริงต้องเปิดใช้งาน OpenID Connect (oidc.line) ใน Firebase Console"
+                )
+            }
+
+            guard let fbUser = auth.currentUser else {
+                throw FoodLoopError.unauthenticated
+            }
+
+            // Ensure Firestore `users/{uid}` document exists (strictly client-allowed fields per firestore.rules).
+            let userDocRef = db.collection("users").document(fbUser.uid)
+            let snapshot = try? await userDocRef.getDocument()
+            if snapshot?.exists != true {
+                let resolvedName = [outcome.displayName, fbUser.displayName, displayName]
+                    .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+                    .first { !$0.isEmpty } ?? "ผู้ใช้งาน FoodLoop"
+                let resolvedEmail = [outcome.email, fbUser.email, email]
+                    .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
+                    .first { !$0.isEmpty } ?? "\(fbUser.uid)@privaterelay.foodloop.app"
+
+                let payload: [String: Any] = [
+                    "displayName": String(resolvedName.prefix(100)),
+                    "email": resolvedEmail,
+                    "consentVersion": consentVersion,
+                    "selectedCityId": PilotCity.bangkok.id,
+                    "selectedZoneId": NSNull(),
+                    "createdAt": FieldValue.serverTimestamp(),
+                    "updatedAt": FieldValue.serverTimestamp()
+                ]
+                try? await userDocRef.setData(payload)
+            }
+
+            return await loadUserProfile(for: fbUser)
+        } catch {
+            throw FirebaseBootstrap.mapError(error)
+        }
     }
 
     public func changePassword(currentPassword: String, newPassword: String) async throws {
@@ -124,6 +168,23 @@ public final class FirebaseRepositoryContainer:
     public func signOut() async throws {
         do {
             try auth.signOut()
+            await tokenVault.clearAll()
+        } catch {
+            throw FirebaseBootstrap.mapError(error)
+        }
+    }
+
+    public func deleteAccount(reason: String?) async throws {
+        guard auth.currentUser != nil else {
+            throw FoodLoopError.unauthenticated
+        }
+        do {
+            let trimmedReason = reason?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let payload: [String: Any] = [
+                "reason": (trimmedReason?.isEmpty == false) ? (trimmedReason ?? "user_requested") : "user_requested"
+            ]
+            _ = try await functions.httpsCallable("deleteMyAccount").call(payload)
+            try? auth.signOut()
             await tokenVault.clearAll()
         } catch {
             throw FirebaseBootstrap.mapError(error)
@@ -234,7 +295,7 @@ public final class FirebaseRepositoryContainer:
             let snap = try await db.collection("providers")
                 .whereField("cityId", isEqualTo: cityId)
                 .whereField("verificationStatus", isEqualTo: VerificationStatus.approved.rawValue)
-                .limit(to: 30)
+                .limit(to: 100)
                 .getDocuments()
             return snap.documents.compactMap { doc in
                 (try? doc.data(as: ProviderProfileDTO.self)).flatMap(DomainMappers.toDomain)
@@ -260,7 +321,9 @@ public final class FirebaseRepositoryContainer:
 
     public func fetchAllProvidersForAdmin() async throws -> [ProviderProfile] {
         do {
-            let snap = try await db.collection("providers").getDocuments()
+            let snap = try await db.collection("providers")
+                .limit(to: 100)
+                .getDocuments()
             return snap.documents.compactMap { doc in
                 (try? doc.data(as: ProviderProfileDTO.self)).flatMap(DomainMappers.toDomain)
             }
@@ -384,6 +447,90 @@ public final class FirebaseRepositoryContainer:
             continuation.onTermination = { _ in
                 listener.remove()
             }
+        }
+    }
+
+    public func fetchListingsPage(filter: ListingFilter, limit: Int, cursor: String?) async throws -> ListingPage {
+        let clampedLimit = min(max(1, limit), 50)
+        do {
+            var query: Query = db.collection("foodListings")
+                .whereField("cityId", isEqualTo: filter.cityId)
+                .whereField("status", isEqualTo: ListingStatus.published.rawValue)
+                .whereField("pickupEndAt", isGreaterThan: Timestamp(date: Date()))
+
+            if let zoneId = filter.zoneId {
+                query = query.whereField("zoneId", isEqualTo: zoneId)
+            }
+            if let priceMode = filter.priceMode {
+                query = query.whereField("priceMode", isEqualTo: priceMode.rawValue)
+            }
+
+            query = query.order(by: "pickupEndAt", descending: false)
+
+            if let cursor, !cursor.isEmpty {
+                let cursorDoc = try await db.collection("foodListings").document(cursor).getDocument()
+                if cursorDoc.exists {
+                    query = query.start(afterDocument: cursorDoc)
+                }
+            }
+
+            let snap = try await query.limit(to: clampedLimit + 1).getDocuments()
+            let hasMore = snap.documents.count > clampedLimit
+            let pageDocs = hasMore ? Array(snap.documents.prefix(clampedLimit)) : snap.documents
+            let items = pageDocs.compactMap { doc in
+                (try? doc.data(as: FoodListingDTO.self)).flatMap(DomainMappers.toDomain)
+            }
+            return ListingPage(
+                items: items,
+                nextCursor: hasMore ? pageDocs.last?.documentID : nil,
+                hasMore: hasMore
+            )
+        } catch {
+            throw FirebaseBootstrap.mapError(error)
+        }
+    }
+
+    public func fetchNearbyListings(center: GeoCoordinate, radiusMeters: Double, limit: Int) async throws -> [FoodListing] {
+        let bounds = GeohashEncoder.queryBounds(
+            centerLatitude: center.latitude,
+            centerLongitude: center.longitude,
+            radiusMeters: radiusMeters
+        )
+        let perBoundLimit = max(10, limit)
+        let now = Date()
+
+        do {
+            var uniqueById: [String: FoodListing] = [:]
+            try await withThrowingTaskGroup(of: [FoodListing].self) { group in
+                for bound in bounds {
+                    group.addTask { [db] in
+                        let snap = try await db.collection("foodListings")
+                            .whereField("cityId", isEqualTo: PilotCity.bangkok.id)
+                            .whereField("status", isEqualTo: ListingStatus.published.rawValue)
+                            .order(by: "geohash")
+                            .start(at: [bound.start])
+                            .end(at: [bound.end])
+                            .limit(to: perBoundLimit)
+                            .getDocuments()
+                        return snap.documents.compactMap { doc in
+                            (try? doc.data(as: FoodListingDTO.self)).flatMap(DomainMappers.toDomain)
+                        }
+                    }
+                }
+                for try await batch in group {
+                    for item in batch where item.isBookable(at: now) {
+                        uniqueById[item.id] = item
+                    }
+                }
+            }
+
+            return uniqueById.values
+                .filter { center.distanceMeters(to: $0.coordinate) <= radiusMeters }
+                .sorted { center.distanceMeters(to: $0.coordinate) < center.distanceMeters(to: $1.coordinate) }
+                .prefix(limit)
+                .map { $0 }
+        } catch {
+            throw FirebaseBootstrap.mapError(error)
         }
     }
 

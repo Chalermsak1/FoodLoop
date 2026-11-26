@@ -61,11 +61,21 @@ public final class AppSessionViewModel {
         currentUser?.role == .admin
     }
 
-    /// Allows 1-tap Seeker ↔ Merchant workspace switching during the 3-minute pilot showcase
-    /// OR whenever a server-verified provider wants to toggle between browsing and store mode.
-    /// Never allows client-side role elevation on live Firebase.
+    /// Allows 1-tap Seeker ↔ Merchant workspace switching strictly in DEBUG builds running the
+    /// local pilot showcase engine OR whenever a server-verified provider wants to toggle
+    /// between browsing and store mode. Release builds NEVER permit demo role elevation.
     public var canUseInstantRoleQuickSwitch: Bool {
-        dependencies.isUsingLocalPilotEngine || canAccessProviderWorkspace
+        FoodLoopReleaseGuard.canQuickSwitchWorkspace(
+            isUsingLocalPilotEngine: dependencies.isUsingLocalPilotEngine,
+            hasServerVerifiedProviderAccess: canAccessProviderWorkspace
+        )
+    }
+
+    /// True only in DEBUG builds running the local pilot engine (disabled in App Store Release builds).
+    public var canLaunchInstantDemo: Bool {
+        FoodLoopReleaseGuard.canLaunchInstantDemo(
+            isUsingLocalPilotEngine: dependencies.isUsingLocalPilotEngine
+        )
     }
 
     /// True only when the app is using live remote Firebase backends and has no network connectivity.
@@ -176,6 +186,19 @@ public final class AppSessionViewModel {
         pendingDeepLinkReservationId = reservationId
     }
 
+    /// Routes taps on APNs / FCM push notifications directly into the corresponding reservation or discovery feed.
+    public func handlePushDeepLink(_ target: PushDeepLinkTarget) {
+        switch target {
+        case .reservation(let reservationId):
+            hasPassedWelcome = true
+            activeWorkspace = .seeker
+            pendingDeepLinkReservationId = reservationId
+        case .listing:
+            hasPassedWelcome = true
+            activeWorkspace = .seeker
+        }
+    }
+
     public func continueAsGuest(animateRiderOnIPhone: Bool = false) {
         hasPassedWelcome = true
         activeWorkspace = .seeker
@@ -184,10 +207,11 @@ public final class AppSessionViewModel {
         }
     }
 
-    /// 1-Tap Instant Demo launch from WelcomeView for a frictionless 3-minute evaluation.
-    /// Uses the legitimate seeded pilot accounts when running on the local pilot engine.
+    /// 1-Tap Instant Demo launch from WelcomeView (strictly gated by `#if DEBUG`).
+    /// In Release builds or on live Firebase, falls back safely to guest browsing for seekers.
     public func launchInstantDemo(for portal: AuthPortalPreference) async {
-        guard dependencies.isUsingLocalPilotEngine else {
+        #if DEBUG
+        guard FoodLoopReleaseGuard.canLaunchInstantDemo(isUsingLocalPilotEngine: dependencies.isUsingLocalPilotEngine) else {
             if portal == .seeker {
                 continueAsGuest(animateRiderOnIPhone: true)
             }
@@ -203,18 +227,23 @@ public final class AppSessionViewModel {
             activeWorkspace = .provider
             hasPassedWelcome = true
         }
+        #else
+        if portal == .seeker {
+            continueAsGuest(animateRiderOnIPhone: true)
+        }
+        #endif
     }
 
     /// Instant Seeker ↔ Merchant workspace toggle.
-    /// - On Local Pilot Engine: switches cleanly between the seeded Seeker & Merchant pilot accounts
-    ///   while keeping all in-memory listings, reservations, and impact metrics live across both roles.
-    /// - On Live Firebase: strictly honors server-verified `canAccessProviderWorkspace` (no role elevation).
+    /// - DEBUG + Local Pilot Engine: switches cleanly between seeded Seeker & Merchant pilot accounts.
+    /// - Release / Live Firebase: strictly honors server-verified `canAccessProviderWorkspace` / `canAccessAdminConsole`.
     public func quickSwitchWorkspace(to target: ActiveWorkspaceMode) async {
         if target == activeWorkspace && isSignedIn {
             return
         }
 
-        if dependencies.isUsingLocalPilotEngine {
+        #if DEBUG
+        if FoodLoopReleaseGuard.canSwitchToSeededPilotAccount(isUsingLocalPilotEngine: dependencies.isUsingLocalPilotEngine) {
             switch target {
             case .seeker:
                 if let rememberedUid = lastSeekerUserId,
@@ -241,6 +270,7 @@ public final class AppSessionViewModel {
             }
             return
         }
+        #endif
 
         switch target {
         case .seeker:
@@ -345,18 +375,54 @@ public final class AppSessionViewModel {
     }
 
     public func signOut() async {
+        let uidToUnregister = currentUser?.id
+        await FoodLoopPushNotificationService.shared.unregisterDevice(forUid: uidToUnregister)
         do {
             try await dependencies.authRepository.signOut()
         } catch {
             authErrorMessage = error.localizedDescription
         }
+        clearLocalSessionState()
+    }
+
+    /// Permanently deletes the signed-in account (App Store Guideline 5.1.1(v) & Thai PDPA erasure).
+    /// Cancels active bookings, returns surplus stock, unregisters APNs/FCM tokens, scrubs local caches,
+    /// and invokes the server-side `deleteMyAccount` Cloud Function on live Firebase.
+    public func deleteAccount(reason: String? = nil) async -> Result<Void, Error> {
+        guard let uid = currentUser?.id else {
+            return .failure(FoodLoopError.unauthenticated)
+        }
+        isAuthBusy = true
+        authErrorMessage = nil
+        defer { isAuthBusy = false }
+
+        await FoodLoopPushNotificationService.shared.unregisterDevice(forUid: uid)
+
+        do {
+            try await dependencies.authRepository.deleteAccount(reason: reason)
+            SeekerAvatarStore.shared.removeImage(for: uid)
+            for resId in PickupNotificationManager.shared.activeReminderReservationIds {
+                PickupNotificationManager.shared.cancelReminders(forReservationId: resId)
+            }
+            clearLocalSessionState()
+            return .success(())
+        } catch {
+            let mapped = FirebaseBootstrap.mapError(error)
+            authErrorMessage = mapped.localizedDescription
+            return .failure(mapped)
+        }
+    }
+
+    private func clearLocalSessionState() {
         currentUser = nil
         myProvider = nil
         lastSeekerUserId = nil
         favoritesStore.switchUser(uid: nil)
         DinerEngagementStore.shared.switchUser(uid: nil)
         OfflinePickupPassCache.shared.switchUser(uid: nil)
-        await PickupLiveActivityManager.shared.endAllActivities(immediate: true)
+        Task {
+            await PickupLiveActivityManager.shared.endAllActivities(immediate: true)
+        }
         activeWorkspace = .seeker
         hasPassedWelcome = false
     }
@@ -414,6 +480,9 @@ public final class AppSessionViewModel {
         favoritesStore.switchUser(uid: user.id)
         DinerEngagementStore.shared.switchUser(uid: user.id)
         OfflinePickupPassCache.shared.switchUser(uid: user.id)
+        Task {
+            await FoodLoopPushNotificationService.shared.syncDeviceRegistration(forUid: user.id)
+        }
         myProvider = try? await dependencies.providerRepository.fetchMyProvider(ownerUid: user.id)
 
         if user.role == .admin {

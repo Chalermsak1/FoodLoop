@@ -113,6 +113,8 @@ public struct WorkspaceAndLanguageControlCard: View {
     @Bindable var session: AppSessionViewModel
     private var langManager = FoodLoopLanguageManager.shared
     @State private var biometricManager = BiometricSecurityManager.shared
+    @State private var pushService = FoodLoopPushNotificationService.shared
+    @State private var pickupNotif = PickupNotificationManager.shared
     @State private var didResetTips = false
 
     public init(session: AppSessionViewModel) {
@@ -187,6 +189,57 @@ public struct WorkspaceAndLanguageControlCard: View {
                 }
             }
             .tint(FoodLoopColors.forest)
+
+            Divider()
+
+            HStack(spacing: 10) {
+                HStack(spacing: 7) {
+                    Image(systemName: pickupNotif.isAuthorized ? "bell.badge.fill" : "bell.fill")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(pickupNotif.isAuthorized ? FoodLoopColors.leaf : FoodLoopColors.forest)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(FL.t("การแจ้งเตือนแบบเรียลไทม์ (Push / FCM)", "Real-Time Push Alerts (APNs / FCM)"))
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(FoodLoopColors.inkPrimary)
+                        Text(
+                            pickupNotif.isAuthorized
+                                ? FL.t("เปิดรับแจ้งเตือนใกล้ปิดรับอาหาร & ลดราคาชั่วโมงสุดท้ายแล้ว", "Enabled for pickup reminders, waitlists & flash markdowns")
+                                : FL.t("เปิดแจ้งเตือนเมื่อร้านโปรดลงอาหารหรือใกล้หมดเวลารับ", "Get notified on fresh drops, waitlists & closing markdowns")
+                        )
+                        .flScaledFont(size: 10, weight: .medium)
+                        .foregroundStyle(FoodLoopColors.inkSecondary)
+                    }
+                }
+                Spacer()
+                if pickupNotif.isAuthorized {
+                    Text(FL.t("เปิดแล้ว", "On"))
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(FoodLoopColors.leaf)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 4)
+                        .background(FoodLoopColors.mint)
+                        .clipShape(Capsule())
+                } else {
+                    Button {
+                        FoodLoopHaptics.lightTap()
+                        Task {
+                            let granted = await pushService.requestAuthorizationAndRegister()
+                            if granted, let uid = session.currentUser?.id {
+                                await pushService.syncDeviceRegistration(forUid: uid)
+                            }
+                        }
+                    } label: {
+                        Text(FL.t("เปิดแจ้งเตือน", "Enable"))
+                            .font(.caption2.weight(.bold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(FoodLoopColors.forest)
+                            .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
 
             Divider()
 

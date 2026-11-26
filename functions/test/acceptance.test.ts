@@ -7,6 +7,7 @@ import {
   FoodListingDoc,
   ImpactEventDoc,
   ImpactSummaryDoc,
+  ProviderDoc,
   PublishListingInput,
   ReservationDoc
 } from "../src/types";
@@ -528,5 +529,233 @@ describe("FoodLoop MVP Acceptance Tests (T-01 through T-14)", () => {
     });
     assert.equal(updated.availableQuantity, 0);
     assert.equal(updated.status, "sold_out");
+  });
+
+  it("Performance Rollups: geohash encoding and atomic provider activeListingCount sync across lifecycle", async () => {
+    const store = new InMemoryTransactionalStore();
+    const service = new FoodLoopService(store);
+    const provider = await setupApprovedProvider(service, PROVIDER_A, "ร้านครัวใจดี");
+
+    // Provider carries deterministic 6-char Bangkok geohash on creation
+    assert.ok(provider.geohash && provider.geohash.length === 6, "Provider must have 6-char geohash");
+
+    // Publishing 2 listings increments denormalized activeListingCount & tracks lowest offer price
+    const freeListing = await service.publishListing(
+      PROVIDER_A,
+      makeListingInput(provider.id, store.now(), {
+        title: "ขนมปังแจกฟรี",
+        priceMode: "free",
+        originalPriceSatang: null,
+        offerPriceSatang: 0,
+        totalQuantity: 1
+      })
+    );
+    const paidListing = await service.publishListing(
+      PROVIDER_A,
+      makeListingInput(provider.id, store.now(), {
+        title: "ข้าวผัดกะเพรา",
+        priceMode: "discounted",
+        originalPriceSatang: 10000,
+        offerPriceSatang: 4500,
+        totalQuantity: 2
+      })
+    );
+
+    assert.equal(freeListing.geohash, provider.geohash);
+    assert.equal(paidListing.geohash, provider.geohash);
+
+    const afterPublish = await store.getDoc<ProviderDoc>("providers", provider.id);
+    assert.equal(afterPublish?.activeListingCount, 2);
+    assert.equal(afterPublish?.minOfferPriceSatang, 0);
+    assert.equal(afterPublish?.coverImagePath, freeListing.imagePaths[0]);
+
+    // Reserving the last unit of freeListing marks it sold_out and decrements activeListingCount to 1
+    const pass = await service.createReservation(SEEKER_1, {
+      listingId: freeListing.id,
+      quantity: 1,
+      requestId: "rollup-sellout-1"
+    });
+    const afterSellOut = await store.getDoc<ProviderDoc>("providers", provider.id);
+    assert.equal(afterSellOut?.activeListingCount, 1);
+
+    // Seeker cancels before pickupStartAt -> stock returns & activeListingCount restores back to 2
+    await service.cancelReservation(SEEKER_1, {
+      reservationId: pass.reservation.id,
+      reason: "Changed plans",
+      requestId: "rollup-cancel-1"
+    });
+    const afterCancel = await store.getDoc<ProviderDoc>("providers", provider.id);
+    assert.equal(afterCancel?.activeListingCount, 2);
+
+    // Pausing paidListing decrements activeListingCount to 1
+    await service.updateListing(PROVIDER_A, {
+      listingId: paidListing.id,
+      status: "paused"
+    });
+    const afterPause = await store.getDoc<ProviderDoc>("providers", provider.id);
+    assert.equal(afterPause?.activeListingCount, 1);
+  });
+
+  it("Account Deletion (deleteMyAccount): cancels active bookings, returns stock, wipes PII & devices", async () => {
+    const store = new InMemoryTransactionalStore();
+    const service = new FoodLoopService(store);
+    const provider = await setupApprovedProvider(service, PROVIDER_A, "ร้านครัวใจดี");
+
+    // Seed user profile & FCM device token
+    store.seedDoc("users", {
+      id: SEEKER_1.uid,
+      displayName: "Ploy",
+      email: "ploy@foodloop.app"
+    });
+    store.userDevices.set(SEEKER_1.uid, ["fcm_token_device_1_aaaaaaaaaaaaaaaaaa"]);
+
+    const listing = await service.publishListing(
+      PROVIDER_A,
+      makeListingInput(provider.id, store.now(), { totalQuantity: 1 })
+    );
+
+    const pass = await service.createReservation(SEEKER_1, {
+      listingId: listing.id,
+      quantity: 1,
+      requestId: "del-acct-res-1"
+    });
+    assert.equal((await store.getDoc<FoodListingDoc>("foodListings", listing.id))?.status, "sold_out");
+    assert.equal((await store.getDoc<ProviderDoc>("providers", provider.id))?.activeListingCount, 0);
+
+    // Execute self-service PDPA account deletion
+    const delResult = await service.deleteMyAccount(SEEKER_1, { reason: "user_privacy_request" });
+    assert.equal(delResult.deletedUid, SEEKER_1.uid);
+    assert.equal(delResult.cancelledReservations, 1);
+    assert.equal(delResult.deletedDevices, 1);
+    assert.ok(store.deletedAuthUids.has(SEEKER_1.uid), "Firebase Auth user must be deleted");
+    assert.equal(store.getDoc("users", SEEKER_1.uid), null, "User PII doc must be deleted");
+
+    // Reservation cancelled & stock returned to published listing
+    const updatedRes = store.getDoc<ReservationDoc>("reservations", pass.reservation.id);
+    assert.equal(updatedRes?.status, "cancelled_by_seeker");
+    assert.equal(updatedRes?.tokenConsumed, true);
+    assert.equal(updatedRes?.stockReturned, true);
+
+    const updatedListing = store.getDoc<FoodListingDoc>("foodListings", listing.id);
+    assert.equal(updatedListing?.availableQuantity, 1);
+    assert.equal(updatedListing?.status, "published");
+    assert.equal(store.getDoc<ProviderDoc>("providers", provider.id)?.activeListingCount, 1);
+
+    // Audit log recorded with zero PII
+    const audits = store.listDocs<AuditEventDoc>("auditEvents");
+    const delAudit = audits.find((a) => a.action === "account_deleted" && a.targetId === SEEKER_1.uid);
+    assert.ok(delAudit, "account_deleted audit event must be written");
+    assert.equal(delAudit?.metadata.email, undefined);
+  });
+
+  it("Scheduled Expiration Sweep: expires overdue reservations & closes expired listings with FCM notice", async () => {
+    const store = new InMemoryTransactionalStore();
+    const service = new FoodLoopService(store);
+    const provider = await setupApprovedProvider(service, PROVIDER_A, "ร้านครัวใจดี");
+    store.userDevices.set(SEEKER_1.uid, ["fcm_token_seeker_1_bbbbbbbbbbbbbbbb"]);
+
+    const listing = await service.publishListing(
+      PROVIDER_A,
+      makeListingInput(provider.id, store.now(), {
+        totalQuantity: 3,
+        pickupStartAt: store.now() + 10 * 60_000,
+        pickupEndAt: store.now() + 70 * 60_000
+      })
+    );
+
+    const pass = await service.createReservation(SEEKER_1, {
+      listingId: listing.id,
+      quantity: 1,
+      requestId: "sweep-exp-res-1"
+    });
+
+    // Before expiry: sweep touches nothing
+    const earlySweep = await service.sweepExpiredListingsAndReservations();
+    assert.equal(earlySweep.expiredReservations, 0);
+    assert.equal(earlySweep.expiredListings, 0);
+
+    // Advance past pickupEndAt + 15 min grace window (90 min total)
+    store.advanceMinutes(90);
+
+    const sweep = await service.sweepExpiredListingsAndReservations();
+    assert.equal(sweep.expiredReservations, 1);
+    assert.equal(sweep.expiredListings, 1);
+    assert.equal(sweep.notifiedTokens, 1);
+    assert.equal(store.sentPushes.length, 1);
+
+    const expiredRes = store.getDoc<ReservationDoc>("reservations", pass.reservation.id);
+    assert.equal(expiredRes?.status, "expired");
+    assert.equal(expiredRes?.tokenConsumed, true);
+
+    const closedListing = store.getDoc<FoodListingDoc>("foodListings", listing.id);
+    assert.equal(closedListing?.status, "removed");
+    assert.equal(closedListing?.availableQuantity, 0);
+    assert.equal(store.getDoc<ProviderDoc>("providers", provider.id)?.activeListingCount, 0);
+
+    // Second sweep is strictly idempotent
+    const secondSweep = await service.sweepExpiredListingsAndReservations();
+    assert.equal(secondSweep.expiredReservations, 0);
+    assert.equal(secondSweep.expiredListings, 0);
+  });
+
+  it("Scheduled Auto-Markdown Sweep: lowers last-hour price cleanly once and respects safety floor", async () => {
+    const store = new InMemoryTransactionalStore();
+    const service = new FoodLoopService(store);
+    const provider = await setupApprovedProvider(service, PROVIDER_A, "ร้านครัวใจดี");
+
+    // 1. Listing closing in 120 minutes with 30% markdown inside last 45 minutes
+    const normalListing = await service.publishListing(
+      PROVIDER_A,
+      makeListingInput(provider.id, store.now(), {
+        title: "ข้าวกล่องพรีเมียม",
+        priceMode: "discounted",
+        originalPriceSatang: 12000,
+        offerPriceSatang: 6000,
+        pickupStartAt: store.now() + 10 * 60_000,
+        pickupEndAt: store.now() + 120 * 60_000,
+        autoMarkdownEnabled: true,
+        autoMarkdownWindowMinutes: 45,
+        autoMarkdownPercent: 30
+      })
+    );
+
+    // 2. Listing close to ฿10 floor (฿12 with 50% off should clamp to ฿10 = 1000 satang)
+    const floorListing = await service.publishListing(
+      PROVIDER_A,
+      makeListingInput(provider.id, store.now(), {
+        title: "ขนมปังเนยสด",
+        priceMode: "discounted",
+        originalPriceSatang: 3500,
+        offerPriceSatang: 1200,
+        pickupStartAt: store.now() + 10 * 60_000,
+        pickupEndAt: store.now() + 120 * 60_000,
+        autoMarkdownEnabled: true,
+        autoMarkdownWindowMinutes: 45,
+        autoMarkdownPercent: 50
+      })
+    );
+
+    // Too early (120 min remaining > 45 min window) -> 0 marked down
+    const tooEarly = await service.runAutoMarkdownSweep();
+    assert.equal(tooEarly.markedDownListings, 0);
+
+    // Advance 85 minutes -> 35 minutes left (inside 45 min window)
+    store.advanceMinutes(85);
+    const sweep = await service.runAutoMarkdownSweep();
+    assert.equal(sweep.markedDownListings, 2);
+
+    const updatedNormal = store.getDoc<FoodListingDoc>("foodListings", normalListing.id);
+    assert.equal(updatedNormal?.preMarkdownOfferPriceSatang, 6000);
+    assert.equal(updatedNormal?.offerPriceSatang, 4200); // 6000 * 0.70 = 4200 satang (฿42)
+    assert.ok(updatedNormal?.autoMarkdownAppliedAt);
+
+    const updatedFloor = store.getDoc<FoodListingDoc>("foodListings", floorListing.id);
+    assert.equal(updatedFloor?.offerPriceSatang, 1000); // Clamped safely at ฿10.00 floor
+    assert.equal(store.getDoc<ProviderDoc>("providers", provider.id)?.minOfferPriceSatang, 1000);
+
+    // Running again immediately MUST NOT double-discount
+    const replaySweep = await service.runAutoMarkdownSweep();
+    assert.equal(replaySweep.markedDownListings, 0);
+    assert.equal(store.getDoc<FoodListingDoc>("foodListings", normalListing.id)?.offerPriceSatang, 4200);
   });
 });

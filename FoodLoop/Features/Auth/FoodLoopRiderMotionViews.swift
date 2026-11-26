@@ -16,27 +16,27 @@ public struct FoodLoopWelcomeSkyBackdrop: View {
             let h = geo.size.height
 
             ZStack {
-                // Continuous airy morning mint-to-warm-horizon vertical gradient
+                // Continuous refined sunlit linen-to-botanical-sage morning gradient
                 LinearGradient(
                     stops: [
-                        .init(color: Color(hex: 0xF4FBF7), location: 0.0),
-                        .init(color: Color(hex: 0xECF9F1), location: 0.28),
-                        .init(color: Color(hex: 0xF7FBF1), location: 0.46),
-                        .init(color: Color(hex: 0xFFF7E0), location: 0.62),
-                        .init(color: Color(hex: 0xE3F4E8), location: 0.80),
-                        .init(color: Color(hex: 0xEDF8F1), location: 1.0)
+                        .init(color: Color(hex: 0xFAF9F4), location: 0.0),
+                        .init(color: Color(hex: 0xF3F8F2), location: 0.28),
+                        .init(color: Color(hex: 0xFBF6E8), location: 0.50),
+                        .init(color: Color(hex: 0xF9EED4), location: 0.65),
+                        .init(color: Color(hex: 0xE3F0E6), location: 0.84),
+                        .init(color: Color(hex: 0xEAF4EC), location: 1.0)
                     ],
                     startPoint: .top,
                     endPoint: .bottom
                 )
 
-                // Soft emerald botanical corner mist top-left
+                // Soft sage-mint botanical mist top-left
                 Circle()
                     .fill(
                         RadialGradient(
                             colors: [
-                                Color(hex: 0xA8ECC0).opacity(0.32),
-                                Color(hex: 0xD4F5DF).opacity(0.10),
+                                Color(hex: 0xB8E5C8).opacity(0.26),
+                                Color(hex: 0xD8F1E1).opacity(0.08),
                                 .clear
                             ],
                             center: .center,
@@ -47,29 +47,29 @@ public struct FoodLoopWelcomeSkyBackdrop: View {
                     .frame(width: w * 1.1, height: w * 1.1)
                     .position(x: w * 0.06, y: h * 0.08)
 
-                // Warm amber-cream morning sun glow radiating cleanly behind logo & horizon
+                // Warm sunlit champagne-gold glow radiating cleanly behind the café horizon
                 Circle()
                     .fill(
                         RadialGradient(
                             colors: [
-                                Color(hex: 0xFFF0B8).opacity(0.76),
-                                Color(hex: 0xFFE8A3).opacity(0.28),
+                                Color(hex: 0xFFEBC0).opacity(0.62),
+                                Color(hex: 0xFDE2AD).opacity(0.22),
                                 .clear
                             ],
                             center: .center,
                             startRadius: 16,
-                            endRadius: w * 0.60
+                            endRadius: w * 0.58
                         )
                     )
-                    .frame(width: w * 1.18, height: w * 1.18)
-                    .position(x: w * 0.52, y: h * 0.49)
+                    .frame(width: w * 1.14, height: w * 1.14)
+                    .position(x: w * 0.50, y: h * 0.48)
 
-                // Soft warm peach-mint light kiss top-right
+                // Soft warm apricot-linen light kiss top-right
                 Circle()
                     .fill(
                         RadialGradient(
                             colors: [
-                                Color(hex: 0xFFE9C7).opacity(0.32),
+                                Color(hex: 0xF8E4C8).opacity(0.28),
                                 .clear
                             ],
                             center: .center,
@@ -80,15 +80,16 @@ public struct FoodLoopWelcomeSkyBackdrop: View {
                     .frame(width: w * 0.9, height: w * 0.9)
                     .position(x: w * 0.96, y: h * 0.14)
 
-                // Diagonal sunlit rays sweeping seamlessly from upper-left across the whole sky
-                SunbeamOverlay(width: w, height: h * 0.66, shimmer: shimmer && !reduceMotion)
+                // Diagonal sunlit rays sweeping subtly from upper-left across the whole sky
+                SunbeamOverlay(width: w, height: h * 0.64, shimmer: shimmer && !reduceMotion)
                     .position(x: w * 0.46, y: h * 0.28)
+                    .opacity(0.65)
 
-                // Gentle sunlit dust motes & emerald breeze leaves across the entire upper sky
+                // Gentle sunlit dust motes & subtle drifting botanical leaves
                 StorybookAtmosphereCanvas()
                     .frame(width: w, height: h * 0.72)
                     .position(x: w * 0.5, y: h * 0.36)
-                    .opacity(0.72)
+                    .opacity(0.45)
             }
             .frame(width: w, height: h)
             .clipped()
@@ -150,21 +151,25 @@ public struct FoodLoopStorybookCityStage: View {
                         .opacity(0.72)
                 }
 
-                // Layer 3: Layered Pastel Bangkok Skyline Silhouettes with horizon mist
+                // Layer 3: Layered Atmospheric Bangkok Skyline (MahaNakhon pixel spire + Sathorn silhouettes)
                 HStack(alignment: .bottom, spacing: 0) {
-                    leftCitySkyline(height: h * 0.56)
-                    Spacer(minLength: w * 0.28)
-                    rightCitySkyline(height: h * 0.54)
+                    leftCitySkyline(height: h * 0.60)
+                    Spacer(minLength: w * 0.24)
+                    rightCitySkyline(height: h * 0.58)
                 }
-                .padding(.horizontal, 10)
-                .padding(.bottom, 68)
-                .opacity(0.86)
+                .padding(.horizontal, 8)
+                .padding(.bottom, 74)
+                .opacity(0.90)
 
-                // Layer 4: Back rolling meadow hill with sunlit rim
+                // Layer 3b: Subtle Elevated Bangkok BTS Skytrain Viaduct & Quietly Gliding 3-Car Train
+                AmbientBangkokSkytrain(stageWidth: w)
+                    .padding(.bottom, 100)
+
+                // Layer 4: Back rolling botanical sage hill (harmonized with deep forest CTA)
                 HillWaveShape(peakRatio: 0.25, dipRatio: 0.72)
                     .fill(
                         LinearGradient(
-                            colors: [Color(hex: 0x9BE56E), Color(hex: 0x4EBB59), Color(hex: 0x2E9347)],
+                            colors: [Color(hex: 0x6DB884), Color(hex: 0x3A8D5B), Color(hex: 0x20643C)],
                             startPoint: .top,
                             endPoint: .bottom
                         )
@@ -172,12 +177,12 @@ public struct FoodLoopStorybookCityStage: View {
                     .frame(height: h * 0.40)
                     .padding(.bottom, 52)
 
-                // Layer 5: Gently swaying stylized park trees flanking the boutique café
+                // Layer 5: Gently swaying botanical park trees flanking the boutique café
                 HStack(alignment: .bottom) {
                     HStack(alignment: .bottom, spacing: -10) {
-                        StylizedParkTree(height: 62, canopyTint: Color(hex: 0x39A84A), highlightTint: Color(hex: 0x7CE063))
+                        StylizedParkTree(height: 62, canopyTint: Color(hex: 0x2B7A4B), highlightTint: Color(hex: 0x5DB379))
                             .rotationEffect(.degrees(breezeSway && !reduceMotion ? 2.2 : -1.8), anchor: .bottom)
-                        StylizedParkTree(height: 46, canopyTint: Color(hex: 0x2D8F44), highlightTint: Color(hex: 0x62CC5E))
+                        StylizedParkTree(height: 46, canopyTint: Color(hex: 0x1F653C), highlightTint: Color(hex: 0x4A9E67))
                             .rotationEffect(.degrees(breezeSway && !reduceMotion ? -1.8 : 2.0), anchor: .bottom)
                             .offset(y: 4)
                     }
@@ -186,20 +191,20 @@ public struct FoodLoopStorybookCityStage: View {
                     Spacer()
 
                     HStack(alignment: .bottom, spacing: -10) {
-                        StylizedParkTree(height: 48, canopyTint: Color(hex: 0x329848), highlightTint: Color(hex: 0x73D961))
+                        StylizedParkTree(height: 48, canopyTint: Color(hex: 0x257044), highlightTint: Color(hex: 0x54AA72))
                             .rotationEffect(.degrees(breezeSway && !reduceMotion ? 2.0 : -1.5), anchor: .bottom)
                             .offset(y: 4)
-                        StylizedParkTree(height: 66, canopyTint: Color(hex: 0x2B8B42), highlightTint: Color(hex: 0x5EC75A))
+                        StylizedParkTree(height: 66, canopyTint: Color(hex: 0x1B5C36), highlightTint: Color(hex: 0x459964))
                             .rotationEffect(.degrees(breezeSway && !reduceMotion ? -2.2 : 1.8), anchor: .bottom)
                     }
                     .offset(x: 4, y: -54)
                 }
 
-                // Layer 6: Front sunlit emerald grass slope
+                // Layer 6: Front botanical emerald meadow slope
                 HillWaveShape(peakRatio: 0.78, dipRatio: 0.20)
                     .fill(
                         LinearGradient(
-                            colors: [Color(hex: 0x76D85B), Color(hex: 0x2D9948)],
+                            colors: [Color(hex: 0x4CA16A), Color(hex: 0x1D653B)],
                             startPoint: .top,
                             endPoint: .bottom
                         )
@@ -212,6 +217,13 @@ public struct FoodLoopStorybookCityStage: View {
                     .offset(x: -w * 0.34)
                     .padding(.bottom, 53)
 
+                // Layer 7b: Warm Edison Festoon String-Light Garland draped from streetlamp to café awning
+                CafeFestoonGarland(
+                    spanWidth: max(42, w * 0.34 - 78),
+                    twinkle: lightsTwinkle && !reduceMotion
+                )
+                .offset(x: -(w * 0.34 + 78) / 2, y: -116)
+
                 // Layer 8: Distinctive Boutique FoodLoop Café & Bakery House!
                 FoodLoopBoutiqueCafeHouse(
                     lightsTwinkle: lightsTwinkle && !reduceMotion,
@@ -219,11 +231,53 @@ public struct FoodLoopStorybookCityStage: View {
                 )
                 .padding(.bottom, 54)
 
+                // Layer 8b: Soft warm golden light spill from streetlamp & café windows onto sidewalk
+                HStack(spacing: 0) {
+                    Ellipse()
+                        .fill(
+                            RadialGradient(
+                                colors: [Color(hex: 0xFFE8A3).opacity(lightsTwinkle ? 0.36 : 0.22), .clear],
+                                center: .center,
+                                startRadius: 2,
+                                endRadius: 34
+                            )
+                        )
+                        .frame(width: 68, height: 14)
+                        .offset(x: -w * 0.34 + 34)
+                    Spacer()
+                }
+                .padding(.bottom, 48)
+                .allowsHitTesting(false)
+
+                Ellipse()
+                    .fill(
+                        RadialGradient(
+                            colors: [Color(hex: 0xFFE6A1).opacity(lightsTwinkle ? 0.32 : 0.20), .clear],
+                            center: .center,
+                            startRadius: 8,
+                            endRadius: 86
+                        )
+                    )
+                    .frame(width: 172, height: 16)
+                    .padding(.bottom, 47)
+                    .allowsHitTesting(false)
+
                 // Layer 9: Subtle foreground sunlit dust motes & gentle drifting green breeze leaves
                 StorybookAtmosphereCanvas()
                     .frame(width: w, height: h)
-                    .opacity(0.60)
+                    .opacity(0.55)
                     .clipped()
+
+                // Layer 9b: Soft botanical foreground bushes framing the sidewalk edges
+                HStack {
+                    ForegroundBotanicalCluster(flip: false)
+                        .offset(x: -10)
+                    Spacer()
+                    ForegroundBotanicalCluster(flip: true)
+                        .offset(x: 10)
+                }
+                .padding(.bottom, 49)
+                .allowsHitTesting(false)
 
                 // Layer 10: Warm Sandstone Sidewalk Curb + Textured Slate Asphalt Road
                 // Includes a 14pt lower asphalt skirt so the curved bottom sheet tucks smoothly over the road
@@ -255,11 +309,11 @@ public struct FoodLoopStorybookCityStage: View {
                         )
                         .frame(height: 36)
 
-                        HStack(spacing: 20) {
+                        HStack(spacing: 22) {
                             ForEach(0..<10, id: \.self) { _ in
                                 Capsule()
-                                    .fill(Color.white.opacity(0.76))
-                                    .frame(width: 24, height: 3)
+                                    .fill(Color(hex: 0xF5EFE3).opacity(0.42))
+                                    .frame(width: 20, height: 2.5)
                             }
                         }
                         .padding(.top, 16)
@@ -302,17 +356,64 @@ public struct FoodLoopStorybookCityStage: View {
 
     private func leftCitySkyline(height: CGFloat) -> some View {
         HStack(alignment: .bottom, spacing: 5) {
-            skylineTower(width: 30, height: height * 0.62, tint: Color(hex: 0xB8DFD2), roofStyle: .flat)
-            skylineTower(width: 40, height: height * 0.96, tint: Color(hex: 0x99D1C7), roofStyle: .spire)
-            skylineTower(width: 28, height: height * 0.54, tint: Color(hex: 0xCFE8D6), roofStyle: .arch)
+            skylineTower(width: 28, height: height * 0.56, tint: Color(hex: 0xD2E3D9), roofStyle: .flat)
+            mahanakhonPixelTower(width: 36, height: height * 1.0, tint: Color(hex: 0xB6D0C4))
+            skylineTower(width: 26, height: height * 0.50, tint: Color(hex: 0xDAE8DF), roofStyle: .arch)
         }
     }
 
     private func rightCitySkyline(height: CGFloat) -> some View {
         HStack(alignment: .bottom, spacing: 5) {
-            skylineTower(width: 28, height: height * 0.58, tint: Color(hex: 0xC6E4D4), roofStyle: .arch)
-            skylineTower(width: 38, height: height * 0.90, tint: Color(hex: 0x9ED3C9), roofStyle: .spire)
-            skylineTower(width: 34, height: height * 0.72, tint: Color(hex: 0xBCE0D2), roofStyle: .flat)
+            skylineTower(width: 26, height: height * 0.54, tint: Color(hex: 0xD6E6DC), roofStyle: .arch)
+            skylineTower(width: 36, height: height * 0.94, tint: Color(hex: 0xB9D3C7), roofStyle: .spire)
+            skylineTower(width: 32, height: height * 0.70, tint: Color(hex: 0xCBE0D4), roofStyle: .flat)
+        }
+    }
+
+    /// Subtle Bangkok MahaNakhon-inspired pixelated glass skyscraper silhouette.
+    private func mahanakhonPixelTower(width: CGFloat, height: CGFloat, tint: Color) -> some View {
+        ZStack(alignment: .top) {
+            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [tint, tint.opacity(0.52)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+                .frame(width: width, height: height)
+
+            // Signature diagonal pixel-terrace notches catching morning light
+            VStack(spacing: 8) {
+                HStack {
+                    Spacer()
+                    RoundedRectangle(cornerRadius: 1.5)
+                        .fill(Color(hex: 0xF8F5E8).opacity(0.92))
+                        .frame(width: 9, height: 9)
+                }
+                HStack {
+                    Spacer()
+                    RoundedRectangle(cornerRadius: 1.5)
+                        .fill(Color(hex: 0xF8F5E8).opacity(0.88))
+                        .frame(width: 11, height: 8)
+                        .offset(x: -5)
+                }
+                HStack {
+                    RoundedRectangle(cornerRadius: 1.5)
+                        .fill(Color(hex: 0xF8F5E8).opacity(0.86))
+                        .frame(width: 10, height: 8)
+                    Spacer()
+                }
+                HStack {
+                    Spacer()
+                    RoundedRectangle(cornerRadius: 1.5)
+                        .fill(Color(hex: 0xFFF3CC).opacity(0.68))
+                        .frame(width: 7, height: 6)
+                    Spacer()
+                }
+            }
+            .padding(.top, 10)
+            .frame(width: width)
         }
     }
 
@@ -442,24 +543,24 @@ private struct FoodLoopBoutiqueCafeHouse: View {
             }
             .offset(x: 38, y: -12)
 
-            // Pitched terracotta-amber gable roof with dormer & glowing round attic window
+            // Pitched artisan terracotta-clay gable roof with dormer & glowing round attic window
             ZStack(alignment: .bottom) {
                 GableRoofShape()
                     .fill(
                         LinearGradient(
-                            colors: [Color(hex: 0xEE782B), Color(hex: 0xCF5316)],
+                            colors: [Color(hex: 0xCD6B45), Color(hex: 0xA64B2C)],
                             startPoint: .top,
                             endPoint: .bottom
                         )
                     )
                     .frame(width: 162, height: 48)
-                    .overlay(GableRoofShape().stroke(Color(hex: 0xFFF3DC), lineWidth: 2.5))
-                    .shadow(color: Color.black.opacity(0.14), radius: 4, y: 2)
+                    .overlay(GableRoofShape().stroke(Color(hex: 0xFAF3E3), lineWidth: 2.2))
+                    .shadow(color: Color.black.opacity(0.12), radius: 4, y: 2)
 
                 GableRoofShape()
                     .fill(
                         LinearGradient(
-                            colors: [Color(hex: 0xFFF7E2), Color(hex: 0xF7DFA8)],
+                            colors: [Color(hex: 0xFCF7EA), Color(hex: 0xEFE1C4)],
                             startPoint: .top,
                             endPoint: .bottom
                         )
@@ -497,7 +598,7 @@ private struct FoodLoopBoutiqueCafeHouse: View {
             RoundedRectangle(cornerRadius: 5, style: .continuous)
                 .fill(
                     LinearGradient(
-                        colors: [Color(hex: 0xFF9F3F), Color(hex: 0xDF6319)],
+                        colors: [Color(hex: 0x1D6E40), Color(hex: 0x0F4828)],
                         startPoint: .top,
                         endPoint: .bottom
                     )
@@ -508,7 +609,7 @@ private struct FoodLoopBoutiqueCafeHouse: View {
             ZStack(alignment: .bottom) {
                 HStack(spacing: 0) {
                     ForEach(0..<9, id: \.self) { idx in
-                        awningStripeColumn(isOrange: idx % 2 == 0)
+                        awningStripeColumn(isEmerald: idx % 2 == 0)
                     }
                 }
                 .frame(width: 170)
@@ -520,7 +621,7 @@ private struct FoodLoopBoutiqueCafeHouse: View {
                         topTrailingRadius: 10
                     )
                 )
-                .shadow(color: Color.black.opacity(0.20), radius: 5, y: 4)
+                .shadow(color: Color(hex: 0x0A2E19).opacity(0.22), radius: 6, y: 4)
 
                 bistroFairyLightsRow
                     .offset(y: 5)
@@ -528,13 +629,13 @@ private struct FoodLoopBoutiqueCafeHouse: View {
         }
     }
 
-    private func awningStripeColumn(isOrange: Bool) -> some View {
+    private func awningStripeColumn(isEmerald: Bool) -> some View {
         VStack(spacing: 0) {
             Rectangle()
                 .fill(
-                    isOrange
-                        ? LinearGradient(colors: [Color(hex: 0xF66F1D), Color(hex: 0xD8500E)], startPoint: .top, endPoint: .bottom)
-                        : LinearGradient(colors: [Color.white, Color(hex: 0xFFF2E2)], startPoint: .top, endPoint: .bottom)
+                    isEmerald
+                        ? LinearGradient(colors: [Color(hex: 0x1B6B3E), Color(hex: 0x104B2A)], startPoint: .top, endPoint: .bottom)
+                        : LinearGradient(colors: [Color(hex: 0xFCF9F2), Color(hex: 0xEFE6D6)], startPoint: .top, endPoint: .bottom)
                 )
                 .frame(height: 24)
             UnevenRoundedRectangle(
@@ -543,7 +644,7 @@ private struct FoodLoopBoutiqueCafeHouse: View {
                 bottomTrailingRadius: 8,
                 topTrailingRadius: 0
             )
-            .fill(isOrange ? Color(hex: 0xC6450B) : Color(hex: 0xEFE1D1))
+            .fill(isEmerald ? Color(hex: 0x0C3D21) : Color(hex: 0xE2D7C5))
             .frame(height: 7)
         }
     }
@@ -570,23 +671,23 @@ private struct FoodLoopBoutiqueCafeHouse: View {
             RoundedRectangle(cornerRadius: 6, style: .continuous)
                 .fill(
                     LinearGradient(
-                        colors: [Color(hex: 0xFFF5D8), Color(hex: 0xF8DDA2)],
+                        colors: [Color(hex: 0xFCF7EB), Color(hex: 0xF1E4C9)],
                         startPoint: .top,
                         endPoint: .bottom
                     )
                 )
                 .frame(width: 152, height: 84)
                 .overlay(alignment: .top) {
-                    LinearGradient(colors: [Color.black.opacity(0.16), .clear], startPoint: .top, endPoint: .bottom)
+                    LinearGradient(colors: [Color(hex: 0x0D311C).opacity(0.14), .clear], startPoint: .top, endPoint: .bottom)
                         .frame(height: 14)
                 }
                 .overlay(alignment: .bottom) {
                     RoundedRectangle(cornerRadius: 4)
-                        .fill(LinearGradient(colors: [Color(hex: 0xDF9E68), Color(hex: 0xC9824C)], startPoint: .top, endPoint: .bottom))
+                        .fill(LinearGradient(colors: [Color(hex: 0xBC895C), Color(hex: 0x9C6B42)], startPoint: .top, endPoint: .bottom))
                         .frame(height: 14)
                 }
-                .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(Color(hex: 0xE2B56E), lineWidth: 1.2))
-                .shadow(color: FoodLoopColors.forest.opacity(0.22), radius: 10, y: 5)
+                .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(Color(hex: 0xD8C29E), lineWidth: 1.1))
+                .shadow(color: Color(hex: 0x0C3A1F).opacity(0.20), radius: 10, y: 5)
 
             HStack(alignment: .bottom, spacing: 8) {
                 bakeryDisplayWindow.padding(.bottom, 10)
@@ -698,17 +799,18 @@ private struct FoodLoopBoutiqueCafeHouse: View {
         VStack(spacing: 0) {
             ZStack {
                 UnevenRoundedRectangle(topLeadingRadius: 16, bottomLeadingRadius: 4, bottomTrailingRadius: 4, topTrailingRadius: 16)
-                    .fill(LinearGradient(colors: [Color(hex: 0x99E5F2), Color(hex: 0x45A8C4)], startPoint: .top, endPoint: .bottom))
+                    .fill(LinearGradient(colors: [Color(hex: 0xFBF4DC), Color(hex: 0xEAD4A2)], startPoint: .top, endPoint: .bottom))
 
                 VStack(spacing: 4) {
                     ZStack {
-                        Circle().fill(Color.white.opacity(0.92)).frame(width: 19, height: 19)
+                        Circle().fill(Color.white.opacity(0.95)).frame(width: 19, height: 19)
+                            .shadow(color: Color(hex: 0x0F4828).opacity(0.15), radius: 2, y: 1)
                         Image(systemName: "leaf.fill")
-                            .font(.system(size: 10, weight: .bold))
-                            .foregroundStyle(FoodLoopColors.leaf)
+                            .font(.system(size: 9.5, weight: .bold))
+                            .foregroundStyle(Color(hex: 0x166537))
                     }
-                    RoundedRectangle(cornerRadius: 2)
-                        .fill(Color(hex: 0xE5A55D))
+                    RoundedRectangle(cornerRadius: 2.5)
+                        .fill(LinearGradient(colors: [Color(hex: 0xC9935B), Color(hex: 0xAE7944)], startPoint: .top, endPoint: .bottom))
                         .frame(width: 15, height: 10)
                 }
                 .padding(.top, 3)
@@ -718,11 +820,11 @@ private struct FoodLoopBoutiqueCafeHouse: View {
             .frame(width: 40, height: 42)
             .overlay(
                 UnevenRoundedRectangle(topLeadingRadius: 16, bottomLeadingRadius: 4, bottomTrailingRadius: 4, topTrailingRadius: 16)
-                    .stroke(Color(hex: 0x8F4E27), lineWidth: 2.2)
+                    .stroke(Color(hex: 0x6E3F22), lineWidth: 2.1)
             )
 
             RoundedRectangle(cornerRadius: 3)
-                .fill(Color(hex: 0x9C5527))
+                .fill(Color(hex: 0x7A4728))
                 .frame(width: 46, height: 6)
         }
     }
@@ -815,8 +917,15 @@ private struct FoodLoopBoutiqueCafeHouse: View {
 
 /// Smooth curling warm baking smoke wisps rising gently from the boutique café chimney.
 private struct ChimneyAromaSmokeView: View {
+    @Environment(\.scenePhase) private var scenePhase
+
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { timeline in
+        TimelineView(
+            .animation(
+                minimumInterval: FoodLoopMotionBudget.frameInterval(standardFPS: 30, lowPowerFPS: 15),
+                paused: scenePhase != .active
+            )
+        ) { timeline in
             let t = timeline.date.timeIntervalSinceReferenceDate
             Canvas { context, size in
                 for i in 0..<4 {
@@ -860,6 +969,171 @@ private struct StylizedParkTree: View {
                 .fill(Color(hex: 0x7A4D31))
                 .frame(width: max(4, height * 0.10), height: height * 0.42)
         }
+    }
+}
+
+/// Subtle elevated Bangkok BTS Skytrain viaduct & quietly gliding 3-car white-and-emerald train
+/// adding unmistakable local Bangkok character and serene kinetic depth behind the hills.
+private struct AmbientBangkokSkytrain: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+    let stageWidth: CGFloat
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            // Minimalist elevated viaduct beam + evenly spaced pale-sage concrete piers
+            VStack(spacing: 0) {
+                Rectangle()
+                    .fill(Color(hex: 0xC6DCD0).opacity(0.82))
+                    .frame(width: stageWidth, height: 3.5)
+                    .overlay(alignment: .bottom) {
+                        Rectangle()
+                            .fill(Color(hex: 0x9FBFB0).opacity(0.55))
+                            .frame(height: 1.2)
+                    }
+                HStack(spacing: max(48, stageWidth * 0.20)) {
+                    ForEach(0..<5, id: \.self) { _ in
+                        RoundedRectangle(cornerRadius: 1.5)
+                            .fill(Color(hex: 0xB8D2C5).opacity(0.60))
+                            .frame(width: 5.5, height: 22)
+                    }
+                }
+            }
+
+            // Gliding 3-car Bangkok Skytrain seated smoothly atop the viaduct
+            if reduceMotion {
+                skytrainCarSet
+                    .offset(x: -stageWidth * 0.22, y: -25.5)
+            } else {
+                TimelineView(
+                    .animation(
+                        minimumInterval: FoodLoopMotionBudget.frameInterval(standardFPS: 30, lowPowerFPS: 15),
+                        paused: scenePhase != .active
+                    )
+                ) { timeline in
+                    let t = timeline.date.timeIntervalSinceReferenceDate
+                    let cycle = (t / 15.0).truncatingRemainder(dividingBy: 1.0)
+                    let travelSpan = stageWidth + 190
+                    let xPos = -travelSpan * 0.5 + CGFloat(cycle) * travelSpan
+                    skytrainCarSet
+                        .offset(x: xPos, y: -25.5)
+                }
+            }
+        }
+        .frame(width: stageWidth, height: 34, alignment: .bottom)
+        .allowsHitTesting(false)
+    }
+
+    private var skytrainCarSet: some View {
+        HStack(spacing: 2) {
+            ForEach(0..<3, id: \.self) { idx in
+                ZStack(alignment: .bottom) {
+                    RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [Color.white.opacity(0.96), Color(hex: 0xE8F1EC)],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+                        .frame(width: 28, height: 9.5)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+                                .stroke(Color(hex: 0x97BAA9).opacity(0.45), lineWidth: 0.6)
+                        )
+
+                    // Signature emerald transit stripe along lower body
+                    Rectangle()
+                        .fill(Color(hex: 0x1D7A47).opacity(0.85))
+                        .frame(width: 26, height: 1.8)
+                        .padding(.bottom, 1.5)
+
+                    // Soft warm glowing cabin windows
+                    HStack(spacing: 2.5) {
+                        ForEach(0..<4, id: \.self) { _ in
+                            RoundedRectangle(cornerRadius: 0.8)
+                                .fill(Color(hex: 0xFFE9A8).opacity(0.88))
+                                .frame(width: 4, height: 3)
+                        }
+                    }
+                    .padding(.bottom, 4.5)
+                }
+                .overlay(alignment: .trailing) {
+                    if idx == 2 {
+                        Circle()
+                            .fill(Color(hex: 0xFFF3B0))
+                            .frame(width: 2.5, height: 2.5)
+                            .offset(x: -1, y: 1.5)
+                    }
+                }
+            }
+        }
+        .shadow(color: Color(hex: 0x1A4D32).opacity(0.12), radius: 2, y: 1)
+    }
+}
+
+/// Delicate catenary café festoon string-light garland draped from the vintage streetlamp to the awning.
+private struct CafeFestoonGarland: View {
+    let spanWidth: CGFloat
+    let twinkle: Bool
+
+    var body: some View {
+        ZStack {
+            // Subtle sagging dark-olive wire curve
+            Path { p in
+                p.move(to: CGPoint(x: 0, y: 2))
+                p.addQuadCurve(
+                    to: CGPoint(x: spanWidth, y: 8),
+                    control: CGPoint(x: spanWidth * 0.48, y: 24)
+                )
+            }
+            .stroke(Color(hex: 0x264433).opacity(0.58), lineWidth: 1.0)
+
+            // 5 softly glowing warm Edison bulbs along the catenary curve
+            ForEach(0..<5, id: \.self) { idx in
+                let u = CGFloat(idx + 1) / 6.0
+                let x = spanWidth * u
+                let y = (1 - u) * (1 - u) * 2 + 2 * (1 - u) * u * 24 + u * u * 8
+                let bright = (idx % 2 == 0) ? twinkle : !twinkle
+
+                ZStack {
+                    Circle()
+                        .fill(Color(hex: 0xFFE38A).opacity(bright ? 0.52 : 0.22))
+                        .frame(width: 11, height: 11)
+                        .blur(radius: 2.2)
+                    Circle()
+                        .fill(bright ? Color(hex: 0xFFFCE6) : Color(hex: 0xFFD978))
+                        .frame(width: 3.8, height: 3.8)
+                }
+                .position(x: x, y: y + 2)
+            }
+        }
+        .frame(width: spanWidth, height: 28)
+        .allowsHitTesting(false)
+    }
+}
+
+/// Layered foreground botanical shrub cluster softly framing the left and right edges of the sidewalk.
+private struct ForegroundBotanicalCluster: View {
+    let flip: Bool
+
+    var body: some View {
+        ZStack(alignment: .bottomLeading) {
+            Circle()
+                .fill(Color(hex: 0x175230))
+                .frame(width: 34, height: 34)
+                .offset(x: 0, y: 8)
+            Circle()
+                .fill(Color(hex: 0x277748))
+                .frame(width: 26, height: 26)
+                .offset(x: 18, y: 9)
+            Circle()
+                .fill(Color(hex: 0x459A64))
+                .frame(width: 17, height: 17)
+                .offset(x: 8, y: 3)
+        }
+        .frame(width: 46, height: 28)
+        .scaleEffect(x: flip ? -1 : 1, y: 1)
     }
 }
 
@@ -930,10 +1204,16 @@ private struct SunbeamOverlay: View {
 /// 60fps sunlit pollen motes & fluttering breeze leaves floating peacefully across the scene.
 private struct StorybookAtmosphereCanvas: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         if !reduceMotion {
-            TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { timeline in
+            TimelineView(
+                .animation(
+                    minimumInterval: FoodLoopMotionBudget.frameInterval(standardFPS: 30, lowPowerFPS: 15),
+                    paused: scenePhase != .active
+                )
+            ) { timeline in
                 let t = timeline.date.timeIntervalSinceReferenceDate
                 Canvas { context, size in
                     // Warm floating sunlit dust motes
@@ -1075,7 +1355,7 @@ private struct AmbientWelcomeCruisingRider: View {
             .frame(width: 136, height: 86)
             .offset(x: 16)
         } else {
-            TimelineView(.animation(minimumInterval: 1.0 / 60.0)) { timeline in
+            TimelineView(.animation(minimumInterval: FoodLoopMotionBudget.frameInterval(standardFPS: 60, lowPowerFPS: 24))) { timeline in
                 let frame = AmbientRiderFrame.evaluate(
                     at: timeline.date.timeIntervalSinceReferenceDate,
                     stageWidth: stageWidth
@@ -1102,23 +1382,23 @@ private struct AmbientWelcomeCruisingRider: View {
 
             if frame.showPickupPop {
                 let popAlpha = sin(min(1.0, frame.pickupPopProgress) * .pi)
-                HStack(spacing: 3) {
+                HStack(spacing: 4) {
                     Image(systemName: "leaf.fill")
                         .font(.system(size: 8, weight: .bold))
-                        .foregroundStyle(FoodLoopColors.leaf)
+                        .foregroundStyle(Color(hex: 0x7CE89F))
                     Text(badgeText)
-                        .font(.system(size: 8.5, weight: .heavy))
-                        .foregroundStyle(FoodLoopColors.forest)
+                        .font(.system(size: 8.5, weight: .bold))
+                        .foregroundStyle(.white)
                 }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(Color.white.opacity(0.95))
+                .padding(.horizontal, 9)
+                .padding(.vertical, 4.5)
+                .background(Color(hex: 0x0F4828).opacity(0.92))
                 .clipShape(Capsule())
-                .overlay(Capsule().stroke(FoodLoopColors.leaf.opacity(0.45), lineWidth: 1))
-                .shadow(color: FoodLoopColors.forest.opacity(0.18), radius: 5, y: 2)
-                .scaleEffect(0.82 + popAlpha * 0.22)
+                .overlay(Capsule().stroke(Color.white.opacity(0.28), lineWidth: 0.9))
+                .shadow(color: Color(hex: 0x0A2E19).opacity(0.24), radius: 6, y: 2)
+                .scaleEffect(0.84 + popAlpha * 0.18)
                 .opacity(popAlpha)
-                .offset(x: -14, y: -48 - CGFloat(frame.pickupPopProgress) * 14)
+                .offset(x: -10, y: -52 - CGFloat(frame.pickupPopProgress) * 12)
             }
         }
         .offset(x: frame.posX)
@@ -2021,7 +2301,7 @@ public struct RecipientRiderTransitionOverlay: View {
     private func fullScreenCloudsAndSkyline(w: CGFloat, h: CGFloat) -> some View {
         ZStack(alignment: .bottom) {
             if !reduceMotion {
-                TimelineView(.animation(minimumInterval: 1.0 / 60.0)) { timeline in
+                TimelineView(.animation(minimumInterval: FoodLoopMotionBudget.frameInterval(standardFPS: 60, lowPowerFPS: 24))) { timeline in
                     let t = timeline.date.timeIntervalSinceReferenceDate
                     let cloudShift = roadScrollActive
                         ? CGFloat((t * 22.0).truncatingRemainder(dividingBy: w + 120))
@@ -2214,7 +2494,7 @@ public struct RecipientRiderTransitionOverlay: View {
                 // Smoothly scrolling crisp dashed highway lane markings right behind the tires!
                 Group {
                     if !reduceMotion {
-                        TimelineView(.animation(minimumInterval: 1.0 / 60.0)) { timeline in
+                        TimelineView(.animation(minimumInterval: FoodLoopMotionBudget.frameInterval(standardFPS: 60, lowPowerFPS: 24))) { timeline in
                             let t = timeline.date.timeIntervalSinceReferenceDate
                             let dashShift = roadScrollActive
                                 ? CGFloat((t * 250.0).truncatingRemainder(dividingBy: 62.0))
@@ -2287,7 +2567,7 @@ public struct RecipientRiderTransitionOverlay: View {
                 .scaleEffect(1.16)
                 .frame(width: 274, height: 174)
             } else {
-                TimelineView(.animation(minimumInterval: 1.0 / 60.0)) { timeline in
+                TimelineView(.animation(minimumInterval: FoodLoopMotionBudget.frameInterval(standardFPS: 60, lowPowerFPS: 24))) { timeline in
                     let t = timeline.date.timeIntervalSinceReferenceDate
                     let wheelSpin = roadScrollActive ? t * 600.0 : t * 18.0
                     let bounce: CGFloat = roadScrollActive
@@ -2725,7 +3005,7 @@ public struct AuthRiderLaunchStage: View {
                     if reduceMotion {
                         staticMotorcycle(rev: rev)
                     } else {
-                        TimelineView(.animation(minimumInterval: 1.0 / 60.0)) { timeline in
+                        TimelineView(.animation(minimumInterval: FoodLoopMotionBudget.frameInterval(standardFPS: 60, lowPowerFPS: 24))) { timeline in
                             let t = timeline.date.timeIntervalSinceReferenceDate
                             animatedMotorcycleStage(t: t, width: w, rev: rev)
                         }

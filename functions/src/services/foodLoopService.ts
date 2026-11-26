@@ -4,13 +4,17 @@ import {
   hashPickupToken,
   normalizeReferenceCode
 } from "../crypto";
+import { encodeGeohash } from "../geohash";
 import {
   ApproveProviderInput,
   AuditEventDoc,
+  AutoMarkdownSweepResult,
   CancelReservationInput,
   CompletePickupInput,
   CompletePickupResult,
   CreateReservationInput,
+  DeleteAccountInput,
+  DeleteAccountResult,
   FoodListingDoc,
   IdempotencyDoc,
   ImpactEventDoc,
@@ -24,6 +28,7 @@ import {
   ReportInput,
   ReservationDoc,
   SubmitProviderApplicationInput,
+  SweepExpiredResult,
   UpdateListingInput,
   UserRole
 } from "../types";
@@ -124,6 +129,10 @@ export class FoodLoopService {
       pickupInstructions: (input.pickupInstructions || "").trim(),
       openingHours: (input.openingHours || "").trim(),
       geoPoint: input.geoPoint,
+      geohash: encodeGeohash(input.geoPoint.latitude, input.geoPoint.longitude, 6),
+      activeListingCount: existing?.activeListingCount ?? 0,
+      minOfferPriceSatang: existing?.minOfferPriceSatang ?? null,
+      coverImagePath: existing?.coverImagePath ?? null,
       verificationStatus: "pending",
       verificationNotes: null,
       approvedAt: null,
@@ -237,6 +246,7 @@ export class FoodLoopService {
         pickupAddress: provider.pickupAddress,
         pickupInstructions: provider.pickupInstructions,
         geoPoint: provider.geoPoint,
+        geohash: provider.geohash ?? encodeGeohash(provider.geoPoint.latitude, provider.geoPoint.longitude, 6),
         title: input.title.trim(),
         description: input.description.trim(),
         category: input.category,
@@ -256,12 +266,37 @@ export class FoodLoopService {
         storageAttestation: true,
         allergenDisclosure: input.allergenDisclosure.map((a) => a.trim()).filter(Boolean),
         allergenUnknown: input.allergenUnknown,
+        autoMarkdownEnabled: input.priceMode === "discounted" && input.autoMarkdownEnabled === true,
+        autoMarkdownWindowMinutes:
+          input.autoMarkdownWindowMinutes !== undefined
+            ? Math.min(120, Math.max(15, Math.round(input.autoMarkdownWindowMinutes)))
+            : 45,
+        autoMarkdownPercent:
+          input.autoMarkdownPercent !== undefined
+            ? Math.min(60, Math.max(10, Math.round(input.autoMarkdownPercent)))
+            : 25,
+        autoMarkdownAppliedAt: null,
+        preMarkdownOfferPriceSatang: null,
         status: "published",
         createdAt: nowMs,
         updatedAt: nowMs
       };
 
       tx.set("foodListings", listingId, listing);
+
+      // Maintain denormalized storefront summary fields on providers/{id} for fast Discover partner strips
+      const nextCount = (provider.activeListingCount ?? 0) + 1;
+      const prevMin = provider.minOfferPriceSatang;
+      const nextMin =
+        prevMin === null || prevMin === undefined
+          ? listing.offerPriceSatang
+          : Math.min(prevMin, listing.offerPriceSatang);
+      tx.update<ProviderDoc>("providers", provider.id, {
+        activeListingCount: nextCount,
+        minOfferPriceSatang: nextMin,
+        coverImagePath: provider.coverImagePath ?? listing.imagePaths[0] ?? null,
+        updatedAt: nowMs
+      });
 
       if (input.draftId) {
         tx.delete("listingDrafts", input.draftId);
@@ -360,6 +395,18 @@ export class FoodLoopService {
       };
 
       tx.set("foodListings", listing.id, updated);
+
+      // Keep denormalized provider activeListingCount aligned when listing transitions into/out of published
+      const wasActive = listing.status === "published" && listing.availableQuantity > 0;
+      const isNowActive = updated.status === "published" && updated.availableQuantity > 0;
+      if (wasActive !== isNowActive) {
+        const delta = isNowActive ? 1 : -1;
+        tx.update<ProviderDoc>("providers", provider.id, {
+          activeListingCount: Math.max(0, (provider.activeListingCount ?? 0) + delta),
+          updatedAt: nowMs
+        });
+      }
+
       this.writeAudit(
         tx,
         auth,
@@ -498,6 +545,12 @@ export class FoodLoopService {
         status: nextListingStatus,
         updatedAt: serverNow
       });
+      if (nextListingStatus === "sold_out") {
+        tx.update<ProviderDoc>("providers", provider.id, {
+          activeListingCount: Math.max(0, (provider.activeListingCount ?? 1) - 1),
+          updatedAt: serverNow
+        });
+      }
       tx.set<IdempotencyDoc>("idempotency", idempotencyKey, {
         key: idempotencyKey,
         uid: auth.uid,
@@ -568,6 +621,7 @@ export class FoodLoopService {
       }
 
       const listing = await tx.get<FoodListingDoc>("foodListings", reservation.listingId);
+      const provider = listing ? await tx.get<ProviderDoc>("providers", listing.providerId) : null;
 
       // Section 5.6 policy: Seeker cancels before pickupStartAt -> stock returned if listing still open/not expired
       const eligibleForStockReturn =
@@ -579,15 +633,23 @@ export class FoodLoopService {
 
       let stockReturned = false;
       if (eligibleForStockReturn && listing) {
+        const wasSoldOut = listing.status === "sold_out" || listing.availableQuantity === 0;
         const restored = Math.min(
           listing.totalQuantity,
           listing.availableQuantity + reservation.quantity
         );
+        const restoredStatus = restored > 0 ? "published" : listing.status;
         tx.update<FoodListingDoc>("foodListings", listing.id, {
           availableQuantity: restored,
-          status: restored > 0 ? "published" : listing.status,
+          status: restoredStatus,
           updatedAt: serverNow
         });
+        if (wasSoldOut && restoredStatus === "published" && provider) {
+          tx.update<ProviderDoc>("providers", provider.id, {
+            activeListingCount: (provider.activeListingCount ?? 0) + 1,
+            updatedAt: serverNow
+          });
+        }
         stockReturned = true;
       }
 
@@ -942,5 +1004,304 @@ export class FoodLoopService {
     }
 
     throw new DomainError("invalid-argument", "targetType must be 'provider' or 'listing'.");
+  }
+
+  // ---------------------------------------------------------------------------
+  // 7. Self-Service Account Deletion (App Store Guideline 5.1.1(v) & Thai PDPA)
+  // ---------------------------------------------------------------------------
+
+  async deleteMyAccount(
+    caller: CallerContext | null,
+    input?: DeleteAccountInput
+  ): Promise<DeleteAccountResult> {
+    const auth = this.assertAuthenticated(caller);
+    const nowMs = this.store.now();
+    const reason = (input?.reason || "user_requested").trim().slice(0, 120);
+
+    const activeReservations = await this.store.listActiveReservationsBySeeker(auth.uid);
+    let cancelledReservations = 0;
+
+    for (const candidate of activeReservations) {
+      await this.store.runTransaction(async (tx) => {
+        const res = await tx.get<ReservationDoc>("reservations", candidate.id);
+        if (!res || res.seekerUid !== auth.uid || res.status !== "confirmed") {
+          return;
+        }
+        const listing = await tx.get<FoodListingDoc>("foodListings", res.listingId);
+        const provider = listing ? await tx.get<ProviderDoc>("providers", listing.providerId) : null;
+
+        let stockReturned = false;
+        if (listing && listing.pickupEndAt > nowMs && listing.status !== "removed") {
+          const restoredQty = Math.min(
+            listing.totalQuantity,
+            listing.availableQuantity + res.quantity
+          );
+          const restoredStatus =
+            listing.status === "sold_out" && restoredQty > 0 ? "published" : listing.status;
+          tx.update<FoodListingDoc>("foodListings", listing.id, {
+            availableQuantity: restoredQty,
+            status: restoredStatus,
+            updatedAt: nowMs
+          });
+          if (provider && listing.status === "sold_out" && restoredStatus === "published") {
+            tx.update<ProviderDoc>("providers", provider.id, {
+              activeListingCount: (provider.activeListingCount ?? 0) + 1,
+              updatedAt: nowMs
+            });
+          }
+          stockReturned = true;
+        }
+
+        tx.update<ReservationDoc>("reservations", res.id, {
+          status: "cancelled_by_seeker",
+          cancellationReason: "account_deleted",
+          stockReturned,
+          tokenConsumed: true,
+          updatedAt: nowMs
+        });
+        cancelledReservations += 1;
+      });
+    }
+
+    // Delete user profile document, seeker-scoped impact summary, and log strictly non-PII PDPA audit record.
+    await this.store.runTransaction(async (tx) => {
+      tx.delete("users", auth.uid);
+      tx.delete("impactSummaries", `seeker_${auth.uid}`);
+      this.writeAudit(
+        tx,
+        auth,
+        "account_deleted",
+        "user",
+        auth.uid,
+        {
+          reason,
+          cancelledReservations
+        },
+        nowMs
+      );
+    });
+
+    const deletedDevices = this.store.deleteUserDevices
+      ? await this.store.deleteUserDevices(auth.uid)
+      : 0;
+
+    if (this.store.deleteAuthUser) {
+      await this.store.deleteAuthUser(auth.uid);
+    }
+
+    return {
+      deletedUid: auth.uid,
+      cancelledReservations,
+      deletedDevices
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // 8. Scheduled Cloud Functions: Data Expiration & Closing-Hour Auto-Markdown
+  // ---------------------------------------------------------------------------
+
+  async sweepExpiredListingsAndReservations(): Promise<SweepExpiredResult> {
+    const nowMs = this.store.now();
+    const graceMs = PILOT_CONFIG.pickupGraceMinutes * 60_000;
+    const systemActor: CallerContext = { uid: "system_scheduler", role: "admin" };
+
+    // Pass A: Expire confirmed reservations past pickupEndAt + grace window
+    const staleReservations = await this.store.listConfirmedReservationsEndingBefore(
+      nowMs - graceMs,
+      200
+    );
+    let expiredReservations = 0;
+    const affectedSeekerUids: string[] = [];
+
+    for (const candidate of staleReservations) {
+      const didExpire = await this.store.runTransaction(async (tx) => {
+        const res = await tx.get<ReservationDoc>("reservations", candidate.id);
+        if (!res || res.status !== "confirmed" || res.pickupEndAt + graceMs >= nowMs) {
+          return false;
+        }
+        tx.update<ReservationDoc>("reservations", res.id, {
+          status: "expired",
+          tokenConsumed: true,
+          updatedAt: nowMs
+        });
+        this.writeAudit(
+          tx,
+          systemActor,
+          "expire_reservation",
+          "reservation",
+          res.id,
+          { providerId: res.providerId, listingId: res.listingId },
+          nowMs
+        );
+        return true;
+      });
+      if (didExpire) {
+        expiredReservations += 1;
+        affectedSeekerUids.push(candidate.seekerUid);
+      }
+    }
+
+    // Pass B: Close expired published listings & decrement providers/{id}.activeListingCount
+    const staleListings = await this.store.listPublishedListingsEndingBefore(nowMs, 200);
+    let expiredListings = 0;
+
+    for (const candidate of staleListings) {
+      const didClose = await this.store.runTransaction(async (tx) => {
+        const listing = await tx.get<FoodListingDoc>("foodListings", candidate.id);
+        if (!listing || listing.status !== "published" || listing.pickupEndAt > nowMs) {
+          return false;
+        }
+        const provider = await tx.get<ProviderDoc>("providers", listing.providerId);
+        tx.update<FoodListingDoc>("foodListings", listing.id, {
+          status: "removed",
+          availableQuantity: 0,
+          updatedAt: nowMs
+        });
+        if (provider) {
+          tx.update<ProviderDoc>("providers", provider.id, {
+            activeListingCount: Math.max(0, (provider.activeListingCount ?? 1) - 1),
+            updatedAt: nowMs
+          });
+        }
+        this.writeAudit(
+          tx,
+          systemActor,
+          "expire_listing",
+          "listing",
+          listing.id,
+          { providerId: listing.providerId, remainingUnits: listing.availableQuantity },
+          nowMs
+        );
+        return true;
+      });
+      if (didClose) {
+        expiredListings += 1;
+      }
+    }
+
+    // Optional zero-PII push notification for seekers whose pickup window expired
+    let notifiedTokens = 0;
+    if (
+      affectedSeekerUids.length > 0 &&
+      this.store.listUserDeviceFcmTokens &&
+      this.store.sendMulticastPush
+    ) {
+      const tokens = await this.store.listUserDeviceFcmTokens(affectedSeekerUids);
+      if (tokens.length > 0) {
+        const pushRes = await this.store.sendMulticastPush(tokens, {
+          title: "หมดเวลารับอาหารที่จองไว้",
+          body: "รายการจองของคุณสิ้นสุดเวลารับแล้ว สามารถดูอาหารรอบใหม่ใกล้คุณได้ในแอป FoodLoop",
+          data: { type: "reservation_expired" }
+        });
+        notifiedTokens = pushRes.successCount;
+      }
+    }
+
+    return {
+      expiredReservations,
+      expiredListings,
+      notifiedTokens,
+      checkedAt: nowMs
+    };
+  }
+
+  async runAutoMarkdownSweep(): Promise<AutoMarkdownSweepResult> {
+    const nowMs = this.store.now();
+    const systemActor: CallerContext = { uid: "system_scheduler", role: "admin" };
+    const MIN_DISCOUNTED_FLOOR_SATANG = 1000; // ฿10.00 safety floor
+
+    // Query active listings closing within the next 120 minutes (and still >5 min away)
+    const candidates = await this.store.listPublishedListingsEndingBetween(
+      nowMs + 5 * 60_000,
+      nowMs + 120 * 60_000,
+      200
+    );
+
+    const markedDownIds: string[] = [];
+
+    for (const candidate of candidates) {
+      if (
+        candidate.priceMode !== "discounted" ||
+        candidate.availableQuantity <= 0 ||
+        candidate.autoMarkdownEnabled !== true ||
+        candidate.autoMarkdownAppliedAt
+      ) {
+        continue;
+      }
+
+      const windowMinutes = Math.min(120, Math.max(15, candidate.autoMarkdownWindowMinutes ?? 45));
+      if (candidate.pickupEndAt - nowMs > windowMinutes * 60_000) {
+        continue;
+      }
+
+      const didApply = await this.store.runTransaction(async (tx) => {
+        const listing = await tx.get<FoodListingDoc>("foodListings", candidate.id);
+        if (
+          !listing ||
+          listing.status !== "published" ||
+          listing.priceMode !== "discounted" ||
+          listing.availableQuantity <= 0 ||
+          listing.autoMarkdownEnabled !== true ||
+          listing.autoMarkdownAppliedAt
+        ) {
+          return false;
+        }
+
+        const percent = Math.min(60, Math.max(10, listing.autoMarkdownPercent ?? 25));
+        const rawDiscounted = Math.round(((listing.offerPriceSatang * (100 - percent)) / 100) / 100) * 100;
+        const nextPrice = Math.max(MIN_DISCOUNTED_FLOOR_SATANG, rawDiscounted);
+
+        if (nextPrice >= listing.offerPriceSatang) {
+          return false;
+        }
+
+        const provider = await tx.get<ProviderDoc>("providers", listing.providerId);
+
+        tx.update<FoodListingDoc>("foodListings", listing.id, {
+          preMarkdownOfferPriceSatang: listing.offerPriceSatang,
+          offerPriceSatang: nextPrice,
+          autoMarkdownAppliedAt: nowMs,
+          updatedAt: nowMs
+        });
+
+        if (provider) {
+          const prevMin = provider.minOfferPriceSatang;
+          const nextMin =
+            prevMin === null || prevMin === undefined
+              ? nextPrice
+              : Math.min(prevMin, nextPrice);
+          tx.update<ProviderDoc>("providers", provider.id, {
+            minOfferPriceSatang: nextMin,
+            updatedAt: nowMs
+          });
+        }
+
+        this.writeAudit(
+          tx,
+          systemActor,
+          "auto_markdown_applied",
+          "listing",
+          listing.id,
+          {
+            providerId: listing.providerId,
+            previousPriceSatang: listing.offerPriceSatang,
+            newPriceSatang: nextPrice,
+            percent
+          },
+          nowMs
+        );
+        return true;
+      });
+
+      if (didApply) {
+        markedDownIds.push(candidate.id);
+      }
+    }
+
+    return {
+      markedDownListings: markedDownIds.length,
+      listingIds: markedDownIds,
+      checkedAt: nowMs
+    };
   }
 }

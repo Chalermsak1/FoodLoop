@@ -1655,6 +1655,49 @@ public actor InMemoryFoodLoopEngine:
         persistAccountStateIfNeeded()
     }
 
+    public func deleteAccount(reason: String?) async throws {
+        guard let uid = activeUserId, let user = users[uid] else {
+            throw FoodLoopError.unauthenticated
+        }
+
+        let now = currentTime()
+        var affectedProviderOwners: Set<String> = []
+
+        // 1. Cancel any active confirmed reservations held by this seeker and return stock if unexpired.
+        for (resId, var reservation) in reservations where reservation.seekerUid == uid && reservation.status == .confirmed {
+            reservation.status = .cancelledBySeeker
+            reservation.cancellationReason = "account_deleted"
+            if var listing = listings[reservation.listingId], listing.pickupEndAt > now, listing.status != .removed {
+                listing.availableQuantity = min(listing.totalQuantity, listing.availableQuantity + reservation.quantity)
+                if listing.status == .soldOut && listing.availableQuantity > 0 {
+                    listing.status = .published
+                }
+                listings[listing.id] = listing
+                reservation.stockReturned = true
+                affectedProviderOwners.insert(listing.providerOwnerUid)
+            } else {
+                reservation.stockReturned = false
+            }
+            reservations[resId] = reservation
+            tokenConsumed.insert(resId)
+            rawTokensCache.removeValue(forKey: resId)
+        }
+
+        // 2. Scrub PII profile & credentials (PDPA right to erasure).
+        let normalizedEmail = PasswordHasher.normalizeEmail(user.email)
+        passwordCredentials.removeValue(forKey: normalizedEmail)
+        users.removeValue(forKey: uid)
+        seekerImpactUnits.removeValue(forKey: uid)
+        activeUserId = nil
+
+        auditLog.append((action: "ACCOUNT_DELETED", targetId: uid, date: now))
+        persistAccountStateIfNeeded(includeCredentials: true)
+
+        _ = affectedProviderOwners
+        broadcastListings()
+        broadcastReservations()
+    }
+
     public func updatePreferences(cityId: String, zoneId: String?) async throws -> UserProfile {
         guard let uid = activeUserId, var user = users[uid] else {
             throw FoodLoopError.unauthenticated
@@ -1871,6 +1914,48 @@ public actor InMemoryFoodLoopEngine:
                 Task { await self?.removeListingSubscriber(id) }
             }
         }
+    }
+
+    public func fetchListingsPage(filter: ListingFilter, limit: Int, cursor: String?) async throws -> ListingPage {
+        let clampedLimit = min(max(1, limit), 100)
+        let allMatched = filteredPublicListings(filter: filter)
+        let startIndex: Int
+        if let cursor, let idx = allMatched.firstIndex(where: { $0.id == cursor }) {
+            startIndex = idx + 1
+        } else {
+            startIndex = 0
+        }
+        guard startIndex < allMatched.count else {
+            return ListingPage(items: [], nextCursor: nil, hasMore: false)
+        }
+        let endIndex = min(allMatched.count, startIndex + clampedLimit)
+        let slice = Array(allMatched[startIndex..<endIndex])
+        let hasMore = endIndex < allMatched.count
+        return ListingPage(
+            items: slice,
+            nextCursor: hasMore ? slice.last?.id : nil,
+            hasMore: hasMore
+        )
+    }
+
+    public func fetchNearbyListings(center: GeoCoordinate, radiusMeters: Double, limit: Int) async throws -> [FoodListing] {
+        let now = currentTime()
+        let bounds = GeohashEncoder.queryBounds(
+            centerLatitude: center.latitude,
+            centerLongitude: center.longitude,
+            radiusMeters: radiusMeters
+        )
+        return listings.values
+            .filter { item in
+                guard item.isBookable(at: now) else { return false }
+                let gh = item.resolvedGeohash
+                let inCell = bounds.contains { gh >= $0.start && gh <= $0.end }
+                guard inCell else { return false }
+                return center.distanceMeters(to: item.coordinate) <= radiusMeters
+            }
+            .sorted { center.distanceMeters(to: $0.coordinate) < center.distanceMeters(to: $1.coordinate) }
+            .prefix(max(1, limit))
+            .map { $0 }
     }
 
     public nonisolated func observeProviderListings(ownerUid: String) -> AsyncThrowingStream<[FoodListing], Error> {

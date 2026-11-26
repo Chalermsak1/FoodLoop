@@ -1,5 +1,6 @@
 import * as admin from "firebase-admin";
 import { CallableRequest, HttpsError, onCall } from "firebase-functions/v2/https";
+import { onSchedule } from "firebase-functions/v2/scheduler";
 import { FirestoreDataStore } from "./services/dataStore";
 import { CallerContext, FoodLoopService } from "./services/foodLoopService";
 import {
@@ -7,6 +8,7 @@ import {
   CancelReservationInput,
   CompletePickupInput,
   CreateReservationInput,
+  DeleteAccountInput,
   PauseTargetInput,
   PublishListingInput,
   ReportInput,
@@ -140,5 +142,40 @@ export const pauseProviderOrListing = onCall(
     } catch (err) {
       handleError(err);
     }
+  }
+);
+
+export const deleteMyAccount = onCall(
+  { region: REGION },
+  async (request: CallableRequest<DeleteAccountInput>) => {
+    try {
+      return await service.deleteMyAccount(extractCaller(request), request.data);
+    } catch (err) {
+      handleError(err);
+    }
+  }
+);
+
+export const sweepExpiredListingsAndReservations = onSchedule(
+  {
+    schedule: "every 5 minutes",
+    region: REGION,
+    timeZone: "Asia/Bangkok"
+  },
+  async () => {
+    const result = await service.sweepExpiredListingsAndReservations();
+    console.log("[FoodLoop] Expiration sweep completed:", result);
+  }
+);
+
+export const runAutoMarkdownSweep = onSchedule(
+  {
+    schedule: "every 10 minutes",
+    region: REGION,
+    timeZone: "Asia/Bangkok"
+  },
+  async () => {
+    const result = await service.runAutoMarkdownSweep();
+    console.log("[FoodLoop] Auto-markdown sweep completed:", result);
   }
 );

@@ -196,6 +196,9 @@ public struct SeekerProfileView: View {
     @State private var toastText: String?
     @State private var showPaymentHistorySheet = false
     @State private var showChangePasswordSheet = false
+    @State private var showDeleteAccountAlert = false
+    @State private var isDeletingAccount = false
+    @State private var deleteAccountError: String?
     @State private var paymentManager = PromptPayPaymentManager.shared
 
     public init(session: AppSessionViewModel) {
@@ -298,23 +301,78 @@ public struct SeekerProfileView: View {
                         }
 
                         if session.isSignedIn {
-                            Button(role: .destructive) {
-                                FoodLoopHaptics.warningBuzz()
-                                Task { await session.signOut() }
-                            } label: {
-                                Label(FL.t("ออกจากระบบ", "Sign Out"), systemImage: "rectangle.portrait.and.arrow.right")
-                                    .font(.subheadline.weight(.semibold))
-                                    .foregroundStyle(FoodLoopColors.danger)
+                            VStack(spacing: 10) {
+                                Button(role: .destructive) {
+                                    FoodLoopHaptics.warningBuzz()
+                                    Task { await session.signOut() }
+                                } label: {
+                                    Label(FL.t("ออกจากระบบ", "Sign Out"), systemImage: "rectangle.portrait.and.arrow.right")
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundStyle(FoodLoopColors.danger)
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, 14)
+                                        .background(Color.white)
+                                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                                .stroke(FoodLoopColors.danger.opacity(0.28), lineWidth: 1)
+                                        )
+                                }
+                                .buttonStyle(TactilePressButtonStyle(pressedScale: 0.97, enableHaptic: false))
+
+                                Button(role: .destructive) {
+                                    FoodLoopHaptics.warningBuzz()
+                                    deleteAccountError = nil
+                                    showDeleteAccountAlert = true
+                                } label: {
+                                    HStack(spacing: 6) {
+                                        if isDeletingAccount {
+                                            ProgressView().controlSize(.small).tint(FoodLoopColors.danger)
+                                        } else {
+                                            Image(systemName: "trash")
+                                                .font(.caption.weight(.semibold))
+                                        }
+                                        Text(FL.t("ลบบัญชีผู้ใช้ถาวร (PDPA)", "Delete Account Permanently"))
+                                            .font(.caption.weight(.semibold))
+                                    }
+                                    .foregroundStyle(FoodLoopColors.danger.opacity(0.88))
                                     .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 14)
-                                    .background(Color.white)
-                                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                            .stroke(FoodLoopColors.danger.opacity(0.28), lineWidth: 1)
-                                    )
+                                    .padding(.vertical, 10)
+                                }
+                                .buttonStyle(.plain)
+                                .disabled(isDeletingAccount || session.isAuthBusy)
+
+                                if let deleteAccountError {
+                                    Text(deleteAccountError)
+                                        .font(.caption)
+                                        .foregroundStyle(FoodLoopColors.danger)
+                                        .multilineTextAlignment(.center)
+                                }
                             }
-                            .buttonStyle(TactilePressButtonStyle(pressedScale: 0.97, enableHaptic: false))
+                            .alert(
+                                FL.t("ยืนยันการลบบัญชีถาวร?", "Permanently Delete Account?"),
+                                isPresented: $showDeleteAccountAlert
+                            ) {
+                                Button(FL.t("ยกเลิก", "Cancel"), role: .cancel) {}
+                                Button(FL.t("ลบบัญชีถาวร", "Delete Forever"), role: .destructive) {
+                                    isDeletingAccount = true
+                                    deleteAccountError = nil
+                                    Task {
+                                        let result = await session.deleteAccount(reason: "seeker_profile_self_delete")
+                                        isDeletingAccount = false
+                                        if case .failure(let error) = result {
+                                            deleteAccountError = error.localizedDescription
+                                        }
+                                    }
+                                }
+                            } message: {
+                                Text(
+                                    FL.t(
+                                        "ข้อมูลโปรไฟล์ รหัสผ่าน การแจ้งเตือน และประวัติส่วนตัวจะถูกลบถาวร และรายการจองที่ยังไม่รับจะถูกยกเลิกเพื่อคืนสิทธิ์ให้ผู้อื่น การดำเนินการนี้ไม่สามารถย้อนกลับได้",
+                                        "Your profile, saved preferences, and push tokens will be permanently erased, and any active uncollected bookings will be cancelled to release surplus food. This cannot be undone."
+                                    )
+                                )
+                            }
                         }
                     }
                     .padding(.horizontal, 16)

@@ -42,6 +42,10 @@ public struct ProviderProfileDTO: Codable {
     public var pickupInstructions: String?
     public var openingHours: String?
     public var geoPoint: GeoPoint?
+    public var geohash: String?
+    public var activeListingCount: Int?
+    public var minOfferPriceSatang: Int?
+    public var coverImagePath: String?
     public var verificationStatus: String
     public var verificationNotes: String?
     public var approvedAt: Timestamp?
@@ -58,6 +62,7 @@ public struct FoodListingDTO: Codable {
     public var pickupAddress: String?
     public var pickupInstructions: String?
     public var geoPoint: GeoPoint?
+    public var geohash: String?
     public var title: String
     public var description: String
     public var category: String

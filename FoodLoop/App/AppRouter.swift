@@ -68,6 +68,9 @@ public struct AppRouter: View {
         }
         .animation(.easeInOut(duration: 0.25), value: session.showRecipientRiderTransition)
         .task {
+            FoodLoopPushNotificationService.shared.onDeepLinkTarget = { target in
+                session.handlePushDeepLink(target)
+            }
             await session.bootstrap()
         }
         .task(id: "\(session.isBootstrapping):\(session.pendingDeepLinkReservationId ?? "")") {

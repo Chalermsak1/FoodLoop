@@ -88,6 +88,10 @@ export interface ProviderDoc {
   pickupInstructions: string;
   openingHours: string;
   geoPoint: GeoPointData;
+  geohash?: string;
+  activeListingCount?: number;
+  minOfferPriceSatang?: number | null;
+  coverImagePath?: string | null;
   verificationStatus: VerificationStatus;
   verificationNotes?: string | null;
   approvedAt?: number | null; // Epoch ms
@@ -105,6 +109,7 @@ export interface FoodListingDoc {
   pickupAddress: string;
   pickupInstructions: string;
   geoPoint: GeoPointData;
+  geohash?: string;
   title: string;
   description: string;
   category: FoodCategory;
@@ -123,6 +128,11 @@ export interface FoodListingDoc {
   storageAttestation: boolean;
   allergenDisclosure: string[];
   allergenUnknown: boolean;
+  autoMarkdownEnabled?: boolean;
+  autoMarkdownWindowMinutes?: number;
+  autoMarkdownPercent?: number;
+  autoMarkdownAppliedAt?: number | null;
+  preMarkdownOfferPriceSatang?: number | null;
   status: ListingStatus;
   createdAt: number;
   updatedAt: number;
@@ -253,6 +263,9 @@ export interface PublishListingInput {
   storageAttestation: boolean;
   allergenDisclosure: string[];
   allergenUnknown: boolean;
+  autoMarkdownEnabled?: boolean;
+  autoMarkdownWindowMinutes?: number;
+  autoMarkdownPercent?: number;
 }
 
 export interface UpdateListingInput {
@@ -310,4 +323,33 @@ export interface PauseTargetInput {
   targetType: "provider" | "listing";
   targetId: string;
   reason: string;
+}
+
+export interface DeleteAccountInput {
+  reason?: string;
+}
+
+export interface DeleteAccountResult {
+  deletedUid: string;
+  cancelledReservations: number;
+  deletedDevices: number;
+}
+
+export interface SweepExpiredResult {
+  expiredReservations: number;
+  expiredListings: number;
+  notifiedTokens: number;
+  checkedAt: number;
+}
+
+export interface AutoMarkdownSweepResult {
+  markedDownListings: number;
+  listingIds: string[];
+  checkedAt: number;
+}
+
+export interface PushNotificationPayload {
+  title: string;
+  body: string;
+  data?: Record<string, string>;
 }

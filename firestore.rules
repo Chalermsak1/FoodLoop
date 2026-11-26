@@ -33,6 +33,18 @@ rules_version = '2';
 //     identityMaskedNumber, identityPhoneVerified, identitySelfieSubmitted,
 //     identityMemberCode, identitySubmittedAt, identityVerifiedAt
 //
+// Subcollection: users/{uid}/devices
+// Document ID: {deviceId} (valid doc ID: 1..128 chars, [a-zA-Z0-9._-]+, not '.' or '..')
+// Fields:
+//   - deviceId: string (required, 1..128 chars, == {deviceId} path parameter, immutable)
+//   - platform: string (required, allowlist: 'ios' | 'ipados')
+//   - fcmToken: string | null (optional, 16..512 chars if non-null)
+//   - apnsToken: string | null (optional, 32..256 chars if non-null)
+//   - appVersion: string (required, 1..40 chars)
+//   - locale: string (required, allowlist: 'th' | 'en')
+//   - notificationsEnabled: bool (required; if true, at least one of fcmToken or apnsToken must be a non-null string)
+//   - updatedAt: timestamp (required, == request.time on create & update)
+//
 // Collection: providers
 // Document ID: {providerId}
 // Fields:
@@ -47,6 +59,10 @@ rules_version = '2';
 //   - cityId: string (required, immutable by client)
 //   - zoneId: string | null (optional, immutable by client)
 //   - geoPoint: latlng | null (optional, immutable by client)
+//   - geohash: string | null (optional, server-managed by Cloud Functions for geo-queries, immutable by client)
+//   - activeListingCount: int | null (optional, server-managed rollup by Cloud Functions, immutable by client)
+//   - minOfferPriceSatang: int | null (optional, server-managed rollup by Cloud Functions, immutable by client)
+//   - coverImagePath: string | null (optional, server-managed rollup by Cloud Functions, immutable by client)
 //   - createdAt: timestamp (required, immutable by client)
 //   - updatedAt: timestamp (required, == request.time on client update)
 //
@@ -297,6 +313,47 @@ service cloud.firestore {
              data.updatedAt is timestamp;
     }
 
+    function hasNonNullString(data, field) {
+      return field in data &&
+             data[field] != null &&
+             data[field] is string;
+    }
+
+    function isValidUserDevice(data, deviceId) {
+      return hasOnlyAllowedFields(data, [
+               'deviceId',
+               'platform',
+               'fcmToken',
+               'apnsToken',
+               'appVersion',
+               'locale',
+               'notificationsEnabled',
+               'updatedAt'
+             ]) &&
+             hasRequiredFields(data, [
+               'deviceId',
+               'platform',
+               'appVersion',
+               'locale',
+               'notificationsEnabled',
+               'updatedAt'
+             ]) &&
+             isValidString(data.deviceId, 1, 128) &&
+             data.deviceId == deviceId &&
+             data.platform is string &&
+             data.platform in ['ios', 'ipados'] &&
+             isOptionalNullableString(data, 'fcmToken', 16, 512) &&
+             isOptionalNullableString(data, 'apnsToken', 32, 256) &&
+             isValidString(data.appVersion, 1, 40) &&
+             data.locale is string &&
+             data.locale in ['th', 'en'] &&
+             data.notificationsEnabled is bool &&
+             (hasNonNullString(data, 'fcmToken') ||
+              hasNonNullString(data, 'apnsToken') ||
+              data.notificationsEnabled == false) &&
+             data.updatedAt is timestamp;
+    }
+
     function isValidProvider(data) {
       return hasRequiredFields(data, [
                'ownerUid',
@@ -470,6 +527,39 @@ service cloud.firestore {
                        request.resource.data.updatedAt == request.time;
 
       allow delete: if false;
+
+      // 1a. Push notification device registrations (APNs / FCM tokens — strictly owner or admin read, owner write)
+      match /devices/{deviceId} {
+        // get enforces isValidDocId(deviceId); list omits regex check on the unbound wildcard
+        // so owner/admin collection queries on users/{uid}/devices are not falsely denied.
+        allow get: if (isOwner(uid) || isAdmin()) && isValidDocId(deviceId);
+        allow list: if isOwner(uid) || isAdmin();
+
+        allow create: if isOwner(uid) &&
+                         isValidDocId(deviceId) &&
+                         isValidUserDevice(request.resource.data, deviceId) &&
+                         request.resource.data.updatedAt == request.time;
+
+        allow update: if isOwner(uid) &&
+                         isValidDocId(deviceId) &&
+                         onlyAffectsFields([
+                           'platform',
+                           'fcmToken',
+                           'apnsToken',
+                           'appVersion',
+                           'locale',
+                           'notificationsEnabled',
+                           'updatedAt'
+                         ]) &&
+                         areImmutableFieldsUnchanged([
+                           'deviceId'
+                         ]) &&
+                         request.resource.data.deviceId == resource.data.deviceId &&
+                         isValidUserDevice(request.resource.data, deviceId) &&
+                         request.resource.data.updatedAt == request.time;
+
+        allow delete: if isOwner(uid) && isValidDocId(deviceId);
+      }
     }
 
     // 2. Providers (created/approved via Cloud Functions; limited owner edits)
@@ -498,6 +588,10 @@ service cloud.firestore {
                          'cityId',
                          'zoneId',
                          'geoPoint',
+                         'geohash',
+                         'activeListingCount',
+                         'minOfferPriceSatang',
+                         'coverImagePath',
                          'createdAt'
                        ]) &&
                        uidNotModified('ownerUid') &&

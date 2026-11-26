@@ -252,18 +252,10 @@ public struct FoodListingImageView: View {
         GeometryReader { geo in
             Group {
                 if let imagePath, let url = URL(string: imagePath), url.scheme?.hasPrefix("http") == true {
-                    AsyncImage(url: url) { phase in
-                        switch phase {
-                        case .success(let image):
-                            image
-                                .resizable()
-                                .scaledToFill()
-                                .transition(.opacity.animation(.easeIn(duration: 0.25)))
-                        default:
-                            Image(bundledAssetName)
-                                .resizable()
-                                .scaledToFill()
-                        }
+                    FoodLoopCachedRemoteImage(url: url, targetSize: geo.size) {
+                        Image(bundledAssetName)
+                            .resizable()
+                            .scaledToFill()
                     }
                 } else {
                     Image(bundledAssetName)

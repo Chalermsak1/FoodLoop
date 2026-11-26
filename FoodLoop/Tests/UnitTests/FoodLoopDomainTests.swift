@@ -1,4 +1,5 @@
 @testable import FoodLoop
+import UIKit
 import XCTest
 
 final class FoodLoopDomainTests: XCTestCase {
@@ -1575,5 +1576,254 @@ final class FoodLoopDomainTests: XCTestCase {
         XCTAssertEqual(PromotionCarouselNavigator.recenteredSlotIfNeeded(for: 6, count: 7), 13)
         XCTAssertEqual(PromotionCarouselNavigator.nearestSlot(from: 13, toLogicalIndex: 0, count: 7), 14)
         XCTAssertEqual(PromotionCarouselNavigator.nearestSlot(from: 7, toLogicalIndex: 6, count: 7), 6)
+    }
+
+    // MARK: - Performance Infrastructure Tests (Geohash, Pagination, Image Downsampling & Discovery Memoization)
+
+    func testGeohashEncoderDeterministicBangkokLocalityAndBounds() {
+        // Siam / Pathum Wan center
+        let siamHash = GeohashEncoder.encode(latitude: 13.7465, longitude: 100.5347, precision: 6)
+        let chidlomHash = GeohashEncoder.encode(latitude: 13.7442, longitude: 100.5430, precision: 6)
+        let donMueangHash = GeohashEncoder.encode(latitude: 13.9136, longitude: 100.5897, precision: 6)
+
+        XCTAssertEqual(siamHash.count, 6)
+        XCTAssertEqual(siamHash.prefix(4), chidlomHash.prefix(4), "Nearby central Bangkok districts must share coarse geohash prefix")
+        XCTAssertNotEqual(siamHash.prefix(4), donMueangHash.prefix(4), "Distant northern district should fall in a distinct geohash cell")
+
+        let bounds = GeohashEncoder.queryBounds(centerLatitude: 13.7465, centerLongitude: 100.5347, radiusMeters: 2_500)
+        XCTAssertFalse(bounds.isEmpty)
+        XCTAssertTrue(
+            bounds.contains(where: { siamHash >= $0.start && siamHash <= $0.end }),
+            "Center geohash must fall inside at least one spatial query range"
+        )
+    }
+
+    func testImagePipelineDownsamplesToTargetPixelBudgetAndCaches() throws {
+        // Generate an oversized 1200x900 synthetic PNG in memory
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: 1200, height: 900))
+        let largeImage = renderer.image { ctx in
+            UIColor.systemGreen.setFill()
+            ctx.fill(CGRect(x: 0, y: 0, width: 1200, height: 900))
+        }
+        let pngData = try XCTUnwrap(largeImage.pngData())
+
+        let downsampled = try XCTUnwrap(
+            FoodLoopImagePipeline.downsample(data: pngData, maxPixelSize: 240, scale: 2.0)
+        )
+        let pixelW = Int(downsampled.size.width * downsampled.scale)
+        let pixelH = Int(downsampled.size.height * downsampled.scale)
+        XCTAssertLessThanOrEqual(max(pixelW, pixelH), 240, "Downsampled image must respect maxPixelSize budget")
+        XCTAssertGreaterThan(min(pixelW, pixelH), 100, "Aspect ratio should be preserved without collapsing")
+
+        let testURL = try XCTUnwrap(URL(string: "https://foodloop.app/test/perf-dish.png"))
+        let key = FoodLoopImagePipeline.cacheKey(for: testURL, maxPixelSize: 240)
+        FoodLoopImagePipeline.shared.store(downsampled, forKey: key)
+        XCTAssertNotNil(FoodLoopImagePipeline.shared.cachedImage(for: testURL, maxPixelSize: 240))
+        FoodLoopImagePipeline.shared.clearMemoryCache()
+        XCTAssertNil(FoodLoopImagePipeline.shared.cachedImage(for: testURL, maxPixelSize: 240))
+    }
+
+    @MainActor
+    func testListingCursorPaginationGeohashNearbyAndDiscoveryMemoization() async throws {
+        let engine = InMemoryFoodLoopEngine(seedBangkokPilotData: true)
+        var filter = ListingFilter()
+        filter.cityId = PilotCity.bangkok.id
+
+        // 1. Verify deterministic cursor pagination with zero duplicates across pages
+        let page1 = try await engine.fetchListingsPage(filter: filter, limit: 10, cursor: nil)
+        XCTAssertEqual(page1.items.count, 10)
+        XCTAssertTrue(page1.hasMore)
+        let cursor1 = try XCTUnwrap(page1.nextCursor)
+
+        let page2 = try await engine.fetchListingsPage(filter: filter, limit: 10, cursor: cursor1)
+        XCTAssertEqual(page2.items.count, 10)
+        let overlap = Set(page1.items.map(\.id)).intersection(Set(page2.items.map(\.id)))
+        XCTAssertTrue(overlap.isEmpty, "Paginated cursor slices must never duplicate items")
+
+        // 2. Verify Geohash spatial nearby query returns closest Pathum Wan listings first
+        let siamCenter = GeoCoordinate(latitude: 13.7465, longitude: 100.5347)
+        let nearby = try await engine.fetchNearbyListings(center: siamCenter, radiusMeters: 4_000, limit: 12)
+        XCTAssertFalse(nearby.isEmpty)
+        for idx in 1..<nearby.count {
+            let prevDist = siamCenter.distanceMeters(to: nearby[idx - 1].coordinate)
+            let currDist = siamCenter.distanceMeters(to: nearby[idx].coordinate)
+            XCTAssertLessThanOrEqual(prevDist, currDist + 0.01, "Nearby results must be sorted by ascending distance")
+        }
+
+        // 3. Verify DiscoveryViewModel O(1) provider index + memoized sort stability + cache invalidation
+        let vm = DiscoveryViewModel(listingRepository: engine, providerRepository: engine)
+        let loc = LocationService()
+        await vm.loadProviders(cityId: PilotCity.bangkok.id)
+        let observeTask = Task { await vm.observeStream() }
+        try await Task.sleep(for: .milliseconds(80))
+        observeTask.cancel()
+
+        let firstPass = vm.sortedListings(using: loc)
+        let secondPass = vm.sortedListings(using: loc)
+        XCTAssertEqual(firstPass.map(\.id), secondPass.map(\.id))
+        XCTAssertFalse(firstPass.isEmpty)
+
+        vm.sortOption = .lowestPrice
+        let cheapestPass = vm.sortedListings(using: loc)
+        XCTAssertGreaterThanOrEqual(cheapestPass.count, 1)
+        if cheapestPass.count >= 2 {
+            XCTAssertLessThanOrEqual(cheapestPass[0].offerPriceSatang, cheapestPass[1].offerPriceSatang)
+        }
+
+        if let firstProvider = vm.approvedProviders.first {
+            XCTAssertFalse(vm.allListingsForProvider(firstProvider.id).isEmpty)
+        }
+
+        // 4. Verify battery-aware motion budget helper
+        XCTAssertTrue(FoodLoopMotionBudget.shouldAnimate(scenePhase: .active, reduceMotion: false))
+        XCTAssertFalse(FoodLoopMotionBudget.shouldAnimate(scenePhase: .background, reduceMotion: false))
+        XCTAssertFalse(FoodLoopMotionBudget.shouldAnimate(scenePhase: .active, reduceMotion: true))
+        XCTAssertGreaterThan(
+            FoodLoopMotionBudget.frameInterval(standardFPS: 60, lowPowerFPS: 24, isLowPowerMode: true),
+            FoodLoopMotionBudget.frameInterval(standardFPS: 60, lowPowerFPS: 24, isLowPowerMode: false)
+        )
+    }
+
+    func testReleaseGuardrailsLockDemoSwitchesInReleaseMode() {
+        // Release build (`isDebugBuild: false`) MUST NEVER permit pilot demo shortcuts or role elevation
+        XCTAssertFalse(
+            FoodLoopReleaseGuard.canLaunchInstantDemo(isUsingLocalPilotEngine: true, isDebugBuild: false)
+        )
+        XCTAssertFalse(
+            FoodLoopReleaseGuard.canSwitchToSeededPilotAccount(isUsingLocalPilotEngine: true, isDebugBuild: false)
+        )
+        XCTAssertFalse(
+            FoodLoopReleaseGuard.canQuickSwitchWorkspace(
+                isUsingLocalPilotEngine: true,
+                hasServerVerifiedProviderAccess: false,
+                isDebugBuild: false
+            )
+        )
+        // Server-verified approved providers MUST still be able to toggle between Diner & Merchant views in Release
+        XCTAssertTrue(
+            FoodLoopReleaseGuard.canQuickSwitchWorkspace(
+                isUsingLocalPilotEngine: false,
+                hasServerVerifiedProviderAccess: true,
+                isDebugBuild: false
+            )
+        )
+        // Debug build + Local Pilot Engine continues to allow instant evaluation showcase
+        XCTAssertTrue(
+            FoodLoopReleaseGuard.canLaunchInstantDemo(isUsingLocalPilotEngine: true, isDebugBuild: true)
+        )
+        XCTAssertTrue(
+            FoodLoopReleaseGuard.canQuickSwitchWorkspace(
+                isUsingLocalPilotEngine: true,
+                hasServerVerifiedProviderAccess: false,
+                isDebugBuild: true
+            )
+        )
+    }
+
+    @MainActor
+    func testSelfServiceAccountDeletionCancelsBookingsReturnsStockAndClearsSession() async throws {
+        let engine = InMemoryFoodLoopEngine(seedBangkokPilotData: true)
+        let deps = FoodLoopDependencies(
+            authRepository: engine,
+            providerRepository: engine,
+            listingRepository: engine,
+            reservationRepository: engine,
+            impactRepository: engine,
+            reportRepository: engine,
+            isUsingLocalPilotEngine: true
+        )
+        let session = AppSessionViewModel(dependencies: deps)
+
+        // 1. Register a brand-new Seeker account
+        let signedUp = await session.signUp(
+            displayName: "Nong Delete Test",
+            email: "delete.me@foodloop.app",
+            password: "StrongPassword1!",
+            acceptedTerms: true
+        )
+        XCTAssertTrue(signedUp)
+        XCTAssertTrue(session.isSignedIn)
+
+        // 2. Book 1 unit of an active listing and verify availableQuantity decrements
+        let beforeListing = try await engine.fetchListing(id: "list_mangostickyrice")
+        let initialAvailable = beforeListing.availableQuantity
+        XCTAssertGreaterThan(initialAvailable, 0)
+
+        let pass = try await engine.createReservation(
+            listingId: beforeListing.id,
+            quantity: 1,
+            requestId: "req-delete-account-test"
+        )
+        XCTAssertEqual(pass.reservation.status, .confirmed)
+        let duringListing = try await engine.fetchListing(id: beforeListing.id)
+        XCTAssertEqual(duringListing.availableQuantity, initialAvailable - 1)
+
+        // 3. Delete account permanently
+        let result = await session.deleteAccount(reason: "unit_test_pdpa_erasure")
+        if case .failure(let error) = result {
+            XCTFail("Expected account deletion to succeed, got error: \(error)")
+        }
+
+        // 4. Verify session cleared, stock returned, and old credentials permanently erased
+        XCTAssertFalse(session.isSignedIn)
+        XCTAssertNil(session.currentUser)
+        XCTAssertFalse(session.hasPassedWelcome)
+
+        let afterListing = try await engine.fetchListing(id: beforeListing.id)
+        XCTAssertEqual(afterListing.availableQuantity, initialAvailable, "Uncollected stock must return upon account deletion")
+
+        let reLogin = await session.signIn(email: "delete.me@foodloop.app", password: "StrongPassword1!")
+        XCTAssertFalse(reLogin, "Deleted account credentials must no longer authenticate")
+    }
+
+    @MainActor
+    func testSocialAuthNonceAndPushNotificationHelpers() {
+        // 1. Cryptographically random Apple Sign-In nonces + deterministic SHA-256 hex digest
+        let nonceA = SocialAuthNonceGenerator.randomNonceString(length: 32)
+        let nonceB = SocialAuthNonceGenerator.randomNonceString(length: 32)
+        XCTAssertEqual(nonceA.count, 32)
+        XCTAssertNotEqual(nonceA, nonceB)
+
+        let digest = SocialAuthNonceGenerator.sha256("foodloop-apple-nonce")
+        XCTAssertEqual(digest.count, 64)
+        XCTAssertEqual(digest, SocialAuthNonceGenerator.sha256("foodloop-apple-nonce"))
+
+        // 2. APNs token hex formatting
+        let tokenData = Data([0xDE, 0xAD, 0xBE, 0xEF, 0x01, 0x23])
+        XCTAssertEqual(FoodLoopPushNotificationService.hexString(from: tokenData), "deadbeef0123")
+
+        // 3. Remote push deep-link payload parsing (reservationId, listingId, and deepLink URL)
+        XCTAssertEqual(
+            FoodLoopPushNotificationService.parseDeepLinkPayload(from: ["reservationId": "res_991"]),
+            .reservation(id: "res_991")
+        )
+        XCTAssertEqual(
+            FoodLoopPushNotificationService.parseDeepLinkPayload(from: ["listingId": "list_padthai"]),
+            .listing(id: "list_padthai")
+        )
+        XCTAssertEqual(
+            FoodLoopPushNotificationService.parseDeepLinkPayload(
+                from: ["deepLink": "foodloop://pickup-pass?reservationId=res_url_42"]
+            ),
+            .reservation(id: "res_url_42")
+        )
+        XCTAssertNil(FoodLoopPushNotificationService.parseDeepLinkPayload(from: [:]))
+
+        // 4. AppSessionViewModel routes push deep links cleanly into Seeker reservation pass state
+        let engine = InMemoryFoodLoopEngine(seedBangkokPilotData: true)
+        let deps = FoodLoopDependencies(
+            authRepository: engine,
+            providerRepository: engine,
+            listingRepository: engine,
+            reservationRepository: engine,
+            impactRepository: engine,
+            reportRepository: engine,
+            isUsingLocalPilotEngine: true
+        )
+        let session = AppSessionViewModel(dependencies: deps)
+        session.handlePushDeepLink(.reservation(id: "res_push_123"))
+        XCTAssertTrue(session.hasPassedWelcome)
+        XCTAssertEqual(session.activeWorkspace, .seeker)
+        XCTAssertEqual(session.pendingDeepLinkReservationId, "res_push_123")
     }
 }

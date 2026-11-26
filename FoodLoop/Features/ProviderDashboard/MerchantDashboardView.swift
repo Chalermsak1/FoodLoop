@@ -1487,6 +1487,9 @@ public struct MerchantStoreSettingsView: View {
     @State private var isSaving = false
     @State private var savedBanner = false
     @State private var errorMessage: String?
+    @State private var showDeleteAccountAlert = false
+    @State private var isDeletingAccount = false
+    @State private var deleteAccountError: String?
 
     public init(session: AppSessionViewModel) {
         self.session = session
@@ -1600,27 +1603,82 @@ public struct MerchantStoreSettingsView: View {
                     // Unified Instant Role Switcher, Live TH/EN Toggle & TipKit Replay Card
                     WorkspaceAndLanguageControlCard(session: session)
 
-                    // Sign Out Button
-                    Button(role: .destructive) {
-                        FoodLoopHaptics.warningBuzz()
-                        Task { await session.signOut() }
-                    } label: {
-                        HStack(spacing: 10) {
-                            Image(systemName: "rectangle.portrait.and.arrow.right")
-                            Text(FL.t("ออกจากระบบ", "Sign Out"))
-                                .font(.subheadline.bold())
+                    // Sign Out & Permanent Account Deletion (App Store Guideline 5.1.1(v))
+                    VStack(spacing: 10) {
+                        Button(role: .destructive) {
+                            FoodLoopHaptics.warningBuzz()
+                            Task { await session.signOut() }
+                        } label: {
+                            HStack(spacing: 10) {
+                                Image(systemName: "rectangle.portrait.and.arrow.right")
+                                Text(FL.t("ออกจากระบบ", "Sign Out"))
+                                    .font(.subheadline.bold())
+                            }
+                            .foregroundStyle(FoodLoopColors.danger)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 13)
+                            .background(Color.white)
+                            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                    .stroke(FoodLoopColors.danger.opacity(0.28), lineWidth: 1)
+                            )
                         }
-                        .foregroundStyle(FoodLoopColors.danger)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 13)
-                        .background(Color.white)
-                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .stroke(FoodLoopColors.danger.opacity(0.28), lineWidth: 1)
+                        .buttonStyle(TactilePressButtonStyle(pressedScale: 0.97, enableHaptic: false))
+
+                        Button(role: .destructive) {
+                            FoodLoopHaptics.warningBuzz()
+                            deleteAccountError = nil
+                            showDeleteAccountAlert = true
+                        } label: {
+                            HStack(spacing: 6) {
+                                if isDeletingAccount {
+                                    ProgressView().controlSize(.small).tint(FoodLoopColors.danger)
+                                } else {
+                                    Image(systemName: "trash")
+                                        .font(.caption.weight(.semibold))
+                                }
+                                Text(FL.t("ลบบัญชีผู้ใช้ถาวร (PDPA)", "Delete Account Permanently"))
+                                    .font(.caption.weight(.semibold))
+                            }
+                            .foregroundStyle(FoodLoopColors.danger.opacity(0.88))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(isDeletingAccount || session.isAuthBusy)
+
+                        if let deleteAccountError {
+                            Text(deleteAccountError)
+                                .font(.caption)
+                                .foregroundStyle(FoodLoopColors.danger)
+                                .multilineTextAlignment(.center)
+                        }
+                    }
+                    .alert(
+                        FL.t("ยืนยันการลบบัญชีร้านค้าถาวร?", "Permanently Delete Account?"),
+                        isPresented: $showDeleteAccountAlert
+                    ) {
+                        Button(FL.t("ยกเลิก", "Cancel"), role: .cancel) {}
+                        Button(FL.t("ลบบัญชีถาวร", "Delete Forever"), role: .destructive) {
+                            isDeletingAccount = true
+                            deleteAccountError = nil
+                            Task {
+                                let result = await session.deleteAccount(reason: "merchant_settings_self_delete")
+                                isDeletingAccount = false
+                                if case .failure(let error) = result {
+                                    deleteAccountError = error.localizedDescription
+                                }
+                            }
+                        }
+                    } message: {
+                        Text(
+                            FL.t(
+                                "บัญชีผู้ใช้ โทเค็นการแจ้งเตือน และข้อมูลส่วนตัวจะถูกลบถาวรตาม พ.ร.บ. คุ้มครองข้อมูลส่วนบุคคล (PDPA) การดำเนินการนี้ไม่สามารถย้อนกลับได้",
+                                "Your account, notification tokens, and personal data will be permanently erased under PDPA. This action cannot be undone."
+                            )
                         )
                     }
-                    .buttonStyle(TactilePressButtonStyle(pressedScale: 0.97, enableHaptic: false))
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 12)

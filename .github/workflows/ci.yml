@@ -1,0 +1,105 @@
+name: FoodLoop CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cloud-functions:
+    name: Cloud Functions (TypeScript & Acceptance Tests)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: functions
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: functions/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Typecheck & build Cloud Functions
+        run: npm run build
+      - name: Run Cloud Functions acceptance & scheduler test suite
+        run: npm test
+
+  security-and-appstore-gates:
+    name: Security Rules, Privacy Manifest & Icon Checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify Firebase config & rules files
+        run: |
+          test -f firestore.rules
+          test -f storage.rules
+          test -f firestore.indexes.json
+          python3 -c 'import json; json.load(open("firestore.indexes.json"))'
+      - name: Verify GoogleService-Info.plist is never committed
+        run: |
+          if git ls-files --error-unmatch "GoogleService-Info.plist" "**/GoogleService-Info.plist" 2>/dev/null; then
+            echo "ERROR: GoogleService-Info.plist must stay gitignored."
+            exit 1
+          fi
+      - name: Verify PrivacyInfo.xcprivacy XML & 1024x1024 opaque App Icons
+        run: |
+          python3 - <<'PY'
+          import plistlib
+          from pathlib import Path
+
+          plist_path = Path("FoodLoop/Resources/PrivacyInfo.xcprivacy")
+          assert plist_path.exists(), "Missing PrivacyInfo.xcprivacy"
+          data = plistlib.loads(plist_path.read_bytes())
+          assert data.get("NSPrivacyTracking") is False
+          assert len(data.get("NSPrivacyAccessedAPITypes", [])) >= 2
+
+          icon_dir = Path("FoodLoop/Resources/Assets.xcassets/AppIcon.appiconset")
+          for name in ("AppIcon-1024.png", "AppIcon-Dark-1024.png", "AppIcon-Tinted-1024.png"):
+              p = icon_dir / name
+              assert p.exists(), f"Missing app icon: {p}"
+              header = p.read_bytes()[:26]
+              assert header[:8] == b"\x89PNG\r\n\x1a\n", f"Not a PNG: {p}"
+              width = int.from_bytes(header[16:20], "big")
+              height = int.from_bytes(header[20:24], "big")
+              color_type = header[25]
+              assert (width, height) == (1024, 1024), f"Expected 1024x1024, got {width}x{height}"
+              assert color_type == 2, f"App Store icon must be opaque RGB (color_type=2), got {color_type}"
+          print("PrivacyInfo.xcprivacy and 1024x1024 opaque icons verified OK.")
+          PY
+
+  ios-build-and-test:
+    name: iOS SwiftUI Build & Unit Tests
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lint PrivacyInfo.xcprivacy with plutil
+        run: plutil -lint FoodLoop/Resources/PrivacyInfo.xcprivacy
+      - name: Resolve Swift Package dependencies
+        run: xcodebuild -resolvePackageDependencies -project FoodLoop.xcodeproj -scheme FoodLoop
+      - name: Run iOS Unit & Domain Tests
+        run: |
+          SIM_ID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          data = json.load(sys.stdin)
+          for runtime, devices in sorted(data["devices"].items(), reverse=True):
+              if "iOS" not in runtime:
+                  continue
+              for d in devices:
+                  if d.get("isAvailable") and "iPhone" in d.get("name", ""):
+                      print(d["udid"])
+                      sys.exit(0)
+          sys.exit(1)
+          ')
+          echo "Using simulator UDID: $SIM_ID"
+          xcodebuild test \
+            -project FoodLoop.xcodeproj \
+            -scheme FoodLoop \
+            -destination "platform=iOS Simulator,id=${SIM_ID}" \
+            CODE_SIGNING_ALLOWED=NO

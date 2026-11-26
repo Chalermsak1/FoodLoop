@@ -387,12 +387,12 @@ public struct DiscoverView: View {
 
     private var listDiscoveryView: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            LazyVStack(alignment: .leading, spacing: 14) {
                 // Full-bleed GrabFood-style Auto-Scrolling & Manual Scroll-Back Campaign Spotlight Carousel
                 heroBannerCard
                     .staggeredEntrance(index: 0, offsetY: 14)
 
-                VStack(alignment: .leading, spacing: 16) {
+                LazyVStack(alignment: .leading, spacing: 16) {
                     // Streamlined Search-First + 1-Tap Utility Filter Dock (faster access & brings real dishes above the fold)
                     VStack(alignment: .leading, spacing: 9) {
                         // Row 1: Smart NaturalLanguage Search Bar + 1-Tap All Partner Menus Shortcut
@@ -756,7 +756,7 @@ public struct DiscoverView: View {
             }
 
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 12) {
+                LazyHStack(spacing: 12) {
                     ForEach(items) { item in
                         Button {
                             selectedListing = item
@@ -844,7 +844,7 @@ public struct DiscoverView: View {
             }
 
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 12) {
+                LazyHStack(spacing: 12) {
                     ForEach(stores) { provider in
                         let allStoreMenus = viewModel.allListingsForProvider(provider.id)
                         let storeMenus = allStoreMenus.filter { $0.isBookable() }

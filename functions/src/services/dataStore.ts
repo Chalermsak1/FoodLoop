@@ -6,11 +6,13 @@ import {
   ImpactEventDoc,
   ImpactSummaryDoc,
   ProviderDoc,
+  PushNotificationPayload,
   ReportDoc,
   ReservationDoc
 } from "../types";
 
 export type CollectionName =
+  | "users"
   | "providers"
   | "foodListings"
   | "listingDrafts"
@@ -35,7 +37,22 @@ export interface DataStore {
   findReservationByTokenHash(tokenHash: string): Promise<ReservationDoc | null>;
   findReservationByReferenceCode(referenceCode: string): Promise<ReservationDoc | null>;
   findProviderByOwnerUid(ownerUid: string): Promise<ProviderDoc | null>;
+  listActiveReservationsBySeeker(seekerUid: string): Promise<ReservationDoc[]>;
+  listConfirmedReservationsEndingBefore(cutoffMs: number, limit?: number): Promise<ReservationDoc[]>;
+  listPublishedListingsEndingBefore(cutoffMs: number, limit?: number): Promise<FoodListingDoc[]>;
+  listPublishedListingsEndingBetween(
+    startMs: number,
+    endMs: number,
+    limit?: number
+  ): Promise<FoodListingDoc[]>;
   setAuthCustomClaims?(uid: string, claims: Record<string, unknown>): Promise<void>;
+  deleteUserDevices?(uid: string): Promise<number>;
+  deleteAuthUser?(uid: string): Promise<void>;
+  listUserDeviceFcmTokens?(uids: string[]): Promise<string[]>;
+  sendMulticastPush?(
+    tokens: string[],
+    payload: PushNotificationPayload
+  ): Promise<{ successCount: number; failureCount: number }>;
 }
 
 /**
@@ -66,7 +83,8 @@ export class FirestoreDataStore implements DataStore {
       "pickupEndAt",
       "pickedUpAt",
       "resolvedAt",
-      "occurredAt"
+      "occurredAt",
+      "autoMarkdownAppliedAt"
     ]);
     for (const [k, v] of Object.entries(data)) {
       if (v === undefined) continue;
@@ -171,6 +189,129 @@ export class FirestoreDataStore implements DataStore {
     const merged = { ...(user.customClaims || {}), ...claims };
     await admin.auth().setCustomUserClaims(uid, merged);
   }
+
+  async listActiveReservationsBySeeker(seekerUid: string): Promise<ReservationDoc[]> {
+    const snap = await this.db
+      .collection("reservations")
+      .where("seekerUid", "==", seekerUid)
+      .where("status", "==", "confirmed")
+      .limit(100)
+      .get();
+    return snap.docs.map((d) => this.fromFirestoreDoc<ReservationDoc>(d.id, d.data()));
+  }
+
+  async listConfirmedReservationsEndingBefore(
+    cutoffMs: number,
+    limit = 200
+  ): Promise<ReservationDoc[]> {
+    const snap = await this.db
+      .collection("reservations")
+      .where("status", "==", "confirmed")
+      .where("pickupEndAt", "<", admin.firestore.Timestamp.fromMillis(cutoffMs))
+      .limit(limit)
+      .get();
+    return snap.docs.map((d) => this.fromFirestoreDoc<ReservationDoc>(d.id, d.data()));
+  }
+
+  async listPublishedListingsEndingBefore(
+    cutoffMs: number,
+    limit = 200
+  ): Promise<FoodListingDoc[]> {
+    const snap = await this.db
+      .collection("foodListings")
+      .where("status", "==", "published")
+      .where("pickupEndAt", "<=", admin.firestore.Timestamp.fromMillis(cutoffMs))
+      .limit(limit)
+      .get();
+    return snap.docs.map((d) => this.fromFirestoreDoc<FoodListingDoc>(d.id, d.data()));
+  }
+
+  async listPublishedListingsEndingBetween(
+    startMs: number,
+    endMs: number,
+    limit = 200
+  ): Promise<FoodListingDoc[]> {
+    const snap = await this.db
+      .collection("foodListings")
+      .where("status", "==", "published")
+      .where("pickupEndAt", ">=", admin.firestore.Timestamp.fromMillis(startMs))
+      .where("pickupEndAt", "<=", admin.firestore.Timestamp.fromMillis(endMs))
+      .limit(limit)
+      .get();
+    return snap.docs.map((d) => this.fromFirestoreDoc<FoodListingDoc>(d.id, d.data()));
+  }
+
+  async deleteUserDevices(uid: string): Promise<number> {
+    const snap = await this.db.collection("users").doc(uid).collection("devices").get();
+    if (snap.empty) return 0;
+    const batch = this.db.batch();
+    for (const doc of snap.docs) {
+      batch.delete(doc.ref);
+    }
+    await batch.commit();
+    return snap.size;
+  }
+
+  async deleteAuthUser(uid: string): Promise<void> {
+    try {
+      await admin.auth().deleteUser(uid);
+    } catch (err: unknown) {
+      const code = (err as { code?: string })?.code;
+      if (code === "auth/user-not-found") {
+        return;
+      }
+      throw err;
+    }
+  }
+
+  async listUserDeviceFcmTokens(uids: string[]): Promise<string[]> {
+    const uniqueUids = Array.from(new Set(uids.filter(Boolean)));
+    const tokens = new Set<string>();
+    for (const uid of uniqueUids) {
+      const snap = await this.db
+        .collection("users")
+        .doc(uid)
+        .collection("devices")
+        .where("notificationsEnabled", "==", true)
+        .limit(10)
+        .get();
+      for (const doc of snap.docs) {
+        const fcmToken = doc.get("fcmToken");
+        if (typeof fcmToken === "string" && fcmToken.length >= 16) {
+          tokens.add(fcmToken);
+        }
+      }
+    }
+    return Array.from(tokens);
+  }
+
+  async sendMulticastPush(
+    tokens: string[],
+    payload: PushNotificationPayload
+  ): Promise<{ successCount: number; failureCount: number }> {
+    if (tokens.length === 0) {
+      return { successCount: 0, failureCount: 0 };
+    }
+    const response = await admin.messaging().sendEachForMulticast({
+      tokens,
+      notification: {
+        title: payload.title,
+        body: payload.body
+      },
+      data: payload.data,
+      apns: {
+        payload: {
+          aps: {
+            sound: "default"
+          }
+        }
+      }
+    });
+    return {
+      successCount: response.successCount,
+      failureCount: response.failureCount
+    };
+  }
 }
 
 /**
@@ -183,6 +324,7 @@ export class FirestoreDataStore implements DataStore {
  */
 export class InMemoryTransactionalStore implements DataStore {
   public collections: Record<CollectionName, Map<string, { version: number; data: unknown }>> = {
+    users: new Map(),
     providers: new Map(),
     foodListings: new Map(),
     listingDrafts: new Map(),
@@ -195,6 +337,9 @@ export class InMemoryTransactionalStore implements DataStore {
   };
 
   public customClaims = new Map<string, Record<string, unknown>>();
+  public userDevices = new Map<string, string[]>();
+  public deletedAuthUids = new Set<string>();
+  public sentPushes: Array<{ tokens: string[]; payload: PushNotificationPayload }> = [];
   private idCounter = 0;
   private currentTimeMs: number;
 
@@ -355,6 +500,94 @@ export class InMemoryTransactionalStore implements DataStore {
   ): Promise<void> {
     const existing = this.customClaims.get(uid) || {};
     this.customClaims.set(uid, { ...existing, ...claims });
+  }
+
+  async listActiveReservationsBySeeker(seekerUid: string): Promise<ReservationDoc[]> {
+    const out: ReservationDoc[] = [];
+    for (const entry of this.collections.reservations.values()) {
+      const doc = entry.data as ReservationDoc;
+      if (doc.seekerUid === seekerUid && doc.status === "confirmed") {
+        out.push(structuredClone(doc));
+      }
+    }
+    return out;
+  }
+
+  async listConfirmedReservationsEndingBefore(
+    cutoffMs: number,
+    limit = 200
+  ): Promise<ReservationDoc[]> {
+    const out: ReservationDoc[] = [];
+    for (const entry of this.collections.reservations.values()) {
+      const doc = entry.data as ReservationDoc;
+      if (doc.status === "confirmed" && doc.pickupEndAt < cutoffMs) {
+        out.push(structuredClone(doc));
+        if (out.length >= limit) break;
+      }
+    }
+    return out;
+  }
+
+  async listPublishedListingsEndingBefore(
+    cutoffMs: number,
+    limit = 200
+  ): Promise<FoodListingDoc[]> {
+    const out: FoodListingDoc[] = [];
+    for (const entry of this.collections.foodListings.values()) {
+      const doc = entry.data as FoodListingDoc;
+      if (doc.status === "published" && doc.pickupEndAt <= cutoffMs) {
+        out.push(structuredClone(doc));
+        if (out.length >= limit) break;
+      }
+    }
+    return out;
+  }
+
+  async listPublishedListingsEndingBetween(
+    startMs: number,
+    endMs: number,
+    limit = 200
+  ): Promise<FoodListingDoc[]> {
+    const out: FoodListingDoc[] = [];
+    for (const entry of this.collections.foodListings.values()) {
+      const doc = entry.data as FoodListingDoc;
+      if (doc.status === "published" && doc.pickupEndAt >= startMs && doc.pickupEndAt <= endMs) {
+        out.push(structuredClone(doc));
+        if (out.length >= limit) break;
+      }
+    }
+    return out;
+  }
+
+  async deleteUserDevices(uid: string): Promise<number> {
+    const existing = this.userDevices.get(uid) ?? [];
+    this.userDevices.delete(uid);
+    return existing.length;
+  }
+
+  async deleteAuthUser(uid: string): Promise<void> {
+    this.deletedAuthUids.add(uid);
+  }
+
+  async listUserDeviceFcmTokens(uids: string[]): Promise<string[]> {
+    const tokens = new Set<string>();
+    for (const uid of uids) {
+      for (const t of this.userDevices.get(uid) ?? []) {
+        tokens.add(t);
+      }
+    }
+    return Array.from(tokens);
+  }
+
+  async sendMulticastPush(
+    tokens: string[],
+    payload: PushNotificationPayload
+  ): Promise<{ successCount: number; failureCount: number }> {
+    if (tokens.length === 0) {
+      return { successCount: 0, failureCount: 0 };
+    }
+    this.sentPushes.push({ tokens: [...tokens], payload: structuredClone(payload) });
+    return { successCount: tokens.length, failureCount: 0 };
   }
 }
 

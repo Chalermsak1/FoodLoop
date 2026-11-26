@@ -84,7 +84,7 @@ public final class PickupLiveActivityManager {
 
     // MARK: - Deep Link Parsing (`foodloop://pickup-pass?reservationId=...`)
 
-    public static func parseDeepLinkReservationId(from url: URL) -> String? {
+    public nonisolated static func parseDeepLinkReservationId(from url: URL) -> String? {
         guard url.scheme?.lowercased() == "foodloop" else { return nil }
         let host = url.host?.lowercased() ?? ""
         guard host == "pickup-pass" || host == "pickup" else { return nil }

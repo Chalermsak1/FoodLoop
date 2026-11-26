@@ -152,6 +152,7 @@ public enum RealityHabitatFocusFilter: String, CaseIterable, Identifiable, Senda
 ///   an honest non-destructive `+1 Rescue Bloom` live growth preview, and a full-screen 3D Story Explorer.
 public struct FoodRescueRealityCard: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
 
     let totalUnits: Int
     let freeUnits: Int
@@ -535,10 +536,11 @@ public struct FoodRescueRealityCard: View {
             }
             #endif
         }
-        .task {
-            guard !reduceMotion else { return }
+        .task(id: scenePhase) {
+            guard FoodLoopMotionBudget.shouldAnimate(scenePhase: scenePhase, reduceMotion: reduceMotion) else { return }
             while !Task.isCancelled {
-                try? await Task.sleep(for: .milliseconds(33))
+                let stepMs = Int(FoodLoopMotionBudget.frameInterval(standardFPS: 30, lowPowerFPS: 15) * 1000)
+                try? await Task.sleep(for: .milliseconds(stepMs))
                 if !isDragging {
                     yawRadians += 0.010
                 }
@@ -564,6 +566,7 @@ public struct FoodRescueRealityCard: View {
 public struct FoodRescueHabitatFullScreenSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
 
     let verifiedTotalUnits: Int
     let verifiedFreeUnits: Int
@@ -826,10 +829,11 @@ public struct FoodRescueHabitatFullScreenSheet: View {
                         .fontWeight(.semibold)
                 }
             }
-            .task {
-                guard !reduceMotion else { return }
+            .task(id: scenePhase) {
+                guard FoodLoopMotionBudget.shouldAnimate(scenePhase: scenePhase, reduceMotion: reduceMotion) else { return }
                 while !Task.isCancelled {
-                    try? await Task.sleep(for: .milliseconds(33))
+                    let stepMs = Int(FoodLoopMotionBudget.frameInterval(standardFPS: 30, lowPowerFPS: 15) * 1000)
+                    try? await Task.sleep(for: .milliseconds(stepMs))
                     if !isDragging {
                         yawRadians += 0.009
                     }
@@ -885,6 +889,32 @@ private struct FoodRescueRealityViewport: View {
 // MARK: - Procedural 3D Entity Builder (Tiered Botanical Trees, Dual Rings & Vitality Orbs)
 
 @MainActor
+private enum SharedHabitatMeshLibrary {
+    static let trunkSeed: MeshResource = .generateBox(size: SIMD3<Float>(0.014, 0.028, 0.014), cornerRadius: 0.005)
+    static let trunkShort: MeshResource = .generateBox(size: SIMD3<Float>(0.014, 0.034, 0.014), cornerRadius: 0.005)
+    static let trunkTall: MeshResource = .generateBox(size: SIMD3<Float>(0.014, 0.044, 0.014), cornerRadius: 0.005)
+
+    static let crownSeed: MeshResource = .generateSphere(radius: 0.028)
+    static let crownSmall: MeshResource = .generateSphere(radius: 0.036)
+    static let crownLarge: MeshResource = .generateSphere(radius: 0.046)
+    static let sidePuffLarge: MeshResource = .generateSphere(radius: 0.046 * 0.62)
+    static let sidePuffSmall: MeshResource = .generateSphere(radius: 0.036 * 0.62)
+    static let blossom: MeshResource = .generateSphere(radius: 0.013)
+
+    static let goldRingSegment: MeshResource = .generateBox(size: SIMD3<Float>(0.055, 0.011, 0.014), cornerRadius: 0.004)
+    static let emeraldRingSegment: MeshResource = .generateBox(size: SIMD3<Float>(0.044, 0.007, 0.009), cornerRadius: 0.003)
+    static let freeOrb: MeshResource = .generateSphere(radius: 0.026)
+    static let dealOrb: MeshResource = .generateSphere(radius: 0.023)
+
+    static let coreGlobeByTier: [EcoHabitatGrowthTier: MeshResource] = [
+        .sproutingSeed: .generateSphere(radius: 0.215),
+        .communityGrove: .generateSphere(radius: 0.23),
+        .thrivingCanopy: .generateSphere(radius: 0.242),
+        .bangkokSanctuary: .generateSphere(radius: 0.252)
+    ]
+}
+
+@MainActor
 private enum FoodRescueSceneBuilder {
     struct SceneDescriptor: Equatable {
         let totalUnits: Int
@@ -894,6 +924,12 @@ private enum FoodRescueSceneBuilder {
     }
 
     static func buildHabitatRoot(descriptor: SceneDescriptor) -> Entity {
+        FoodLoopPerfMonitor.measure("RealitySceneBuild") {
+            buildHabitatRootImpl(descriptor: descriptor)
+        }
+    }
+
+    private static func buildHabitatRootImpl(descriptor: SceneDescriptor) -> Entity {
         let root = Entity()
         root.name = "foodloop_habitat_root"
 
@@ -901,7 +937,7 @@ private enum FoodRescueSceneBuilder {
         let freeUnits = descriptor.freeUnits
         let tier = descriptor.tier
 
-        // 1. Satin Botanical Emerald Core Sphere (grows gracefully across tiers)
+        // 1. Satin Botanical Emerald Core Sphere (reuses cached MeshResource per tier)
         let coreRadius: Float = {
             switch tier {
             case .sproutingSeed: return 0.215
@@ -914,7 +950,8 @@ private enum FoodRescueSceneBuilder {
         coreMat.baseColor = .init(tint: UIColor(red: 0.08, green: 0.46, blue: 0.24, alpha: 1.0))
         coreMat.roughness = .init(floatLiteral: 0.34)
         coreMat.metallic = .init(floatLiteral: 0.08)
-        let coreEntity = ModelEntity(mesh: .generateSphere(radius: coreRadius), materials: [coreMat])
+        let coreMesh = SharedHabitatMeshLibrary.coreGlobeByTier[tier] ?? .generateSphere(radius: coreRadius)
+        let coreEntity = ModelEntity(mesh: coreMesh, materials: [coreMat])
         coreEntity.name = "core_globe"
         root.addChild(coreEntity)
 
@@ -960,34 +997,35 @@ private enum FoodRescueSceneBuilder {
             treePivot.position = dir * (coreRadius - 0.008)
             treePivot.orientation = quaternionAligningUp(to: dir)
 
-            // Warm trunk cylinder (box with rounded corners for universal iOS 17+ MeshResource support)
-            let trunkHeight: Float = (tier == .sproutingSeed) ? 0.028 : ((idx % 2 == 0) ? 0.044 : 0.034)
-            let trunk = ModelEntity(
-                mesh: .generateBox(size: SIMD3<Float>(0.014, trunkHeight, 0.014), cornerRadius: 0.005),
-                materials: [barkMat]
-            )
+            // Shared trunk MeshResource (zero per-tree GPU mesh reallocation)
+            let isSeed = (tier == .sproutingSeed)
+            let isTall = (idx % 2 == 0)
+            let trunkHeight: Float = isSeed ? 0.028 : (isTall ? 0.044 : 0.034)
+            let trunkMesh = isSeed ? SharedHabitatMeshLibrary.trunkSeed : (isTall ? SharedHabitatMeshLibrary.trunkTall : SharedHabitatMeshLibrary.trunkShort)
+            let trunk = ModelEntity(mesh: trunkMesh, materials: [barkMat])
             trunk.position = SIMD3<Float>(0, trunkHeight * 0.5, 0)
             treePivot.addChild(trunk)
 
-            // Primary botanical crown dome
-            let crownRadius: Float = (tier == .sproutingSeed) ? 0.028 : ((idx % 2 == 0) ? 0.046 : 0.036)
+            // Shared botanical crown MeshResource
+            let crownRadius: Float = isSeed ? 0.028 : (isTall ? 0.046 : 0.036)
+            let crownMesh = isSeed ? SharedHabitatMeshLibrary.crownSeed : (isTall ? SharedHabitatMeshLibrary.crownLarge : SharedHabitatMeshLibrary.crownSmall)
             let crown = ModelEntity(
-                mesh: .generateSphere(radius: crownRadius),
+                mesh: crownMesh,
                 materials: [idx % 3 == 0 ? leafMatMint : leafMatPrimary]
             )
             crown.position = SIMD3<Float>(0, trunkHeight + crownRadius * 0.65, 0)
             treePivot.addChild(crown)
 
             // Secondary side leaf puff for Tier 2+ lushness
-            if tier.rawValue >= EcoHabitatGrowthTier.communityGrove.rawValue && idx % 2 == 0 {
-                let sidePuff = ModelEntity(mesh: .generateSphere(radius: crownRadius * 0.62), materials: [leafMatMint])
+            if tier.rawValue >= EcoHabitatGrowthTier.communityGrove.rawValue && isTall {
+                let sidePuff = ModelEntity(mesh: SharedHabitatMeshLibrary.sidePuffLarge, materials: [leafMatMint])
                 sidePuff.position = SIMD3<Float>(crownRadius * 0.55, trunkHeight + crownRadius * 0.35, 0.008)
                 treePivot.addChild(sidePuff)
             }
 
             // Radiant golden blossom bud on top of select trees at Tier 3+
             if tier.rawValue >= EcoHabitatGrowthTier.thrivingCanopy.rawValue && idx % 3 == 0 {
-                let blossom = ModelEntity(mesh: .generateSphere(radius: 0.013), materials: [blossomMat])
+                let blossom = ModelEntity(mesh: SharedHabitatMeshLibrary.blossom, materials: [blossomMat])
                 blossom.position = SIMD3<Float>(0, trunkHeight + crownRadius * 1.55, 0)
                 treePivot.addChild(blossom)
             }
@@ -996,7 +1034,7 @@ private enum FoodRescueSceneBuilder {
         }
         root.addChild(canopyGroup)
 
-        // 3. Primary Sunlit Golden Orbital FoodLoop Ring
+        // 3. Primary Sunlit Golden Orbital FoodLoop Ring (reuses single shared segment mesh)
         let ringPivot = Entity()
         ringPivot.name = "primary_gold_ring"
         ringPivot.orientation = simd_quatf(angle: 0.38, axis: SIMD3<Float>(1, 0, 0.3))
@@ -1010,10 +1048,7 @@ private enum FoodRescueSceneBuilder {
         let ringSegments = 28
         for i in 0..<ringSegments {
             let angle = (Float(i) / Float(ringSegments)) * Float.pi * 2
-            let seg = ModelEntity(
-                mesh: .generateBox(size: SIMD3<Float>(0.055, 0.011, 0.014), cornerRadius: 0.004),
-                materials: [goldMat]
-            )
+            let seg = ModelEntity(mesh: SharedHabitatMeshLibrary.goldRingSegment, materials: [goldMat])
             seg.position = SIMD3<Float>(cos(angle) * ringRadius, 0, sin(angle) * ringRadius)
             seg.orientation = simd_quatf(angle: -angle + Float.pi / 2, axis: SIMD3<Float>(0, 1, 0))
             ringPivot.addChild(seg)
@@ -1036,10 +1071,7 @@ private enum FoodRescueSceneBuilder {
             let segCount = 24
             for i in 0..<segCount {
                 let angle = (Float(i) / Float(segCount)) * Float.pi * 2
-                let seg = ModelEntity(
-                    mesh: .generateBox(size: SIMD3<Float>(0.044, 0.007, 0.009), cornerRadius: 0.003),
-                    materials: [emeraldRingMat]
-                )
+                let seg = ModelEntity(mesh: SharedHabitatMeshLibrary.emeraldRingSegment, materials: [emeraldRingMat])
                 seg.position = SIMD3<Float>(cos(angle) * outerR, 0, sin(angle) * outerR)
                 seg.orientation = simd_quatf(angle: -angle + Float.pi / 2, axis: SIMD3<Float>(0, 1, 0))
                 outerHalo.addChild(seg)
@@ -1075,7 +1107,7 @@ private enum FoodRescueSceneBuilder {
             let elevation: Float = sin(angle * 2.0) * 0.125
             let isFreeOrb = idx < freeOrbs
             let orb = ModelEntity(
-                mesh: .generateSphere(radius: isFreeOrb ? 0.026 : 0.023),
+                mesh: isFreeOrb ? SharedHabitatMeshLibrary.freeOrb : SharedHabitatMeshLibrary.dealOrb,
                 materials: [isFreeOrb ? freeMat : dealMat]
             )
             orb.position = SIMD3<Float>(cos(angle) * orbitR, elevation, sin(angle) * orbitR)

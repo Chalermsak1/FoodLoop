@@ -6,22 +6,16 @@ public enum AuthPortalPreference: String, Sendable {
     case merchant
 }
 
-/// 01 · Flagship Silent Editorial Welcome & Role-Entry Screen:
-/// Full-bleed swipeable 3-scene Bangkok culinary photography (zero marketing text clutter),
-/// sculptural frosted liquid-glass FoodLoop brand crest + tactile story indicators,
-/// and an architectural minimalist sign-in dock.
+/// 01 · Balanced Welcome & Role-Entry Screen:
+/// Restored sunlit Bangkok morning sky, pilot eyebrow bar (`Bangkok · 50 Districts` + `TH/EN`),
+/// emerald FoodLoop brand lockup framed by floating real-food medallions, animated Storybook
+/// Boutique Café & cruising motorcycle rider, paired with the modern 2-Role + Social Auth dock.
 public struct WelcomeView: View {
     private struct AuthSheetLaunchRequest: Identifiable {
         let id = UUID()
         let initialSignUp: Bool
         let portal: AuthPortalPreference
     }
-
-    private let heroSlides: [String] = [
-        "WelcomeHeroEditorial",
-        "WelcomeHeroKitchen",
-        "WelcomeHeroPickup"
-    ]
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -32,15 +26,10 @@ public struct WelcomeView: View {
     @State private var socialAuthTarget: SocialAuthProvider?
     @State private var showLearnMoreSheet = false
     @State private var selectedPortal: AuthPortalPreference = .seeker
-    @State private var activeSlideIndex: Int = 0
-    @State private var slideProgress: CGFloat = 0
     @State private var didInitializePortal = false
     @State private var heroAppeared = false
     @State private var dockAppeared = false
-    @State private var ambientZoom = false
-    @State private var auraPulse = false
-
-    private let slideIntervalSeconds: Double = 5.2
+    @State private var crestSheenSpin = false
 
     public init(session: AppSessionViewModel) {
         self.session = session
@@ -51,104 +40,35 @@ public struct WelcomeView: View {
     }
 
     public var body: some View {
-        GeometryReader { geo in
-            let isRegularWidth = horizontalSizeClass == .regular
-            let heroImageHeight = max(460, geo.size.height * (isRegularWidth ? 0.68 : 0.66))
+        ZStack(alignment: .bottom) {
+            // Seamless full-screen morning sky with golden sunrise glow, sunbeams & floating breeze leaves
+            FoodLoopWelcomeSkyBackdrop()
+                .accessibilityHidden(true)
 
-            ZStack(alignment: .bottom) {
-                // Warm dark espresso-walnut canvas behind bottom sheet corners
-                Color(hex: 0x16120E)
-                    .ignoresSafeArea()
+            VStack(spacing: 0) {
+                // 1. Top Editorial Pilot Eyebrow Ribbon (`Bangkok · 50 Districts` · `TH | EN` · Safety Shield)
+                topEyebrowBar
+                    .opacity(heroAppeared || reduceMotion ? 1 : 0)
+                    .offset(y: (heroAppeared || reduceMotion) ? 0 : -8)
 
-                // 1. Full-Bleed Swipeable 3-Scene Bangkok Culinary Hero Gallery with Living Golden-Hour Atmosphere
-                VStack(spacing: 0) {
-                    ZStack(alignment: .bottom) {
-                        TabView(selection: $activeSlideIndex) {
-                            ForEach(Array(heroSlides.enumerated()), id: \.offset) { index, assetName in
-                                Color.clear
-                                    .frame(width: geo.size.width, height: heroImageHeight)
-                                    .overlay {
-                                        Image(assetName)
-                                            .resizable()
-                                            .scaledToFill()
-                                            .offset(
-                                                x: ambientZoom && !reduceMotion ? (index.isMultiple(of: 2) ? 10 : -10) : (index.isMultiple(of: 2) ? -6 : 6),
-                                                y: index == 2 ? -24 : -42
-                                            )
-                                            .scaleEffect(ambientZoom && !reduceMotion ? 1.075 : 1.01)
-                                    }
-                                    .clipped()
-                                    .tag(index)
-                            }
-                        }
-                        .tabViewStyle(.page(indexDisplayMode: .never))
-                        .frame(width: geo.size.width, height: heroImageHeight)
+                Spacer(minLength: 4)
 
-                        // Cinema-grade living sunlit atmosphere: drifting morning sunbeams, warm aroma wisps & golden bokeh motes
-                        WelcomeEditorialAtmosphereOverlay(
-                            slideIndex: activeSlideIndex,
-                            reduceMotion: reduceMotion
-                        )
-                        .frame(width: geo.size.width, height: heroImageHeight)
-                        .allowsHitTesting(false)
+                // 2. Balanced Emerald Brand Lockup Framed by Soft Floating Real-Food Medallions
+                heroBrandHeader
+                    .scaleEffect(heroAppeared || reduceMotion ? 1.0 : 0.96)
+                    .opacity(heroAppeared || reduceMotion ? 1 : 0)
 
-                        // Soft sunlit top mist so the iOS status bar stays razor-sharp
-                        VStack(spacing: 0) {
-                            LinearGradient(
-                                colors: [
-                                    Color(hex: 0xFAF8F3).opacity(0.76),
-                                    Color(hex: 0xFAF8F3).opacity(0.26),
-                                    .clear
-                                ],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
-                            .frame(height: geo.safeAreaInsets.top + 56)
-                            .allowsHitTesting(false)
+                Spacer(minLength: 4)
 
-                            Spacer()
-                        }
+                // 3. Centerpiece Animated Storybook Boutique Café + Bangkok Skyline + Cruising Motorcycle Rider
+                FoodLoopStorybookCityStage(height: horizontalSizeClass == .compact ? 260 : 292)
+                    .accessibilityHidden(true)
 
-                        // Seamless warm espresso vignette strictly beneath the counter lip
-                        LinearGradient(
-                            stops: [
-                                .init(color: .clear, location: 0.0),
-                                .init(color: Color(hex: 0x16120E).opacity(0.24), location: 0.28),
-                                .init(color: Color(hex: 0x16120E).opacity(0.80), location: 0.66),
-                                .init(color: Color(hex: 0x16120E).opacity(0.97), location: 0.90),
-                                .init(color: Color(hex: 0x16120E), location: 1.0)
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                        .frame(height: heroImageHeight * 0.44)
-                        .allowsHitTesting(false)
-                    }
-                    .frame(width: geo.size.width, height: heroImageHeight)
-                    .ignoresSafeArea(edges: .top)
-
-                    Spacer(minLength: 0)
-                }
-
-                // 2. Foreground Minimal Stack (Top-Right Language Pill + Silent Brand Crest + Action Dock)
-                VStack(spacing: 0) {
-                    topEditorialBar
-                        .opacity(heroAppeared || reduceMotion ? 1 : 0)
-                        .offset(y: (heroAppeared || reduceMotion) ? 0 : -6)
-
-                    Spacer(minLength: 16)
-
-                    // Sculptural Minimalist Brand Signature & Silent Story Indicator (Zero Overlap on Counter)
-                    silentBrandSignatureAndIndicators
-                        .opacity(heroAppeared || reduceMotion ? 1 : 0)
-                        .offset(y: (heroAppeared || reduceMotion) ? 0 : 10)
-                        .padding(.bottom, 16)
-
-                    // 3. Architectural Minimalist Action Dock
-                    bottomActionDock
-                        .offset(y: (dockAppeared || reduceMotion) ? 0 : 22)
-                        .opacity(dockAppeared || reduceMotion ? 1 : 0)
-                }
+                // 4. Architectural Minimalist Action Dock (Diner / Merchant · Apple / Google / LINE)
+                bottomActionDock
+                    .padding(.top, -14)
+                    .offset(y: (dockAppeared || reduceMotion) ? 0 : 22)
+                    .opacity(dockAppeared || reduceMotion ? 1 : 0)
             }
         }
         .onAppear {
@@ -157,41 +77,29 @@ public struct WelcomeView: View {
                 let args = ProcessInfo.processInfo.arguments
                 if args.contains("--preview-welcome-merchant") {
                     selectedPortal = .merchant
-                    activeSlideIndex = 1
                 } else {
                     selectedPortal = horizontalSizeClass == .regular ? .merchant : .seeker
                 }
-                if args.contains("--preview-welcome-slide=1") { activeSlideIndex = 1 }
-                else if args.contains("--preview-welcome-slide=2") { activeSlideIndex = 2 }
                 #else
                 selectedPortal = horizontalSizeClass == .regular ? .merchant : .seeker
                 #endif
                 didInitializePortal = true
             }
         }
-        .onChange(of: selectedPortal) { _, newPortal in
-            withAnimation(reduceMotion ? .easeInOut(duration: 0.25) : .easeInOut(duration: 0.55)) {
-                activeSlideIndex = newPortal == .merchant ? 1 : 0
-            }
-        }
         .task {
             if reduceMotion {
                 heroAppeared = true
                 dockAppeared = true
-                slideProgress = 1
                 return
             }
             withAnimation(FoodLoopSpring.gentle) {
                 heroAppeared = true
             }
-            withAnimation(.easeInOut(duration: 14).repeatForever(autoreverses: true)) {
-                ambientZoom = true
-            }
-            withAnimation(.easeInOut(duration: 3.2).repeatForever(autoreverses: true)) {
-                auraPulse = true
+            withAnimation(.linear(duration: 18).repeatForever(autoreverses: false)) {
+                crestSheenSpin = true
             }
             try? await Task.sleep(for: .milliseconds(80))
-            withAnimation(FoodLoopSpring.snappy) {
+            withAnimation(FoodLoopSpring.bouncy) {
                 dockAppeared = true
             }
             #if DEBUG
@@ -210,28 +118,6 @@ public struct WelcomeView: View {
                 socialAuthTarget = .google
             }
             #endif
-        }
-        .task(id: activeSlideIndex) {
-            // Smooth filling story progress bar + gentle automatic gallery advance
-            guard !reduceMotion else {
-                slideProgress = 1
-                return
-            }
-            slideProgress = 0
-            withAnimation(.linear(duration: slideIntervalSeconds)) {
-                slideProgress = 1
-            }
-            #if DEBUG
-            let args = ProcessInfo.processInfo.arguments
-            if args.contains("--preview-welcome") || args.contains("--preview-welcome-merchant") || args.contains("--preview-social-google") {
-                return
-            }
-            #endif
-            try? await Task.sleep(for: .seconds(slideIntervalSeconds))
-            guard !Task.isCancelled else { return }
-            withAnimation(.easeInOut(duration: 0.72)) {
-                activeSlideIndex = (activeSlideIndex + 1) % heroSlides.count
-            }
         }
         .sheet(item: $authSheetRequest) { req in
             AuthSheetView(
@@ -252,123 +138,179 @@ public struct WelcomeView: View {
         }
     }
 
-    // MARK: - 1. Whisper-Minimal Top Bar (Smoked-Glass Language Pill — Harmonizes Over Sunlit Photos)
+    // MARK: - 1. Clean Minimal Top Bar (`Bangkok · 50 Districts` · `TH | EN`)
 
-    private var topEditorialBar: some View {
-        let langManager = FoodLoopLanguageManager.shared
-        return HStack {
-            Spacer()
-
-            HStack(spacing: 2) {
-                ForEach(AppLanguage.allCases) { option in
-                    let isSelected = langManager.language == option
-                    Button {
-                        FoodLoopHaptics.selectionTick()
-                        withAnimation(FoodLoopSpring.snappy) {
-                            langManager.set(option)
-                        }
-                    } label: {
-                        Text(option.shortCode)
-                            .flScaledFont(size: 11, weight: isSelected ? .bold : .medium, maxSize: 13.5)
-                            .foregroundStyle(isSelected ? .white : Color.white.opacity(0.76))
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 5)
-                            .background {
-                                if isSelected {
-                                    Capsule()
-                                        .fill(Color.white.opacity(0.26))
-                                }
-                            }
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(option == .thai ? "เปลี่ยนเป็นภาษาไทย" : "Switch to English")
-                }
+    private var topEyebrowBar: some View {
+        HStack(spacing: 8) {
+            HStack(spacing: 6) {
+                PulsingLiveDot(color: FoodLoopColors.leaf, size: 6)
+                    .frame(width: 11, height: 11)
+                Text(FL.t("Bangkok · ครบ 50 เขต", "Bangkok · 50 Districts"))
+                    .flScaledFont(size: 11, weight: .semibold)
+                    .foregroundStyle(Color(hex: 0x16442A))
+                    .lineLimit(1)
             }
-            .padding(2.5)
+            .padding(.horizontal, 12)
+            .frame(height: 29)
             .background(.ultraThinMaterial)
-            .background(Color.black.opacity(0.28))
+            .background(Color.white.opacity(0.72))
             .clipShape(Capsule())
-            .overlay(Capsule().stroke(Color.white.opacity(0.28), lineWidth: 0.75))
-            .shadow(color: Color.black.opacity(0.14), radius: 8, y: 2)
+            .overlay(Capsule().stroke(Color(hex: 0x14522E).opacity(0.10), lineWidth: 1))
+            .shadow(color: Color(hex: 0x0D3820).opacity(0.05), radius: 8, y: 2)
+
+            Spacer(minLength: 8)
+
+            FoodLoopLanguageTogglePill(compact: true)
         }
         .frame(maxWidth: 460)
         .padding(.horizontal, 20)
-        .padding(.top, 4)
+        .padding(.top, 6)
     }
 
-    // MARK: - 2. Luminous Animated Brand Signature & Live Progress Story Tracks
+    // MARK: - 2. Refined Sculptural Brand Crest & Calm Editorial Tagline
 
-    private var silentBrandSignatureAndIndicators: some View {
-        VStack(spacing: 11) {
-            // Bare Architectural Light Emblem + Breathing Emerald-Gold Ambient Halo
+    private var heroBrandHeader: some View {
+        VStack(spacing: 10) {
+            // Tactile Frosted-Porcelain Emblem Medallion echoing the 1024px App Icon
             ZStack {
-                if !reduceMotion {
-                    Ellipse()
-                        .fill(
-                            RadialGradient(
-                                colors: [
-                                    Color(hex: 0x7CFF9E).opacity(auraPulse ? 0.24 : 0.11),
-                                    Color(hex: 0xFFE3A8).opacity(auraPulse ? 0.10 : 0.04),
-                                    .clear
-                                ],
-                                center: .center,
-                                startRadius: 6,
-                                endRadius: 96
-                            )
+                Circle()
+                    .fill(
+                        RadialGradient(
+                            colors: [
+                                Color(hex: 0xFFF2C2).opacity(0.45),
+                                Color(hex: 0xBBEFD0).opacity(0.24),
+                                .clear
+                            ],
+                            center: .center,
+                            startRadius: 20,
+                            endRadius: 56
                         )
-                        .frame(width: 210, height: 64)
-                        .scaleEffect(auraPulse ? 1.08 : 0.94)
-                        .blur(radius: 10)
+                    )
+                    .frame(width: 108, height: 108)
+
+                Circle()
+                    .fill(
+                        LinearGradient(
+                            colors: [Color.white, Color(hex: 0xF3F9F5)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                    .frame(width: 74, height: 74)
+                    .overlay(
+                        Circle()
+                            .stroke(
+                                LinearGradient(
+                                    colors: [Color.white, Color(hex: 0x1B7A43).opacity(0.18)],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                ),
+                                lineWidth: 1.5
+                            )
+                    )
+                    .shadow(color: Color(hex: 0x0E4224).opacity(0.11), radius: 14, y: 6)
+                    .shadow(color: Color.white.opacity(0.8), radius: 4, y: -2)
+
+                // Delicate orbital emerald-gold sheen ring around the porcelain medallion
+                if !reduceMotion {
+                    Circle()
+                        .stroke(
+                            AngularGradient(
+                                colors: [
+                                    Color(hex: 0x21A158).opacity(0.0),
+                                    Color(hex: 0x21A158).opacity(0.36),
+                                    Color(hex: 0xF0C76B).opacity(0.45),
+                                    Color(hex: 0x21A158).opacity(0.0)
+                                ],
+                                center: .center
+                            ),
+                            lineWidth: 1.6
+                        )
+                        .frame(width: 82, height: 82)
+                        .rotationEffect(.degrees(crestSheenSpin ? 360 : 0))
                         .allowsHitTesting(false)
                 }
 
-                HStack(spacing: 8) {
-                    FoodLoopVectorLogo(
-                        size: 28,
-                        animateEntrance: true,
-                        continuousLoopMotion: true,
-                        onDark: true
-                    )
-
-                    Text("FoodLoop")
-                        .flScaledFont(size: 27, weight: .semibold, maxSize: 33)
-                        .tracking(0.6)
-                        .foregroundStyle(.white)
-                }
+                FoodLoopVectorLogo(size: 50, animateEntrance: true, continuousLoopMotion: true)
             }
-            .shadow(color: Color.black.opacity(0.38), radius: 10, y: 2)
-            .accessibilityAddTraits(.isHeader)
-            .accessibilityLabel(FL.t("FoodLoop แอปส่งต่ออาหารส่วนเกินคุณภาพดีในกรุงเทพฯ", "FoodLoop, Bangkok surplus food sharing app"))
+            .frame(height: 84)
+            .accessibilityHidden(true)
 
-            // Animated Filling Story Progress Bars (interactive tap or swipe)
-            HStack(spacing: 6) {
-                ForEach(0..<heroSlides.count, id: \.self) { idx in
-                    let isActive = activeSlideIndex == idx
-                    Button {
-                        FoodLoopHaptics.selectionTick()
-                        withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : FoodLoopSpring.snappy) {
-                            activeSlideIndex = idx
-                        }
-                    } label: {
-                        ZStack(alignment: .leading) {
-                            Capsule()
-                                .fill(Color.white.opacity(0.28))
-                                .frame(width: isActive ? 28 : 8, height: 3)
+            VStack(spacing: 5) {
+                Text("FoodLoop")
+                    .flScaledFont(size: 38, weight: .heavy, design: .rounded)
+                    .tracking(-0.4)
+                    .foregroundStyle(
+                        LinearGradient(
+                            colors: [Color(hex: 0x0A331C), Color(hex: 0x135931), Color(hex: 0x1E7D46)],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                    )
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityLabel(FL.t("FoodLoop แอปส่งต่ออาหารส่วนเกินคุณภาพดีในกรุงเทพฯ", "FoodLoop, Bangkok surplus food sharing app"))
 
-                            if isActive {
-                                Capsule()
-                                    .fill(Color.white)
-                                    .frame(width: max(6, 28 * (reduceMotion ? 1 : slideProgress)), height: 3)
-                            }
-                        }
-                        .padding(.vertical, 5)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(FL.t("ภาพที่ \(idx + 1)", "Photo \(idx + 1)"))
+                Text(
+                    FL.t(
+                        "ส่งต่ออาหารคุณภาพดี ก่อนร้านปิด · กรุงเทพฯ",
+                        "Rescue fresh surplus meals across Bangkok"
+                    )
+                )
+                .flScaledFont(size: 13, weight: .medium, maxSize: 15)
+                .foregroundStyle(Color(hex: 0x4A5E52))
+                .lineLimit(1)
+                .minimumScaleFactor(0.88)
+
+                // Whisper-minimal role-adaptive frosted trust ribbon
+                HStack(spacing: 7) {
+                    trustRibbonItem(
+                        icon: isSeeker ? "storefront.fill" : "bolt.fill",
+                        text: isSeeker
+                            ? FL.t("59+ ร้านพันธมิตร", "59+ Stores")
+                            : FL.t("ลงอาหารใน 10 วิ", "10s Post")
+                    )
+                    Circle().fill(Color(hex: 0x14522E).opacity(0.24)).frame(width: 3, height: 3)
+                    trustRibbonItem(
+                        icon: isSeeker ? "tag.fill" : "sparkles",
+                        text: isSeeker
+                            ? FL.t("ลดสูงสุด 60% & ฟรี", "Up to -60% & Free")
+                            : FL.t("ลดราคาอัตโนมัติ", "Auto-Markdown")
+                    )
+                    Circle().fill(Color(hex: 0x14522E).opacity(0.24)).frame(width: 3, height: 3)
+                    trustRibbonItem(
+                        icon: isSeeker ? "qrcode" : "leaf.fill",
+                        text: isSeeker
+                            ? FL.t("QR ปลอดภัย", "Verified QR")
+                            : FL.t("รายงาน ESG", "ESG Ledger")
+                    )
                 }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 5.5)
+                .background(.ultraThinMaterial)
+                .background(Color.white.opacity(0.62))
+                .clipShape(Capsule())
+                .overlay(Capsule().stroke(Color(hex: 0x14522E).opacity(0.10), lineWidth: 0.9))
+                .shadow(color: Color(hex: 0x0E3D23).opacity(0.05), radius: 8, y: 2)
+                .padding(.top, 3)
+                .id("trust_\(selectedPortal.rawValue)_\(FL.language.rawValue)")
+                .transition(.opacity)
             }
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: 420)
+        .padding(.horizontal, 18)
+        .padding(.vertical, 2)
+    }
+
+    private func trustRibbonItem(icon: String, text: String) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: icon)
+                .font(.system(size: 9.5, weight: .bold))
+                .foregroundStyle(Color(hex: 0x1A6B3E))
+            Text(text)
+                .flScaledFont(size: 10.5, weight: .semibold, maxSize: 12.5)
+                .foregroundStyle(Color(hex: 0x1F4430))
+                .lineLimit(1)
+        }
     }
 
     // MARK: - 3. Refined Editorial Action Dock (Minimal Underline Tabs · Shimmer CTA · Apple/Google/LINE)
@@ -449,39 +391,69 @@ public struct WelcomeView: View {
                 SocialAuthButtonRow { provider in
                     FoodLoopHaptics.mediumTap()
                     WelcomeQuickStartTip(language: FL.language).invalidate(reason: .actionPerformed)
-                    socialAuthTarget = provider
+                    if !session.dependencies.isUsingLocalPilotEngine && (provider == .apple || provider == .google) {
+                        Task {
+                            _ = await session.signInWithSocialProvider(
+                                provider,
+                                displayName: "",
+                                email: "",
+                                portal: selectedPortal,
+                                playRecipientTransition: true
+                            )
+                        }
+                    } else {
+                        socialAuthTarget = provider
+                    }
                 }
             }
 
-            // 4. Quiet Borderless Utility Row (1-Tap Instant Demo + Safety Standards)
+            // 4. Quiet Borderless Utility Row (DEBUG Instant Demo or Guest Browse + Safety Standards)
             HStack(spacing: 16) {
-                Button {
-                    FoodLoopHaptics.mediumTap()
-                    if session.dependencies.isUsingLocalPilotEngine {
+                if session.canLaunchInstantDemo {
+                    Button {
+                        FoodLoopHaptics.mediumTap()
                         Task {
                             await session.launchInstantDemo(for: selectedPortal)
                         }
-                    } else {
-                        session.continueAsGuest(animateRiderOnIPhone: true)
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text(isSeeker
+                                 ? FL.t("ทดลองใช้ทันที", "Instant Demo")
+                                 : FL.t("ลองโหมดร้านค้า", "Merchant Demo"))
+                                .flSingleLineMeta(size: 12.5, weight: .semibold)
+                            Image(systemName: "arrow.up.right")
+                                .font(.system(size: 10, weight: .bold))
+                        }
+                        .foregroundStyle(FoodLoopColors.forest)
+                        .padding(.vertical, 5)
                     }
-                } label: {
-                    HStack(spacing: 4) {
-                        Text(isSeeker
-                             ? FL.t("ทดลองใช้ทันที", "Instant Demo")
-                             : FL.t("ลองโหมดร้านค้า", "Merchant Demo"))
-                            .flSingleLineMeta(size: 12.5, weight: .semibold)
-                        Image(systemName: "arrow.up.right")
-                            .font(.system(size: 10, weight: .bold))
-                    }
-                    .foregroundStyle(FoodLoopColors.forest)
-                    .padding(.vertical, 5)
-                }
-                .buttonStyle(.plain)
-                .disabled(session.isAuthBusy)
+                    .buttonStyle(.plain)
+                    .disabled(session.isAuthBusy)
 
-                Rectangle()
-                    .fill(Color(hex: 0xDCD8D0))
-                    .frame(width: 1, height: 12)
+                    Rectangle()
+                        .fill(Color(hex: 0xDCD8D0))
+                        .frame(width: 1, height: 12)
+                } else if isSeeker {
+                    Button {
+                        FoodLoopHaptics.mediumTap()
+                        session.continueAsGuest(animateRiderOnIPhone: true)
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text(FL.t("สำรวจอาหารใกล้ฉันก่อน", "Browse as Guest"))
+                                .flSingleLineMeta(size: 12.5, weight: .semibold)
+                            Image(systemName: "arrow.up.right")
+                                .font(.system(size: 10, weight: .bold))
+                        }
+                        .foregroundStyle(FoodLoopColors.forest)
+                        .padding(.vertical, 5)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(session.isAuthBusy)
+
+                    Rectangle()
+                        .fill(Color(hex: 0xDCD8D0))
+                        .frame(width: 1, height: 12)
+                }
 
                 Button {
                     FoodLoopHaptics.lightTap()
@@ -510,7 +482,11 @@ public struct WelcomeView: View {
             )
             sheetShape
                 .fill(Color(hex: 0xFCFBFA))
-                .shadow(color: Color.black.opacity(0.20), radius: 24, y: -6)
+                .overlay(
+                    sheetShape
+                        .stroke(Color.white.opacity(0.90), lineWidth: 1)
+                )
+                .shadow(color: Color(hex: 0x0A2917).opacity(0.14), radius: 22, y: -5)
                 .ignoresSafeArea(edges: .bottom)
         }
     }
@@ -560,21 +536,37 @@ public struct WelcomeView: View {
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            Text(title)
-                .flSingleLineCardTitle(size: 15, weight: .bold)
-                .foregroundStyle(.white)
-                .frame(maxWidth: .infinity)
-                .frame(height: 52)
-                .background(
-                    LinearGradient(
-                        colors: [Color(hex: 0x135931), Color(hex: 0x0C3F22)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
+            HStack(spacing: 8) {
+                Text(title)
+                    .flSingleLineCardTitle(size: 15, weight: .bold)
+                Image(systemName: "arrow.right")
+                    .font(.system(size: 13, weight: .bold))
+                    .opacity(0.90)
+            }
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity)
+            .frame(height: 52)
+            .background(
+                LinearGradient(
+                    colors: [Color(hex: 0x186B3B), Color(hex: 0x0E4B28), Color(hex: 0x0A391E)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
                 )
-                .clipShape(Capsule())
-                .shimmerSweep()
-                .shadow(color: Color(hex: 0x0F4C29).opacity(0.24), radius: 12, y: 5)
+            )
+            .clipShape(Capsule())
+            .overlay(
+                Capsule()
+                    .stroke(
+                        LinearGradient(
+                            colors: [Color.white.opacity(0.28), Color.white.opacity(0.04)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        ),
+                        lineWidth: 1
+                    )
+            )
+            .shimmerSweep()
+            .shadow(color: Color(hex: 0x0E4626).opacity(0.28), radius: 14, y: 6)
         }
         .buttonStyle(TactilePressButtonStyle(pressedScale: 0.98, enableHaptic: false))
     }

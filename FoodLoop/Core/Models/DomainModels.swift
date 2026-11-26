@@ -657,6 +657,10 @@ public struct GeoCoordinate: Codable, Hashable, Sendable {
     public var clCoordinate: CLLocationCoordinate2D {
         CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
     }
+
+    public func distanceMeters(to other: GeoCoordinate) -> Double {
+        clLocation.distance(from: other.clLocation)
+    }
 }
 
 public enum SeekerIdentityStatus: String, Codable, CaseIterable, Sendable {
@@ -927,8 +931,69 @@ public struct ProviderProfile: Identifiable, Codable, Hashable, Sendable {
     public var verificationNotes: String?
     public var approvedAt: Date?
     public var createdAt: Date
+    /// Optional spatial geohash & server-aggregated store rollup metrics (eliminates redundant citywide reads).
+    public var geohash: String?
+    public var activeListingCount: Int?
+    public var minOfferPriceSatang: Int?
+    public var coverImagePath: String?
+
+    public init(
+        id: String,
+        ownerUid: String,
+        name: String,
+        contactName: String,
+        phone: String,
+        cityId: String,
+        zoneId: String,
+        pickupAddress: String,
+        pickupInstructions: String,
+        openingHours: String,
+        coordinate: GeoCoordinate,
+        verificationStatus: VerificationStatus,
+        verificationNotes: String?,
+        approvedAt: Date?,
+        createdAt: Date,
+        geohash: String? = nil,
+        activeListingCount: Int? = nil,
+        minOfferPriceSatang: Int? = nil,
+        coverImagePath: String? = nil
+    ) {
+        self.id = id
+        self.ownerUid = ownerUid
+        self.name = name
+        self.contactName = contactName
+        self.phone = phone
+        self.cityId = cityId
+        self.zoneId = zoneId
+        self.pickupAddress = pickupAddress
+        self.pickupInstructions = pickupInstructions
+        self.openingHours = openingHours
+        self.coordinate = coordinate
+        self.verificationStatus = verificationStatus
+        self.verificationNotes = verificationNotes
+        self.approvedAt = approvedAt
+        self.createdAt = createdAt
+        self.geohash = geohash ?? GeohashEncoder.encode(coordinate, precision: 6)
+        self.activeListingCount = activeListingCount
+        self.minOfferPriceSatang = minOfferPriceSatang
+        self.coverImagePath = coverImagePath
+    }
 
     public var isApproved: Bool { verificationStatus == .approved }
+    public var resolvedGeohash: String { geohash ?? GeohashEncoder.encode(coordinate, precision: 6) }
+}
+
+/// Cursor-paginated slice returned by `ListingRepository.fetchListingsPage`.
+public struct ListingPage: Equatable, Sendable {
+    public let items: [FoodListing]
+    public let nextCursor: String?
+    public let hasMore: Bool
+
+    public init(items: [FoodListing], nextCursor: String?, hasMore: Bool) {
+        self.items = items
+        self.nextCursor = nextCursor
+        self.hasMore = hasMore
+    }
 }
 
 public struct FoodListing: Identifiable, Codable, Hashable, Sendable {
@@ -1009,6 +1074,10 @@ public struct FoodListing: Identifiable, Codable, Hashable, Sendable {
 
     public var approximateAreaText: String {
         "\(PilotCity.zoneName(cityId: cityId, zoneId: zoneId)), กรุงเทพฯ"
+    }
+
+    public var resolvedGeohash: String {
+        GeohashEncoder.encode(coordinate, precision: 6)
     }
 }
 
