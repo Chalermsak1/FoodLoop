@@ -28,6 +28,20 @@ public final class PromptPayPaymentManager {
 
     // MARK: - Checkout & Confirmation
 
+    private static let referenceDateFormatter: DateFormatter = {
+        let df = DateFormatter()
+        df.calendar = Calendar(identifier: .gregorian)
+        df.locale = Locale(identifier: "en_US_POSIX")
+        df.timeZone = TimeZone(identifier: "Asia/Bangkok") ?? .current
+        df.dateFormat = "yyyyMMdd"
+        return df
+    }()
+
+    /// Generates a dynamic Bangkok-date PromptPay reference code (`PPyyyyMMdd-XXXX`).
+    public static func makeReferenceCode(date: Date, sequence: Int) -> String {
+        "PP\(referenceDateFormatter.string(from: date))-\(String(format: "%04d", max(1, sequence)))"
+    }
+
     /// Creates a new 15-minute dynamic PromptPay QR checkout transaction with exact integer satang pricing.
     public func createPendingCheckout(
         listing: FoodListing,
@@ -41,7 +55,7 @@ public final class PromptPayPaymentManager {
         let appliedDiscount = max(0, min(discountSatang, max(0, baseSatang - FoodLoopCouponStore.minimumPayableFloorSatang)))
         let amountSatang = max(0, baseSatang - appliedDiscount)
         let originalSatang = listing.originalPriceSatang.map { $0 * quantity } ?? (appliedDiscount > 0 ? baseSatang : nil)
-        let ref = String(format: "PP20261124-%04d", sequenceCounter)
+        let ref = Self.makeReferenceCode(date: now, sequence: sequenceCounter)
         let emv = PromptPayQRBuilder.buildPayload(
             proxyId: "0105569012882",
             amountSatang: amountSatang,

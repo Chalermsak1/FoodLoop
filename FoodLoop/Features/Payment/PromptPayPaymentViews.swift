@@ -597,7 +597,7 @@ public struct PromptPayCheckoutSheet: View {
 
                 // Merchant Escrow PromptPay Metadata
                 VStack(spacing: 4) {
-                    Text(FL.t("ผู้รับเงิน: บจก. ฟู้ดลูป ไทยแลนด์ (พักเงินรอส่งมอบ)", "Payee: FoodLoop Thailand Co., Ltd. (Escrow)"))
+                    Text(FL.t("โอนผ่าน FoodLoop (พักเงินปลอดภัยจนกว่าจะรับของ)", "Paid via FoodLoop (Escrow-protected until pickup)"))
                         .font(.caption.weight(.bold))
                         .foregroundStyle(FoodLoopColors.inkPrimary)
                     Text("PromptPay ID: \(localizedPromptPayProxy(tx.promptPayProxyMasked))")
@@ -745,7 +745,7 @@ public struct PromptPayCheckoutSheet: View {
                         .scaleEffect(1.35)
                         .tint(PromptPayColors.thaiQRNavy)
                         .padding(.top, 6)
-                    Text(FL.t("กำลังตรวจสอบยอดโอนพร้อมเพย์...", "Verifying PromptPay transfer..."))
+                    Text(FL.t("กำลังเช็กยอดโอนพร้อมเพย์ให้คุณ...", "Confirming your PromptPay transfer..."))
                         .font(.headline.bold())
                         .foregroundStyle(FoodLoopColors.inkPrimary)
                     Text(FL.t(
@@ -776,7 +776,7 @@ public struct PromptPayCheckoutSheet: View {
                         .padding(.vertical, 5)
                         .background(FoodLoopColors.canvas)
                         .clipShape(Capsule())
-                    Text(FL.t("กำลังออกบัตร QR รับอาหารให้คุณ...", "Issuing your Pickup QR Pass..."))
+                    Text(FL.t("กำลังสร้าง QR รับอาหารให้คุณเลย...", "Getting your pickup QR ready..."))
                         .font(.caption2.weight(.semibold))
                         .foregroundStyle(FoodLoopColors.forest)
                 }

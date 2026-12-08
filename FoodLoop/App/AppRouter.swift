@@ -14,7 +14,14 @@ public struct AppRouter: View {
     @State private var selectedSeekerTab: Int = {
         #if DEBUG
         let args = ProcessInfo.processInfo.arguments
-        return (args.contains("--start-seeker-profile") || args.contains("--start-verified-profile")) ? 3 : 0
+        if args.contains("--start-seeker-profile") || args.contains("--start-verified-profile") {
+            return 3
+        } else if args.contains("--start-seeker-reservations") {
+            return 2
+        } else if args.contains("--start-seeker-favorites") {
+            return 1
+        }
+        return 0
         #else
         return 0
         #endif
@@ -25,7 +32,14 @@ public struct AppRouter: View {
         let openImpact = args.contains("--preview-impact-3d")
             || args.contains("--preview-impact-3d-fullscreen")
             || args.contains("--preview-impact-share-card")
-        return openImpact ? 2 : 0
+        if openImpact {
+            return 2
+        } else if args.contains("--preview-merchant-settings") {
+            return 3
+        } else if args.contains("--preview-merchant-queue") {
+            return 1
+        }
+        return 0
         #else
         return 0
         #endif
@@ -157,6 +171,38 @@ public struct AppRouter: View {
                         resolvedReservation = pass.reservation
                     }
                 }
+                if freshPassFromPreview == nil && ProcessInfo.processInfo.arguments.contains("--preview-pickup-pass-live") {
+                    let previewReservation = Reservation(
+                        id: "preview-live-pass",
+                        referenceCode: "#FL20261208-889A",
+                        listingId: "preview-listing-shortcake",
+                        listingTitle: "ชอร์ตเค้กสตรอว์เบอร์รีครีมสดญี่ปุ่น",
+                        providerId: "preview-provider-butterbake",
+                        providerOwnerUid: "preview-owner",
+                        providerName: "สามย่าน บัตเตอร์เบค (Samyan ButterBake)",
+                        pickupAddress: "ชั้น 1 สามย่านมิตรทาวน์ ถนนพระราม 4 เขตปทุมวัน กรุงเทพฯ",
+                        pickupInstructions: "แสดง QR Code ที่เคาน์เตอร์รับอาหาร FoodLoop (ด้านซ้ายมือ)",
+                        seekerUid: uid,
+                        quantity: 1,
+                        status: .confirmed,
+                        priceMode: .discounted,
+                        amountDueSatang: 6500,
+                        pickupStartAt: now.addingTimeInterval(-10 * 60),
+                        pickupEndAt: now.addingTimeInterval(42 * 60),
+                        requestId: "preview-live-request",
+                        cancellationReason: nil,
+                        stockReturned: false,
+                        createdAt: now.addingTimeInterval(-12 * 60),
+                        pickedUpAt: nil
+                    )
+                    let previewPass = PickupPass(
+                        reservation: previewReservation,
+                        rawPickupToken: "fl_live_preview_token_bkk_samyan_butterbake_2026_889a",
+                        isIdempotentReplay: false
+                    )
+                    freshPassFromPreview = previewPass
+                    resolvedReservation = previewReservation
+                }
             }
             #endif
         }
@@ -206,9 +252,17 @@ public struct AppRouter: View {
 
     // MARK: - 01 · Seeker Shell (Exact 4-Tab Bar matching PDF Page 2)
 
+    private var startDiscoverInMapMode: Bool {
+        #if DEBUG
+        return ProcessInfo.processInfo.arguments.contains("--preview-map-mode")
+        #else
+        return false
+        #endif
+    }
+
     private var seekerTabShell: some View {
         TabView(selection: $selectedSeekerTab) {
-            DiscoverView(session: session, startInMapMode: false)
+            DiscoverView(session: session, startInMapMode: startDiscoverInMapMode)
                 .tabItem {
                     Label(FL.t("หน้าหลัก", "Discover"), systemImage: "house.fill")
                 }

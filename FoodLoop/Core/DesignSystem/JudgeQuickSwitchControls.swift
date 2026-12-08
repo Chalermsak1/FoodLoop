@@ -40,7 +40,7 @@ public struct FoodLoopLanguageTogglePill: View {
             }
         }
         .padding(2.5)
-        .background(Color.white.opacity(0.86))
+        .background(FoodLoopColors.surface.opacity(0.92))
         .clipShape(Capsule())
         .overlay(Capsule().stroke(FoodLoopColors.forest.opacity(0.16), lineWidth: 1))
         .shadow(color: FoodLoopColors.forest.opacity(0.06), radius: 5, y: 2)
@@ -84,7 +84,7 @@ public struct JudgeRoleQuickSwitchPill: View {
                 .foregroundStyle(FoodLoopColors.forest)
                 .padding(.horizontal, 8.5)
                 .padding(.vertical, 6)
-                .background(Color.white)
+                .background(FoodLoopColors.surface)
                 .clipShape(Capsule())
                 .overlay(Capsule().stroke(FoodLoopColors.forest.opacity(0.20), lineWidth: 1))
                 .shadow(color: FoodLoopColors.forest.opacity(0.06), radius: 5, y: 2)

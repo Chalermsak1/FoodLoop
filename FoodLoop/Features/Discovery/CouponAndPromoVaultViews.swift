@@ -172,7 +172,7 @@ public struct DiscoverCouponAndPromoStrip: View {
                     Image(systemName: "ticket.fill")
                         .font(.system(size: 13, weight: .bold))
                         .foregroundStyle(Color(hex: 0xC62828))
-                    Text(FL.t("คูปองส่วนลดเก็บด่วน", "Collectible Vouchers"))
+                    Text(FL.t("โค้ดลดเด็ด เก็บไว้ใช้เลย", "Grab Today's Vouchers"))
                         .flSingleLineHeading(size: 14.5, weight: .bold)
                         .foregroundStyle(FoodLoopColors.inkPrimary)
 
@@ -196,8 +196,8 @@ public struct DiscoverCouponAndPromoStrip: View {
                         if added > 0 {
                             showInlineFeedback(
                                 FL.t(
-                                    "เก็บคูปองครบแล้ว +\(added) ใบ · ใช้ลดได้ทันทีตอนจ่ายพร้อมเพย์!",
-                                    "Collected +\(added) vouchers · Ready at PromptPay checkout!"
+                                    "เก็บครบแล้ว +\(added) โค้ด · ใช้ลดตอนจ่ายพร้อมเพย์ได้เลย!",
+                                    "Saved +\(added) vouchers · Ready for PromptPay checkout!"
                                 )
                             )
                         }
@@ -262,7 +262,7 @@ public struct DiscoverCouponAndPromoStrip: View {
                                 .foregroundStyle(FoodLoopColors.inkSecondary)
                         }
                         .frame(width: 112, height: 88)
-                        .background(Color.white)
+                        .background(FoodLoopColors.surface)
                         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                         .overlay(
                             RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -315,40 +315,40 @@ public struct DiscoverCouponAndPromoStrip: View {
                 HStack(spacing: 7) {
                     quickPromoChip(
                         icon: "flame.fill",
-                        tint: Color(hex: 0xC62828),
-                        bg: Color(hex: 0xFEECEB),
+                        tint: FoodLoopColors.danger,
+                        bg: FoodLoopColors.coralSurface,
                         title: FL.t("โค้งสุดท้าย -60%", "Flash -60%")
                     ) {
                         onTriggerAction(.endingSoonDeals)
                     }
                     quickPromoChip(
                         icon: "gift.fill",
-                        tint: Color(hex: 0x0E7A45),
-                        bg: Color(hex: 0xE7F7EE),
+                        tint: FoodLoopColors.forest,
+                        bg: FoodLoopColors.mint,
                         title: FL.t("ปันอิ่มฟรี ฿0", "Free ฿0")
                     ) {
                         onTriggerAction(.freeMeals)
                     }
                     quickPromoChip(
                         icon: "cup.and.saucer.fill",
-                        tint: Color(hex: 0xB45309),
-                        bg: Color(hex: 0xFEF3E2),
+                        tint: FoodLoopColors.accentDeep,
+                        bg: FoodLoopColors.cream,
                         title: FL.t("เบเกอรี่ & คาเฟ่", "Bakery & Café")
                     ) {
                         onTriggerAction(.category(.bakery))
                     }
                     quickPromoChip(
                         icon: "checkmark.shield.fill",
-                        tint: Color(hex: 0x0F766E),
-                        bg: Color(hex: 0xE6F7F6),
+                        tint: Color.adaptive(lightHex: 0x0F766E, darkHex: 0x5EEAD4),
+                        bg: Color.adaptive(lightHex: 0xE6F7F6, darkHex: 0x123231),
                         title: FL.t("ฮาลาล · เจ", "Halal · Veg")
                     ) {
                         onTriggerAction(.dietary(.halal))
                     }
                     quickPromoChip(
                         icon: "ticket.fill",
-                        tint: Color(hex: 0x1D4ED8),
-                        bg: Color(hex: 0xEAF1FE),
+                        tint: Color.adaptive(lightHex: 0x1D4ED8, darkHex: 0x93C5FD),
+                        bg: Color.adaptive(lightHex: 0xEAF1FE, darkHex: 0x162542),
                         title: FL.t("กรอกโค้ดส่วนลด", "Promo Code")
                     ) {
                         onOpenCouponVault()
@@ -513,7 +513,7 @@ public struct DiscoverCouponAndPromoStrip: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
             .frame(width: 166, height: 88, alignment: .leading)
-            .background(Color.white)
+            .background(FoodLoopColors.surface)
         }
         .frame(width: 249, height: 88)
         .clipShape(ticketShape)
@@ -573,6 +573,8 @@ public struct DiscoverCouponAndPromoStrip: View {
 
 public struct FoodLoopCouponVaultContentView: View {
     @State private var couponStore = FoodLoopCouponStore.shared
+    @State private var rewardsStore = FoodLoopRewardsStore.shared
+    @State private var showLuckyBoxSheet: Bool = false
     @State private var codeInput: String = ""
     @State private var codeFeedback: (text: String, isError: Bool)?
 
@@ -584,20 +586,67 @@ public struct FoodLoopCouponVaultContentView: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 14) {
+            // 0. Daily Lucky Rescue Box Banner (Interactive Mystery Voucher Drop)
+            Button {
+                FoodLoopHaptics.mediumTap()
+                showLuckyBoxSheet = true
+            } label: {
+                HStack(spacing: 12) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 13, style: .continuous)
+                            .fill(Color.white.opacity(0.22))
+                            .frame(width: 44, height: 44)
+                        Image(systemName: rewardsStore.hasOpenedLuckyBoxToday ? "checkmark.seal.fill" : "gift.fill")
+                            .font(.system(size: 20, weight: .bold))
+                            .foregroundStyle(.white)
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(
+                            rewardsStore.hasOpenedLuckyBoxToday
+                                ? FL.t("เปิดกล่องสุ่มวันนี้ไปแล้วนะ", "Opened Today's Mystery Box")
+                                : FL.t("เปิดกล่องสุ่มรับโค้ดฟรีวันนี้!", "Open Today's Mystery Box (Free!)")
+                        )
+                        .font(.subheadline.weight(.heavy))
+                        .foregroundStyle(.white)
+                        Text(
+                            rewardsStore.todayLuckyCoupon.map {
+                                FL.t("ได้รับโค้ด \($0.code) (\($0.valueLabel)) · แตะดูรายละเอียด", "Won \($0.code) (\($0.valueLabel)) · Tap to view")
+                            } ?? FL.t("แตะลุ้นรับคูปองพิเศษลดสูงสุด ฿35 หรือ 25% วันละ 1 สิทธิ์", "Tap to win an exclusive ฿35 or 25% bonus coupon daily")
+                        )
+                        .font(.caption2)
+                        .foregroundStyle(Color.white.opacity(0.92))
+                    }
+                    Spacer()
+                    Image(systemName: "sparkles")
+                        .font(.title3)
+                        .foregroundStyle(Color(hex: 0xFFF3B0))
+                }
+                .padding(14)
+                .background(FoodLoopColors.marigoldGoldGradient)
+                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .shadow(color: FoodLoopColors.marigold.opacity(0.32), radius: 10, y: 4)
+            }
+            .buttonStyle(TactilePressButtonStyle(pressedScale: 0.97, enableHaptic: false))
+            .sheet(isPresented: $showLuckyBoxSheet) {
+                DailyLuckyBoxSheet {
+                    onUseCouponAction(.endingSoonDeals)
+                }
+            }
+
             // 1. Promo Code Entry Box
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 6) {
                     Image(systemName: "sparkles")
                         .font(.caption.bold())
                         .foregroundStyle(FoodLoopColors.forest)
-                    Text(FL.t("กรอกรหัสโค้ดส่วนลดพิเศษ", "Redeem Promo Code"))
+                    Text(FL.t("มีโค้ดส่วนลดไหม? กรอกตรงนี้เลย", "Got a promo code?"))
                         .font(.subheadline.bold())
                         .foregroundStyle(FoodLoopColors.inkPrimary)
                 }
 
                 HStack(spacing: 8) {
                     TextField(
-                        FL.t("เช่น RESCUE20, FLASH15, FIRST30", "e.g. RESCUE20, FLASH15, FIRST30"),
+                        FL.t("เช่น RESCUE20, FLASH15, LOOPBKK30", "e.g. RESCUE20, FLASH15, LOOPBKK30"),
                         text: $codeInput
                     )
                     .textInputAutocapitalization(.characters)
@@ -665,10 +714,10 @@ public struct FoodLoopCouponVaultContentView: View {
                             .font(.headline)
                             .foregroundStyle(Color(hex: 0xFFE57A))
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(FL.t("เก็บคูปองส่วนลดทั้งหมด (\(unclaimedCount) ใบ)", "Collect All Available Vouchers (\(unclaimedCount))"))
+                            Text(FL.t("เก็บโค้ดทั้งหมด (\(unclaimedCount) ใบ)", "Grab All Vouchers (\(unclaimedCount))"))
                                 .font(.subheadline.bold())
                                 .foregroundStyle(.white)
-                            Text(FL.t("ระบบเลือกคูปองที่คุ้มที่สุดให้อัตโนมัติตอนจ่ายผ่านพร้อมเพย์", "Best eligible voucher auto-applies at PromptPay checkout"))
+                            Text(FL.t("เลือกโค้ดที่คุ้มที่สุดให้เลยตอนจ่ายผ่านพร้อมเพย์", "We'll auto-pick your best discount at checkout"))
                                 .font(.caption2)
                                 .foregroundStyle(.white.opacity(0.88))
                         }
@@ -811,7 +860,7 @@ public struct FoodLoopCouponVaultContentView: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.white)
+            .background(FoodLoopColors.surface)
         }
         .frame(minHeight: 108)
         .clipShape(shape)

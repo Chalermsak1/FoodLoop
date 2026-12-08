@@ -1897,4 +1897,112 @@ final class FoodLoopDomainTests: XCTestCase {
         XCTAssertEqual(store.claimByCode("RESCUE20"), .alreadyRedeemed(rescueCoupon))
         XCTAssertEqual(store.discountSatang(for: rescueCoupon, listing: bakeryPaid, quantity: 1), 0)
     }
+
+    @MainActor
+    func testRescueClubStreakCheckInAndDailyLuckyBoxMysteryVoucher() async throws {
+        let suite = "com.foodloop.rewards.test.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let rewards = FoodLoopRewardsStore(defaults: defaults)
+        let coupons = FoodLoopCouponStore(defaults: defaults)
+        rewards.switchUser(uid: "seeker_rewards_tester")
+        coupons.switchUser(uid: "seeker_rewards_tester")
+
+        // 1. Daily check-in works once per Bangkok day and increments streak + Eco Points
+        let initialStreak = rewards.streakDays
+        let initialPoints = rewards.ecoPoints
+        XCTAssertEqual(rewards.currentTier, .leafGuardian)
+        XCTAssertTrue(rewards.performDailyCheckIn())
+        XCTAssertEqual(rewards.streakDays, initialStreak + 1)
+        XCTAssertEqual(rewards.ecoPoints, initialPoints + 15)
+        XCTAssertFalse(rewards.performDailyCheckIn(), "Second check-in on the same Bangkok calendar day must be idempotent")
+
+        // 2. Daily Lucky Rescue Box unlocks a real Mystery Voucher directly into FoodLoopCouponStore
+        let wonCoupon = rewards.unwrapDailyLuckyBox(couponStore: coupons)
+        XCTAssertTrue(FoodLoopCouponCatalog.mysteryCoupons.contains(where: { $0.id == wonCoupon.id }))
+        XCTAssertTrue(rewards.hasOpenedLuckyBoxToday)
+        XCTAssertTrue(coupons.isClaimed(wonCoupon.id))
+        XCTAssertTrue(coupons.allCoupons.contains(where: { $0.id == wonCoupon.id }))
+
+        // Calling unwrap again on the same day returns the exact same voucher without duplicating points
+        let pointsAfterUnwrap = rewards.ecoPoints
+        let repeatWon = rewards.unwrapDailyLuckyBox(couponStore: coupons)
+        XCTAssertEqual(repeatWon.id, wonCoupon.id)
+        XCTAssertEqual(rewards.ecoPoints, pointsAfterUnwrap)
+
+        // 3. Weekly mission reward grants points once and isolates cleanly across users
+        let mission = try XCTUnwrap(RescueMissionCatalog.activeMissions.first)
+        XCTAssertTrue(rewards.claimMissionReward(mission))
+        XCTAssertFalse(rewards.claimMissionReward(mission))
+
+        rewards.switchUser(uid: "another_seeker_uid")
+        XCTAssertFalse(rewards.hasCheckedInToday)
+        XCTAssertFalse(rewards.hasOpenedLuckyBoxToday)
+    }
+
+    @MainActor
+    func testUnifiedCO2eImpactMathAndDynamicPromptPayReference() {
+        XCTAssertEqual(FoodLoopImpactMath.estimatedKgCO2e(forMeals: 0), 0.0, accuracy: 0.0001)
+        XCTAssertEqual(FoodLoopImpactMath.estimatedKgCO2e(forMeals: 1), 0.8, accuracy: 0.0001)
+        XCTAssertEqual(FoodLoopImpactMath.estimatedKgCO2e(forMeals: 3), 2.4, accuracy: 0.0001)
+        XCTAssertEqual(FoodLoopImpactMath.shortCO2eBadge(forMeals: 2), "~1.6 kg CO₂e")
+        XCTAssertEqual(FoodLoopImpactMath.compactSavedBadge(forMeals: 2), "-1.6 kg CO₂e")
+
+        // Verify dynamic Bangkok-date PromptPay reference never hardcodes an outdated pilot date
+        var comps = DateComponents()
+        comps.calendar = Calendar(identifier: .gregorian)
+        comps.timeZone = TimeZone(identifier: "Asia/Bangkok")
+        comps.year = 2026
+        comps.month = 12
+        comps.day = 8
+        comps.hour = 21
+        let sampleDate = comps.date!
+        XCTAssertEqual(PromptPayPaymentManager.makeReferenceCode(date: sampleDate, sequence: 42), "PP20261208-0042")
+
+        // Verify FCM store-drop topic sanitization
+        XCTAssertEqual(
+            FoodLoopPushNotificationService.storeDropTopicName(forProviderId: "prov_samyan_bake"),
+            "store_drop_prov_samyan_bake"
+        )
+    }
+
+    func testUserCloudEngagementSnapshotDeterministicMerge() {
+        let local = UserCloudEngagementSnapshot(
+            favoriteListingIds: ["lst_1", "lst_2"],
+            followedProviderIds: ["prov_a"],
+            waitlistedListingIds: ["lst_sold"],
+            claimedCouponIds: ["cpn_rescue20"],
+            redeemedCouponIds: ["cpn_byoc10"],
+            streakDays: 4,
+            ecoPoints: 350,
+            totalSavedSatang: 50_000,
+            totalCo2Grams: 4_000,
+            updatedAtMs: 1_000
+        )
+        let remote = UserCloudEngagementSnapshot(
+            favoriteListingIds: ["lst_2", "lst_3"],
+            followedProviderIds: ["prov_b"],
+            waitlistedListingIds: [],
+            claimedCouponIds: ["cpn_flash15"],
+            redeemedCouponIds: ["cpn_rescue20"],
+            streakDays: 7,
+            ecoPoints: 290,
+            totalSavedSatang: 85_000,
+            totalCo2Grams: 6_400,
+            updatedAtMs: 2_000
+        )
+
+        let merged = local.merged(with: remote)
+        XCTAssertEqual(merged.favoriteListingIds, ["lst_1", "lst_2", "lst_3"])
+        XCTAssertEqual(merged.followedProviderIds, ["prov_a", "prov_b"])
+        XCTAssertEqual(merged.waitlistedListingIds, ["lst_sold"])
+        XCTAssertEqual(merged.claimedCouponIds, ["cpn_flash15", "cpn_rescue20"])
+        XCTAssertEqual(merged.redeemedCouponIds, ["cpn_byoc10", "cpn_rescue20"])
+        XCTAssertEqual(merged.streakDays, 7)
+        XCTAssertEqual(merged.ecoPoints, 350)
+        XCTAssertEqual(merged.totalSavedSatang, 85_000)
+        XCTAssertEqual(merged.totalCo2Grams, 6_400)
+        XCTAssertEqual(merged.updatedAtMs, 2_000)
+    }
 }

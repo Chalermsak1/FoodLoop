@@ -252,8 +252,8 @@ public struct WelcomeView: View {
 
                 Text(
                     FL.t(
-                        "ส่งต่ออาหารคุณภาพดี ก่อนร้านปิด · กรุงเทพฯ",
-                        "Rescue fresh surplus meals across Bangkok"
+                        "อร่อยคุ้มก่อนร้านปิด ช่วยลดอาหารเหลือไปด้วยกัน · กทม.",
+                        "Great meals before closing time · Across Bangkok"
                     )
                 )
                 .flScaledFont(size: 13, weight: .medium, maxSize: 15)
@@ -322,11 +322,11 @@ public struct WelcomeView: View {
                 HStack(spacing: 0) {
                     welcomePortalTab(
                         portal: .seeker,
-                        title: FL.t("ผู้รับอาหาร", "Diner")
+                        title: FL.t("สำหรับลูกค้า", "Diner")
                     )
                     welcomePortalTab(
                         portal: .merchant,
-                        title: FL.t("ร้านค้าพันธมิตร", "Merchant")
+                        title: FL.t("สำหรับร้านค้า", "For Stores")
                     )
                 }
                 .popoverTip(WelcomeQuickStartTip(language: FL.language), arrowEdge: .bottom)
@@ -342,8 +342,8 @@ public struct WelcomeView: View {
             VStack(spacing: 10) {
                 primaryHeroButton(
                     title: isSeeker
-                        ? FL.t("เข้าสู่ระบบผู้รับอาหาร", "Sign In as Diner")
-                        : FL.t("เข้าสู่ระบบร้านค้า", "Sign In as Merchant")
+                        ? FL.t("เริ่มหามื้ออร่อยเลย", "Start Exploring")
+                        : FL.t("เข้าสู่หน้าร้านค้า", "Open Store Portal")
                 ) {
                     FoodLoopHaptics.mediumTap()
                     WelcomeQuickStartTip(language: FL.language).invalidate(reason: .actionPerformed)

@@ -92,6 +92,8 @@ export interface ProviderDoc {
   activeListingCount?: number;
   minOfferPriceSatang?: number | null;
   coverImagePath?: string | null;
+  ratingSum?: number;
+  ratingCount?: number;
   verificationStatus: VerificationStatus;
   verificationNotes?: string | null;
   approvedAt?: number | null; // Epoch ms
@@ -161,6 +163,8 @@ export interface ReservationDoc {
   requestId: string;
   cancellationReason?: string | null;
   stockReturned?: boolean;
+  appliedCouponCode?: string | null;
+  discountSatang?: number;
   createdAt: number;
   updatedAt: number;
   pickedUpAt?: number | null;
@@ -279,6 +283,74 @@ export interface CreateReservationInput {
   listingId: string;
   quantity: number;
   requestId: string;
+  couponCode?: string | null;
+}
+
+export interface CouponRedemptionDoc {
+  id: string;
+  seekerUid: string;
+  couponCode: string;
+  reservationId: string;
+  discountSatang: number;
+  createdAt: number;
+}
+
+export type StoreRatingTag = "fresh" | "generous" | "friendly" | "well_packed";
+
+export interface StoreRatingDoc {
+  id: string; // reservationId (strictly 1 rating per completed pickup)
+  reservationId: string;
+  providerId: string;
+  seekerUid: string;
+  stars: number;
+  tags: StoreRatingTag[];
+  createdAt: number;
+}
+
+export interface SubmitPickupRatingInput {
+  reservationId: string;
+  stars: number;
+  tags: StoreRatingTag[];
+}
+
+export interface SubmitPickupRatingResult {
+  rating: StoreRatingDoc;
+  providerAverageRating: number;
+  providerReviewCount: number;
+}
+
+export interface PaymentIntentDoc {
+  id: string;
+  referenceCode: string;
+  listingId: string;
+  providerId: string;
+  providerOwnerUid: string;
+  seekerUid: string;
+  quantity: number;
+  grossAmountSatang: number;
+  discountSatang: number;
+  payableAmountSatang: number;
+  appliedCouponCode?: string | null;
+  status: "pending" | "paid" | "expired" | "refunded";
+  gatewayProvider: "promptpay_qr";
+  gatewaySlipRef?: string | null;
+  createdAt: number;
+  expiresAt: number;
+  paidAt?: number | null;
+}
+
+export interface CreatePromptPayIntentInput {
+  listingId: string;
+  quantity: number;
+  couponCode?: string | null;
+}
+
+export interface VerifyPromptPayWebhookInput {
+  referenceCode: string;
+  paidAmountSatang: number;
+  gatewaySlipRef: string;
+  rawBody: string;
+  hmacSignatureHex: string;
 }
 
 export interface PickupPassResult {

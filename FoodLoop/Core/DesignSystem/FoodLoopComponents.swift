@@ -75,12 +75,17 @@ public enum FoodLoopBadgeKind {
         switch self {
         case .free, .available: return FoodLoopColors.leaf
         case .completed: return FoodLoopColors.forest
-        case .discounted: return FoodLoopColors.accent
+        case .discounted: return FoodLoopColors.coralFlash
         case .reserved: return FoodLoopColors.cream
         case .expired, .soldOut, .paused: return FoodLoopColors.mutedSurface
         case .cancelled: return FoodLoopColors.dangerSurface
         case .verifiedPartner: return FoodLoopColors.mint
         }
+    }
+
+    var usesFlashGradient: Bool {
+        if case .discounted = self { return true }
+        return false
     }
 }
 
@@ -106,7 +111,13 @@ public struct FoodLoopBadge: View {
         .foregroundStyle(kind.foreground)
         .padding(.horizontal, compact ? 8 : 10)
         .padding(.vertical, compact ? 4 : 5)
-        .background(kind.background)
+        .background {
+            if kind.usesFlashGradient {
+                FoodLoopColors.flashDealGradient
+            } else {
+                kind.background
+            }
+        }
         .clipShape(Capsule())
         .accessibilityElement(children: .combine)
         .accessibilityLabel(kind.title)
@@ -156,8 +167,19 @@ public struct FoodLoopPrimaryButton: View {
             .frame(maxWidth: .infinity)
             .frame(minHeight: FoodLoopLayout.buttonHeight)
             .padding(.horizontal, 16)
-            .background(isDisabled || isLoading ? tone.opacity(0.45) : tone)
+            .background {
+                if isDisabled || isLoading {
+                    tone.opacity(0.45)
+                } else {
+                    LinearGradient(
+                        colors: [tone.opacity(0.92), tone],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                }
+            }
             .clipShape(RoundedRectangle(cornerRadius: FoodLoopLayout.controlCornerRadius, style: .continuous))
+            .shadow(color: (isDisabled || isLoading) ? .clear : tone.opacity(0.24), radius: 8, y: 4)
         }
         .disabled(isDisabled || isLoading)
     }

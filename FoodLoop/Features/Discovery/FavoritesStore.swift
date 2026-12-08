@@ -41,6 +41,13 @@ public final class FavoritesStore {
             favoriteListingIds.insert(listingId)
         }
         defaults.set(Array(favoriteListingIds).sorted(), forKey: activeStorageKey)
+        UserCloudStateSyncService.shared.scheduleCloudPush(uid: activeUserId, favoritesStore: self)
+    }
+
+    public func mergeFromCloud(listingIds: [String]) {
+        guard !listingIds.isEmpty else { return }
+        favoriteListingIds.formUnion(listingIds)
+        defaults.set(Array(favoriteListingIds).sorted(), forKey: activeStorageKey)
     }
 
     public func clearForCurrentUser() {

@@ -195,9 +195,11 @@ public final class DinerEngagementStore {
         if followedProviderIds.contains(providerId) {
             followedProviderIds.remove(providerId)
             nowFollowing = false
+            FoodLoopPushNotificationService.shared.unsubscribeFromStoreDropTopic(providerId: providerId)
         } else {
             followedProviderIds.insert(providerId)
             nowFollowing = true
+            FoodLoopPushNotificationService.shared.subscribeToStoreDropTopic(providerId: providerId)
         }
         persistUserState()
         return nowFollowing
@@ -365,6 +367,19 @@ public final class DinerEngagementStore {
         defaultBYOCEnabled = blob.defaultBYOCEnabled
     }
 
+    public func mergeFromCloud(followedProviderIds remoteFollowed: [String], waitlistedListingIds remoteWaitlisted: [String]) {
+        followedProviderIds.formUnion(remoteFollowed)
+        waitlistedListingIds.formUnion(remoteWaitlisted)
+        let blob = UserBlob(
+            followedProviderIds: Array(followedProviderIds).sorted(),
+            waitlistedListingIds: Array(waitlistedListingIds).sorted(),
+            defaultBYOCEnabled: defaultBYOCEnabled
+        )
+        if let data = try? JSONEncoder().encode(blob) {
+            defaults.set(data, forKey: userKey)
+        }
+    }
+
     private func persistUserState() {
         let blob = UserBlob(
             followedProviderIds: Array(followedProviderIds).sorted(),
@@ -374,6 +389,7 @@ public final class DinerEngagementStore {
         if let data = try? JSONEncoder().encode(blob) {
             defaults.set(data, forKey: userKey)
         }
+        UserCloudStateSyncService.shared.scheduleCloudPush(uid: activeUserId, engagementStore: self)
     }
 
     private func loadSharedState() {

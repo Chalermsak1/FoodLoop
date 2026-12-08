@@ -22,6 +22,7 @@ public struct ListingDetailView: View {
     @State private var showAllergenConflictConfirm: Bool = false
     @State private var engagement = DinerEngagementStore.shared
     @State private var automationStore = MerchantAutomationStore.shared
+    @State private var couponStore = FoodLoopCouponStore.shared
     @State private var bringOwnContainer: Bool = DinerEngagementStore.shared.defaultBYOCEnabled
     @State private var storeProvider: ProviderProfile?
     @State private var storeMenuListings: [FoodListing] = []
@@ -1075,10 +1076,98 @@ public struct ListingDetailView: View {
                 }
                 .buttonStyle(TactilePressButtonStyle(pressedScale: 0.96, enableHaptic: false))
             } else {
+                let subtotalSatang = listing.offerPriceSatang * quantity
+                let bestClaimedCoupon = listing.priceMode == .discounted
+                    ? couponStore.bestEligibleClaimedCoupon(for: listing, quantity: quantity)
+                    : nil
+                let claimedDiscountSatang = bestClaimedCoupon.map {
+                    couponStore.discountSatang(for: $0, listing: listing, quantity: quantity)
+                } ?? 0
+                let bestUnclaimedCoupon: FoodLoopCoupon? = {
+                    guard listing.priceMode == .discounted, bestClaimedCoupon == nil else { return nil }
+                    return couponStore.allCoupons
+                        .filter { !couponStore.isClaimed($0.id) && !couponStore.isRedeemed($0.id) }
+                        .filter { couponStore.discountSatang(for: $0, listing: listing, quantity: quantity) > 0 }
+                        .max {
+                            couponStore.discountSatang(for: $0, listing: listing, quantity: quantity)
+                                < couponStore.discountSatang(for: $1, listing: listing, quantity: quantity)
+                        }
+                }()
+
+                // Live Voucher Preview / 1-Tap Instant Claim Ribbon directly above Checkout CTA
+                if listing.isBookable(), listing.priceMode == .discounted {
+                    if let activeVoucher = bestClaimedCoupon, claimedDiscountSatang > 0 {
+                        let netAfterVoucher = max(FoodLoopCouponStore.minimumPayableFloorSatang, subtotalSatang - claimedDiscountSatang)
+                        HStack(spacing: 7) {
+                            Image(systemName: "ticket.fill")
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(FoodLoopColors.forest)
+                            Text(
+                                FL.t(
+                                    "ใช้โค้ด \(activeVoucher.code) ลดเพิ่ม \(THBFormatter.format(satang: claimedDiscountSatang)) → เหลือ \(THBFormatter.format(satang: netAfterVoucher))",
+                                    "Code \(activeVoucher.code) saves \(THBFormatter.format(satang: claimedDiscountSatang)) → \(THBFormatter.format(satang: netAfterVoucher))"
+                                )
+                            )
+                            .flSingleLineMeta(size: 11.5, weight: .bold)
+                            .foregroundStyle(FoodLoopColors.forest)
+                            Spacer(minLength: 4)
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.caption)
+                                .foregroundStyle(FoodLoopColors.leaf)
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(FoodLoopColors.mint)
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    } else if let claimable = bestUnclaimedCoupon {
+                        let potentialSave = couponStore.discountSatang(for: claimable, listing: listing, quantity: quantity)
+                        Button {
+                            FoodLoopHaptics.successBurst()
+                            withAnimation(FoodLoopSpring.bouncy) {
+                                _ = couponStore.claimCoupon(id: claimable.id)
+                            }
+                        } label: {
+                            HStack(spacing: 7) {
+                                Image(systemName: "gift.fill")
+                                    .font(.caption.weight(.bold))
+                                    .foregroundStyle(FoodLoopColors.accentDeep)
+                                Text(
+                                    FL.t(
+                                        "มีโค้ด \(claimable.code) ลดเพิ่มอีก \(THBFormatter.format(satang: potentialSave))!",
+                                        "Grab \(claimable.code) for extra \(THBFormatter.format(satang: potentialSave)) off!"
+                                    )
+                                )
+                                .flSingleLineMeta(size: 11.5, weight: .bold)
+                                .foregroundStyle(FoodLoopColors.inkPrimary)
+                                Spacer(minLength: 4)
+                                Text(FL.t("เก็บใช้เลย", "Claim"))
+                                    .font(.caption2.weight(.heavy))
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 9)
+                                    .padding(.vertical, 4)
+                                    .background(FoodLoopColors.accentDeep)
+                                    .clipShape(Capsule())
+                            }
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 7.5)
+                            .background(FoodLoopColors.cream)
+                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .stroke(FoodLoopColors.marigold.opacity(0.45), lineWidth: 1)
+                            )
+                        }
+                        .buttonStyle(TactilePressButtonStyle(pressedScale: 0.97, enableHaptic: false))
+                    }
+                }
+
                 let buttonTitle: String = {
                     if !listing.isBookable() { return FL.t("ปิดรับจองแล้ว", "Closed for Reservations") }
                     if listing.priceMode == .free { return FL.t("จองอาหารฟรี (\(quantity) ชุด)", "Reserve Free Meal (\(quantity))") }
-                    let total = THBFormatter.format(satang: listing.offerPriceSatang * quantity)
+                    let netSatang = claimedDiscountSatang > 0
+                        ? max(FoodLoopCouponStore.minimumPayableFloorSatang, subtotalSatang - claimedDiscountSatang)
+                        : subtotalSatang
+                    let total = THBFormatter.format(satang: netSatang)
                     return FL.t("ชำระผ่านพร้อมเพย์ · \(total)", "Pay with PromptPay · \(total)")
                 }()
 

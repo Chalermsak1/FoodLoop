@@ -76,7 +76,7 @@ public struct BangkokDistrictPickerSheet: View {
                     }
                     .padding(.horizontal, 14)
                     .padding(.vertical, 11)
-                    .background(Color.white)
+                    .background(FoodLoopColors.surface)
                     .clipShape(Capsule())
                     .overlay(Capsule().stroke(FoodLoopColors.border, lineWidth: 1))
 

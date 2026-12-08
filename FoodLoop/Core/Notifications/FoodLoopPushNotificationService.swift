@@ -193,6 +193,35 @@ public final class FoodLoopPushNotificationService: NSObject {
         }
     }
 
+    // MARK: - Store Fresh-Drop FCM Topic Subscriptions
+
+    public nonisolated static func storeDropTopicName(forProviderId providerId: String) -> String {
+        let sanitized = providerId.filter { $0.isLetter || $0.isNumber || $0 == "_" || $0 == "-" }
+        return "store_drop_\(sanitized.isEmpty ? "default" : sanitized)"
+    }
+
+    public func subscribeToStoreDropTopic(providerId: String) {
+        let topic = Self.storeDropTopicName(forProviderId: providerId)
+        #if canImport(FirebaseMessaging)
+        if canAccessSystemNotificationAPIs && FirebaseBootstrap.isFirebaseConfigured {
+            Messaging.messaging().subscribe(toTopic: topic) { _ in }
+        }
+        #else
+        _ = topic
+        #endif
+    }
+
+    public func unsubscribeFromStoreDropTopic(providerId: String) {
+        let topic = Self.storeDropTopicName(forProviderId: providerId)
+        #if canImport(FirebaseMessaging)
+        if canAccessSystemNotificationAPIs && FirebaseBootstrap.isFirebaseConfigured {
+            Messaging.messaging().unsubscribe(fromTopic: topic) { _ in }
+        }
+        #else
+        _ = topic
+        #endif
+    }
+
     // MARK: - Pure Testable Helpers
 
     public nonisolated static func hexString(from deviceToken: Data) -> String {

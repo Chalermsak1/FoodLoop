@@ -150,7 +150,7 @@ public struct MerchantDashboardView: View {
                                         .foregroundStyle(FoodLoopColors.forest)
                                 }
                                 .padding(13)
-                                .background(Color.white)
+                                .background(FoodLoopColors.surface)
                                 .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                                 .overlay(
                                     RoundedRectangle(cornerRadius: 18, style: .continuous)
@@ -609,24 +609,20 @@ public struct MerchantDashboardView: View {
 
     private var storeCommandHeroCard: some View {
         ZStack {
-            LinearGradient(
-                colors: [Color(hex: 0x0E4B27), FoodLoopColors.forest, Color(hex: 0x268B49)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
+            FoodLoopColors.emeraldSignatureGradient
 
-            // Ambient sunlit bokeh orbs
+            // Ambient sunlit botanical & marigold bokeh orbs
             Circle()
-                .fill(Color(hex: 0x7CFF9E).opacity(0.22))
+                .fill(FoodLoopColors.marigold.opacity(0.28))
+                .frame(width: 190, height: 190)
+                .blur(radius: 36)
+                .offset(x: bokehDrift ? 118 : 88, y: bokehDrift ? -58 : -32)
+
+            Circle()
+                .fill(Color(hex: 0x7CFF9E).opacity(0.20))
                 .frame(width: 170, height: 170)
-                .blur(radius: 30)
-                .offset(x: bokehDrift ? -95 : -130, y: bokehDrift ? -65 : -35)
-
-            Circle()
-                .fill(FoodLoopColors.accent.opacity(0.24))
-                .frame(width: 145, height: 145)
-                .blur(radius: 28)
-                .offset(x: bokehDrift ? 120 : 85, y: bokehDrift ? 58 : 30)
+                .blur(radius: 32)
+                .offset(x: bokehDrift ? -95 : -130, y: bokehDrift ? 58 : 30)
 
             VStack(alignment: .leading, spacing: 15) {
                 if let provider = session.myProvider {
@@ -1617,7 +1613,7 @@ public struct MerchantStoreSettingsView: View {
                             .foregroundStyle(FoodLoopColors.danger)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 13)
-                            .background(Color.white)
+                            .background(FoodLoopColors.surface)
                             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                             .overlay(
                                 RoundedRectangle(cornerRadius: 16, style: .continuous)

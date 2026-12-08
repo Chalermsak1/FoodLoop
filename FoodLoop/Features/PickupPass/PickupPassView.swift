@@ -30,6 +30,8 @@ public struct PickupPassView: View {
     @State private var showNavigationOptions = false
     @State private var copiedAddress = false
     @State private var transientToast: String?
+    @State private var showCelebrationSheet = false
+    @State private var reminderScheduled = false
 
     private var speechId: String { "pass-\(reservation.id)" }
 
@@ -108,6 +110,33 @@ public struct PickupPassView: View {
                             .scaleEffect(cardAppeared ? 1.0 : 0.96)
                             .opacity(cardAppeared ? 1.0 : 0)
 
+                        // 2b. Quick 1-Tap Utility Strip (Pickup Alert + Directions, or Post-Pickup Celebration)
+                        if reservation.status == .confirmed {
+                            quickPassUtilityRow
+                        } else if reservation.status == .pickedUp {
+                            Button {
+                                FoodLoopHaptics.lightTap()
+                                showCelebrationSheet = true
+                            } label: {
+                                HStack(spacing: 8) {
+                                    Image(systemName: "star.bubble.fill")
+                                        .font(.subheadline.weight(.bold))
+                                        .foregroundStyle(FoodLoopColors.marigold)
+                                    Text(FL.t("ให้กำลังใจร้านค้า & แชร์การ์ดช่วยโลก", "Praise Store & Share Impact Card"))
+                                        .font(.subheadline.weight(.bold))
+                                        .foregroundStyle(FoodLoopColors.inkPrimary)
+                                    Spacer()
+                                    Image(systemName: "chevron.right")
+                                        .font(.caption.weight(.bold))
+                                        .foregroundStyle(FoodLoopColors.forest)
+                                }
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 13)
+                                .foodLoopCard()
+                            }
+                            .buttonStyle(TactilePressButtonStyle(pressedScale: 0.97, enableHaptic: false))
+                        }
+
                         // 3. Single Focused Pickup Location & Payment Card
                         pickupLocationAndPaymentCard
                             .id("pickup_location_card")
@@ -137,7 +166,7 @@ public struct PickupPassView: View {
                                 .foregroundStyle(FoodLoopColors.danger)
                                 .padding(.horizontal, 18)
                                 .padding(.vertical, 9)
-                                .background(Color.white.opacity(0.92))
+                                .background(FoodLoopColors.surface.opacity(0.94))
                                 .clipShape(Capsule())
                                 .overlay(Capsule().stroke(FoodLoopColors.danger.opacity(0.18), lineWidth: 1))
                             }
@@ -201,6 +230,10 @@ public struct PickupPassView: View {
                 showDynamicIslandStudio = true
             } else if ProcessInfo.processInfo.arguments.contains("--preview-order-tracker") {
                 showSimulationSheet = true
+            } else if ProcessInfo.processInfo.arguments.contains("--preview-pickup-celebration") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                    showCelebrationSheet = true
+                }
             }
             #endif
             Task {
@@ -285,6 +318,19 @@ public struct PickupPassView: View {
         .sheet(item: $receiptToShow) { tx in
             PromptPayReceiptSheet(transaction: tx)
         }
+        .sheet(isPresented: $showCelebrationSheet) {
+            PickupCelebrationAndRatingSheet(
+                reservation: reservation,
+                seekerName: session.currentUser.map { FL.userDisplayName($0.displayName) } ?? FL.t("สมาชิก FoodLoop", "FoodLoop Member")
+            ) { _ in
+                showToast(FL.t("ส่งกำลังใจให้ร้านแล้ว (+10 แต้มรักษ์โลก)", "Store praise sent (+10 Eco Points)"))
+            }
+        }
+        .onChange(of: reservation.status) { oldStatus, newStatus in
+            if oldStatus != .pickedUp && newStatus == .pickedUp {
+                showCelebrationSheet = true
+            }
+        }
         .task {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
@@ -314,6 +360,74 @@ public struct PickupPassView: View {
     }
 
     // MARK: - 1. Compact Status Header
+
+    private var quickPassUtilityRow: some View {
+        HStack(spacing: 10) {
+            Button {
+                FoodLoopHaptics.selectionTick()
+                Task {
+                    let granted = await notificationManager.requestPermissionIfNeeded()
+                    if granted {
+                        await notificationManager.schedulePickupReminders(for: reservation)
+                        withAnimation(FoodLoopSpring.snappy) { reminderScheduled = true }
+                        showToast(FL.t("ตั้งแจ้งเตือนก่อนหมดเวลารับ 15 นาทีแล้ว", "15-min pickup reminder set"))
+                    } else {
+                        showToast(FL.t("กรุณาเปิดแจ้งเตือนในการตั้งค่าเครื่อง", "Enable Notifications in Settings"))
+                    }
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: reminderScheduled ? "bell.badge.fill" : "bell.fill")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(reminderScheduled ? FoodLoopColors.leaf : FoodLoopColors.marigold)
+                    Text(
+                        reminderScheduled
+                            ? FL.t("ตั้งเตือนแล้ว", "Alert Active")
+                            : FL.t("เตือนก่อนรับ 15 นาที", "15-Min Alert")
+                    )
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(FoodLoopColors.inkPrimary)
+                    .lineLimit(1)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 11)
+                .background(FoodLoopColors.surface)
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .stroke(reminderScheduled ? FoodLoopColors.leaf.opacity(0.45) : FoodLoopColors.border, lineWidth: 1)
+                )
+            }
+            .buttonStyle(TactilePressButtonStyle(pressedScale: 0.96, enableHaptic: false))
+
+            Button {
+                FoodLoopHaptics.lightTap()
+                showNavigationOptions = true
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "map.fill")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(FoodLoopColors.forest)
+                    Text(
+                        travelEstimate.map { FL.t("นำทาง · \($0.walkingMinutes) นาที", "Walk · \($0.walkingMinutes) min") }
+                            ?? FL.t("เปิดแผนที่นำทาง", "Directions")
+                    )
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(FoodLoopColors.inkPrimary)
+                    .lineLimit(1)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 11)
+                .background(FoodLoopColors.surface)
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .stroke(FoodLoopColors.border, lineWidth: 1)
+                )
+            }
+            .buttonStyle(TactilePressButtonStyle(pressedScale: 0.96, enableHaptic: false))
+        }
+    }
 
     private var compactStatusHeader: some View {
         HStack(spacing: 12) {
@@ -377,6 +491,45 @@ public struct PickupPassView: View {
 
     private var boardingPassTicketCard: some View {
         VStack(spacing: 0) {
+            // Signature Holographic Botanical Crown Header (Apple Wallet Collector Ticket Feel)
+            HStack(spacing: 8) {
+                FoodLoopBrandMark(size: 20)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(FL.t("บัตรรับอาหาร FoodLoop", "FoodLoop Pickup Pass"))
+                        .font(.caption.weight(.heavy))
+                        .foregroundStyle(.white)
+                    Text(FL.t("รหัสใช้ครั้งเดียว · ยืนยันสิทธิ์หน้าร้าน", "Single-Use Verified Counter Pass"))
+                        .font(.system(size: 9.5, weight: .semibold))
+                        .foregroundStyle(Color(hex: 0xFFE57A))
+                }
+                Spacer()
+                HStack(spacing: 4) {
+                    Image(systemName: "checkmark.shield.fill")
+                        .font(.system(size: 10, weight: .bold))
+                    Text(FL.t("\(reservation.quantity) ชุด", "\(reservation.quantity) \(reservation.quantity > 1 ? "sets" : "set")"))
+                        .font(.caption2.weight(.heavy))
+                }
+                .foregroundStyle(FoodLoopColors.forestDeep)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4.5)
+                .background(Color(hex: 0xFFE57A))
+                .clipShape(Capsule())
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 12)
+            .background(
+                FoodLoopColors.emeraldSignatureGradient
+                    .overlay(alignment: .topTrailing) {
+                        Circle()
+                            .fill(FoodLoopColors.marigold.opacity(0.32))
+                            .frame(width: 140, height: 140)
+                            .blur(radius: 26)
+                            .offset(x: 34, y: -44)
+                    }
+                    .clipped()
+            )
+            .shimmerSweep()
+
             // Upper Stub: Meal Summary + Slim Live Kitchen Progress Bar
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .top, spacing: 10) {
@@ -392,25 +545,16 @@ public struct PickupPassView: View {
                     }
 
                     Spacer(minLength: 4)
-
-                    Text(FL.t("\(reservation.quantity) ชุด", "\(reservation.quantity) set\(reservation.quantity > 1 ? "s" : "")"))
-                        .font(.caption.weight(.heavy))
-                        .foregroundStyle(FoodLoopColors.forest)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(FoodLoopColors.mint)
-                        .clipShape(Capsule())
-                        .fixedSize()
                 }
 
-                // Slim, whisper-clean kitchen status progress bar (replaces bulky 220pt prep card)
+                // Slim, whisper-clean kitchen status progress bar
                 if reservation.status == .confirmed || reservation.status == .pickedUp {
                     slimKitchenProgressStrip
                 }
             }
             .padding(.horizontal, 20)
-            .padding(.top, 18)
-            .padding(.bottom, 16)
+            .padding(.top, 15)
+            .padding(.bottom, 14)
 
             // Iconic Boarding-Pass Tear Line with Side Notches
             ticketTearDivider
@@ -468,6 +612,26 @@ public struct PickupPassView: View {
                         .font(.caption2.weight(.medium))
                         .foregroundStyle(FoodLoopColors.inkSecondary)
                         .multilineTextAlignment(.center)
+
+                        // Warm Eco Celebration Footer Ribbon inside Ticket
+                        HStack(spacing: 6) {
+                            Image(systemName: "leaf.fill")
+                                .font(.caption2.weight(.bold))
+                                .foregroundStyle(FoodLoopColors.leaf)
+                            Text(
+                                FL.t(
+                                    "มื้อนี้ช่วยลดคาร์บอนประมาณ \(FoodLoopImpactMath.shortCO2eBadge(forMeals: reservation.quantity)) · ขอบคุณที่ร่วมลดอาหารเหลือ!",
+                                    "Est. \(FoodLoopImpactMath.shortCO2eBadge(forMeals: reservation.quantity)) saved · Thank you!"
+                                )
+                            )
+                            .flSingleLineMeta(size: 10.5, weight: .semibold, minScale: 0.78)
+                            .foregroundStyle(FoodLoopColors.forest)
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 7)
+                        .frame(maxWidth: .infinity)
+                        .background(FoodLoopColors.mint.opacity(0.75))
+                        .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
                     } else {
                         VStack(spacing: 8) {
                             Image(systemName: "qrcode")
@@ -493,13 +657,13 @@ public struct PickupPassView: View {
             .padding(.bottom, 20)
         }
         .frame(maxWidth: .infinity)
-        .background(Color.white)
+        .background(FoodLoopColors.surface)
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .stroke(FoodLoopColors.border.opacity(0.9), lineWidth: 1)
+                .stroke(FoodLoopColors.forest.opacity(0.18), lineWidth: 1.2)
         )
-        .shadow(color: FoodLoopColors.forest.opacity(0.08), radius: 18, y: 8)
+        .shadow(color: FoodLoopColors.forestDeep.opacity(0.14), radius: 20, y: 10)
     }
 
     private var slimKitchenProgressStrip: some View {

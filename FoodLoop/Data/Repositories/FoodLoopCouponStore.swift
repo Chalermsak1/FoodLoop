@@ -63,8 +63,8 @@ public enum FoodLoopCouponCatalog {
             badgeEn: "HOT PICK",
             valueLabelTh: "ลด ฿20",
             valueLabelEn: "฿20 OFF",
-            titleTh: "ส่วนลดกู้ชีพอาหารทันที",
-            titleEn: "Instant Food Rescue Off",
+            titleTh: "ลดทันที ฿20 ทุกเมนูอร่อย",
+            titleEn: "฿20 off any meal today",
             conditionTh: "ขั้นต่ำ ฿60 · ใช้ได้ทุกร้าน",
             conditionEn: "Min ฿60 · All partner stores",
             rule: .fixedSatang(2_000),
@@ -84,8 +84,8 @@ public enum FoodLoopCouponCatalog {
             badgeEn: "FLASH BONUS",
             valueLabelTh: "ลดเพิ่ม 15%",
             valueLabelEn: "EXTRA 15%",
-            titleTh: "ลดออนท็อปดีลก่อนปิดร้าน",
-            titleEn: "Extra Closing-Hour Stack",
+            titleTh: "ลดออนท็อปดีลก่อนร้านปิด",
+            titleEn: "Extra savings before closing",
             conditionTh: "ขั้นต่ำ ฿50 · สูงสุด ฿35",
             conditionEn: "Min ฿50 · Cap ฿35",
             rule: .percentOff(percent: 15, maxCapSatang: 3_500),
@@ -126,8 +126,8 @@ public enum FoodLoopCouponCatalog {
             badgeEn: "ECO BYOC",
             valueLabelTh: "ลด ฿10",
             valueLabelEn: "฿10 OFF",
-            titleTh: "พกกล่อง/ถุงผ้ามาเอง ลดเพิ่ม",
-            titleEn: "Bring Your Own Container",
+            titleTh: "พกกล่องมาเอง ลดเพิ่มเลย",
+            titleEn: "Bring your own box & save",
             conditionTh: "ขั้นต่ำ ฿35 · ลดพลาสติก",
             conditionEn: "Min ฿35 · Zero single-use",
             rule: .fixedSatang(1_000),
@@ -168,8 +168,8 @@ public enum FoodLoopCouponCatalog {
             badgeEn: "WELCOME",
             valueLabelTh: "ลด ฿30",
             valueLabelEn: "฿30 OFF",
-            titleTh: "ต้อนรับนักกู้ชีพอาหารคนใหม่",
-            titleEn: "First Surplus Rescue Perk",
+            titleTh: "ของขวัญต้อนรับสมาชิกใหม่",
+            titleEn: "Welcome gift for your first order",
             conditionTh: "ขั้นต่ำ ฿90 · 1 สิทธิ์/บัญชี",
             conditionEn: "Min ฿90 · 1x per account",
             rule: .fixedSatang(3_000),
@@ -183,6 +183,98 @@ public enum FoodLoopCouponCatalog {
             expiresLabelEn: "First paid order"
         )
     ]
+
+    /// Exclusive mystery vouchers unlocked via the Daily Lucky Rescue Box (`กล่องสุ่มส่วนลดประจำวัน`).
+    public static let mysteryCoupons: [FoodLoopCoupon] = [
+        FoodLoopCoupon(
+            id: "cpn_lucky35",
+            code: "LUCKY35",
+            badgeTh: "กล่องสุ่มลับ ✨",
+            badgeEn: "LUCKY DROP ✨",
+            valueLabelTh: "ลด ฿35",
+            valueLabelEn: "฿35 OFF",
+            titleTh: "รางวัลกล่องสุ่มลับ ลดทันที ฿35",
+            titleEn: "Mystery Box VIP — ฿35 Off",
+            conditionTh: "ขั้นต่ำ ฿80 · ใช้ได้ทุกร้าน",
+            conditionEn: "Min ฿80 · All partner stores",
+            rule: .fixedSatang(3_500),
+            minSpendSatang: 8_000,
+            scope: .allDiscounted,
+            accentHex: 0xD97706,
+            secondaryHex: 0xF59E0B,
+            symbol: "gift.fill",
+            claimedRatio: 0.96,
+            expiresLabelTh: "สิทธิ์พิเศษวันนี้เท่านั้น",
+            expiresLabelEn: "Exclusive today only"
+        ),
+        FoodLoopCoupon(
+            id: "cpn_vipbakery30",
+            code: "VIPBAKERY30",
+            badgeTh: "กล่องสุ่มคาเฟ่ ☕",
+            badgeEn: "CAFÉ JACKPOT",
+            valueLabelTh: "ลด ฿30",
+            valueLabelEn: "฿30 OFF",
+            titleTh: "คูปองลับสายเบเกอรี่ & คาเฟ่ดัง",
+            titleEn: "Secret Artisan Café Jackpot",
+            conditionTh: "ขั้นต่ำ ฿75 · หมวดเบเกอรี่",
+            conditionEn: "Min ฿75 · Bakery & Café",
+            rule: .fixedSatang(3_000),
+            minSpendSatang: 7_500,
+            scope: .bakeryOnly,
+            accentHex: 0xB45309,
+            secondaryHex: 0xF59E0B,
+            symbol: "birthday.cake.fill",
+            claimedRatio: 0.94,
+            expiresLabelTh: "สิทธิ์พิเศษวันนี้เท่านั้น",
+            expiresLabelEn: "Exclusive today only"
+        ),
+        FoodLoopCoupon(
+            id: "cpn_eco25",
+            code: "ECO25",
+            badgeTh: "รางวัลรักษ์โลก 🌿",
+            badgeEn: "ECO JACKPOT",
+            valueLabelTh: "ลดเพิ่ม 25%",
+            valueLabelEn: "EXTRA 25%",
+            titleTh: "โบนัสลดเพิ่มพิเศษสายรักษ์โลก",
+            titleEn: "Super Eco-Rescuer 25% Stack",
+            conditionTh: "ขั้นต่ำ ฿60 · สูงสุด ฿45",
+            conditionEn: "Min ฿60 · Cap ฿45",
+            rule: .percentOff(percent: 25, maxCapSatang: 4_500),
+            minSpendSatang: 6_000,
+            scope: .allDiscounted,
+            accentHex: 0x0E623B,
+            secondaryHex: 0x1EA65B,
+            symbol: "sparkles",
+            claimedRatio: 0.95,
+            expiresLabelTh: "สิทธิ์พิเศษวันนี้เท่านั้น",
+            expiresLabelEn: "Exclusive today only"
+        ),
+        FoodLoopCoupon(
+            id: "cpn_loopbkk30",
+            code: "LOOPBKK30",
+            badgeTh: "ชวนเพื่อน 🎁",
+            badgeEn: "FRIEND PERK",
+            valueLabelTh: "ลด ฿30",
+            valueLabelEn: "฿30 OFF",
+            titleTh: "โค้ดพิเศษจากเพื่อนชาว FoodLoop",
+            titleEn: "Friend Invite Welcome Perk",
+            conditionTh: "ขั้นต่ำ ฿80 · ใช้ได้ทุกร้าน",
+            conditionEn: "Min ฿80 · All partner stores",
+            rule: .fixedSatang(3_000),
+            minSpendSatang: 8_000,
+            scope: .allDiscounted,
+            accentHex: 0x0E623B,
+            secondaryHex: 0x1EA65B,
+            symbol: "person.2.fill",
+            claimedRatio: 0.88,
+            expiresLabelTh: "ใช้ได้ 14 วัน",
+            expiresLabelEn: "Valid 14 days"
+        )
+    ]
+
+    public static var allRecognizedCoupons: [FoodLoopCoupon] {
+        allCoupons + mysteryCoupons
+    }
 }
 
 // MARK: - Per-User Persisted Interactive Coupon Wallet Store
@@ -205,8 +297,12 @@ public final class FoodLoopCouponStore {
         loadForCurrentUser()
     }
 
+    /// Public catalog coupons plus any unlocked Mystery Lucky Box coupons for the active user.
     public var allCoupons: [FoodLoopCoupon] {
-        FoodLoopCouponCatalog.allCoupons
+        let unlockedMystery = FoodLoopCouponCatalog.mysteryCoupons.filter {
+            claimedCouponIds.contains($0.id) || redeemedCouponIds.contains($0.id)
+        }
+        return unlockedMystery + FoodLoopCouponCatalog.allCoupons
     }
 
     /// Claimed coupons that have not yet been redeemed.
@@ -233,7 +329,7 @@ public final class FoodLoopCouponStore {
 
     @discardableResult
     public func claimCoupon(id: String) -> CouponClaimOutcome {
-        guard let coupon = allCoupons.first(where: { $0.id == id }) else {
+        guard let coupon = FoodLoopCouponCatalog.allRecognizedCoupons.first(where: { $0.id == id }) else {
             return .invalidCode
         }
         if redeemedCouponIds.contains(coupon.id) {
@@ -254,18 +350,18 @@ public final class FoodLoopCouponStore {
             .uppercased()
             .replacingOccurrences(of: " ", with: "")
         guard !normalized.isEmpty,
-              let match = allCoupons.first(where: { $0.code.uppercased() == normalized })
+              let match = FoodLoopCouponCatalog.allRecognizedCoupons.first(where: { $0.code.uppercased() == normalized })
         else {
             return .invalidCode
         }
         return claimCoupon(id: match.id)
     }
 
-    /// Collects all unclaimed, unredeemed coupons in 1 tap.
+    /// Collects all unclaimed, unredeemed public catalog coupons in 1 tap.
     @discardableResult
     public func claimAllAvailable() -> Int {
         var added = 0
-        for coupon in allCoupons where !claimedCouponIds.contains(coupon.id) && !redeemedCouponIds.contains(coupon.id) {
+        for coupon in FoodLoopCouponCatalog.allCoupons where !claimedCouponIds.contains(coupon.id) && !redeemedCouponIds.contains(coupon.id) {
             claimedCouponIds.insert(coupon.id)
             added += 1
         }
@@ -370,8 +466,16 @@ public final class FoodLoopCouponStore {
         redeemedCouponIds = Set(defaults.stringArray(forKey: "\(storageScopeKey).redeemed") ?? [])
     }
 
+    public func mergeFromCloud(claimedIds: [String], redeemedIds: [String]) {
+        claimedCouponIds.formUnion(claimedIds)
+        redeemedCouponIds.formUnion(redeemedIds)
+        defaults.set(Array(claimedCouponIds).sorted(), forKey: "\(storageScopeKey).claimed")
+        defaults.set(Array(redeemedCouponIds).sorted(), forKey: "\(storageScopeKey).redeemed")
+    }
+
     private func persistForCurrentUser() {
         defaults.set(Array(claimedCouponIds).sorted(), forKey: "\(storageScopeKey).claimed")
         defaults.set(Array(redeemedCouponIds).sorted(), forKey: "\(storageScopeKey).redeemed")
+        UserCloudStateSyncService.shared.scheduleCloudPush(uid: activeUserId, couponStore: self)
     }
 }

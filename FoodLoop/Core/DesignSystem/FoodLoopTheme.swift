@@ -1,48 +1,163 @@
 import SwiftUI
+import UIKit
 
-/// Official FoodLoop Design System tokens locked strictly to
-/// UX/UI Concept Pack v1.0 (Page 5 — Color Palette & UI Principles).
+/// User-selectable color appearance preference (System automatic, Warm Silk Light, or Midnight Botanical Dark).
+public enum FoodLoopAppearanceMode: String, CaseIterable, Identifiable, Sendable {
+    case system
+    case light
+    case dark
+
+    public var id: String { rawValue }
+
+    public var colorScheme: ColorScheme? {
+        switch self {
+        case .system: return nil
+        case .light: return .light
+        case .dark: return .dark
+        }
+    }
+}
+
+@MainActor
+@Observable
+public final class FoodLoopAppearanceManager {
+    public static let shared = FoodLoopAppearanceManager()
+    private static let storageKey = "com.foodloop.appearance.mode.v1"
+
+    public var mode: FoodLoopAppearanceMode {
+        didSet {
+            UserDefaults.standard.set(mode.rawValue, forKey: Self.storageKey)
+        }
+    }
+
+    public var effectiveColorScheme: ColorScheme? {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("--force-dark-mode") {
+            return .dark
+        }
+        if ProcessInfo.processInfo.arguments.contains("--force-light-mode") {
+            return .light
+        }
+        #endif
+        return mode.colorScheme
+    }
+
+    private init() {
+        if let raw = UserDefaults.standard.string(forKey: Self.storageKey),
+           let saved = FoodLoopAppearanceMode(rawValue: raw) {
+            self.mode = saved
+        } else {
+            self.mode = .system
+        }
+    }
+}
+
+/// Official FoodLoop Design System tokens — Adaptive Bangkok Botanical Warmth Palette:
+/// Light: Warm Silk Cream (`#FAF7F0`) · Rich Jade Emerald · Sunlit Marigold · Coral Flash.
+/// Dark: Midnight Botanical Pine (`#0B1510`) · Deep Jade Slate (`#13231A`) · Luminous Mint & Gold.
 public enum FoodLoopColors {
-    /// Forest `#176B3A` — Primary dark brand green (headers, Merchant CTAs, active sidebar, verified badges)
-    public static let forest = Color(hex: 0x176B3A)
+    /// Rich Botanical Jade — Adapts subtly brighter in Dark Mode so green ink/icons stay crisp
+    public static let forest = Color.adaptive(lightHex: 0x0E623B, darkHex: 0x26B36E)
 
-    /// Leaf `#35A853` — Primary action green (Seeker CTAs, FREE badges, success checkmarks)
-    public static let leaf = Color(hex: 0x35A853)
+    /// Deep Botanical Anchor `#073D24` — Deep emerald for hero cards & gradient anchors
+    public static let forestDeep = Color(hex: 0x073D24)
 
-    /// Mint `#E8F5E9` — Soft green surface tint (icon circles, trust callouts, active chip tints)
-    public static let mint = Color(hex: 0xE8F5E9)
+    /// Rich Solid Brand Emerald `#0E623B` — Constant brand emerald for primary button fills with white text
+    public static let forestSolid = Color(hex: 0x0E623B)
 
-    /// Cream `#FFF5E8` — Warm surface tint (Discover hero card, pay-at-pickup notice background)
-    public static let cream = Color(hex: 0xFFF5E8)
+    /// Luminous Matcha-Jade `#168A52` — High-energy emerald highlight for gradients & active pills
+    public static let forestBright = Color(hex: 0x168A52)
 
-    /// Accent `#FFAD5C` — Warm amber/orange (DISCOUNTED tags, reserved badges, warning highlights)
-    public static let accent = Color(hex: 0xFFAD5C)
+    /// Fresh Leaf — Vibrant Seeker action green (FREE badges, success checkmarks, eco progress)
+    public static let leaf = Color.adaptive(lightHex: 0x1EA65B, darkHex: 0x34C97A)
 
-    /// Darker accent text for accessible contrast on Cream / light backgrounds
-    public static let accentDeep = Color(hex: 0xB85600)
+    /// Botanical Dew — Soft fresh green tint (Light `#E5F5EC` ↔ Dark `#153324`)
+    public static let mint = Color.adaptive(lightHex: 0xE5F5EC, darkHex: 0x153324)
 
-    /// App canvas surface
-    public static let canvas = Color(hex: 0xF5F8F6)
+    /// Sunlit Custard Cream — Warm appetizing highlight tint (Light `#FFF4DD` ↔ Dark `#2D2312`)
+    public static let cream = Color.adaptive(lightHex: 0xFFF4DD, darkHex: 0x2D2312)
 
-    /// Elevated card surface
-    public static let surface = Color.white
+    /// Bangkok Marigold Gold `#F59E0B` — Warm golden accent (streaks, Eco-Rank rewards, savings, VIP badges)
+    public static let marigold = Color(hex: 0xF59E0B)
 
-    /// High-contrast primary ink
-    public static let inkPrimary = Color(hex: 0x132419)
+    /// Rich Honey Amber `#EA8C15` — Warm amber/orange accent (DISCOUNTED tags, reserved badges)
+    public static let accent = Color(hex: 0xEA8C15)
 
-    /// Muted secondary ink
-    public static let inkSecondary = Color(hex: 0x54675C)
+    /// Deep Caramel Amber — High-contrast warm amber text (Light `#B45309` ↔ Dark `#FBBF24`)
+    public static let accentDeep = Color.adaptive(lightHex: 0xB45309, darkHex: 0xFBBF24)
 
-    /// Subtle hairline border
-    public static let border = Color(hex: 0xE1EBE4)
+    /// Appetizing Coral Flash `#E5482D` — Closing-hour flash countdowns, high markdowns & low stock
+    public static let coralFlash = Color(hex: 0xE5482D)
 
-    /// Semantic error/destructive tones
-    public static let danger = Color(hex: 0xC62828)
-    public static let dangerSurface = Color(hex: 0xFDECEA)
+    /// Soft Warm Coral Surface (Light `#FFF0EC` ↔ Dark `#331B17`)
+    public static let coralSurface = Color.adaptive(lightHex: 0xFFF0EC, darkHex: 0x331B17)
 
-    /// Semantic neutral / expired badge tones
-    public static let mutedSurface = Color(hex: 0xEDF1EE)
-    public static let mutedInk = Color(hex: 0x5C6B62)
+    /// Adaptive Main Canvas (Light: Warm Porcelain Silk `#FAF7F0` ↔ Dark: Midnight Botanical Pine `#0B1510`)
+    public static let canvas = Color.adaptive(lightHex: 0xFAF7F0, darkHex: 0x0B1510)
+
+    /// Adaptive Elevated Card Surface (Light: `#FFFFFF` ↔ Dark: Deep Jade Slate `#13231A`)
+    public static let surface = Color.adaptive(lightHex: 0xFFFFFF, darkHex: 0x13231A)
+
+    /// Adaptive Secondary Elevated Surface (Light: `#F5F3EC` ↔ Dark: `#192D22`)
+    public static let surfaceElevated = Color.adaptive(lightHex: 0xF5F3EC, darkHex: 0x192D22)
+
+    /// Adaptive High-Contrast Primary Ink (Light `#14241B` ↔ Dark `#ECF5EF`)
+    public static let inkPrimary = Color.adaptive(lightHex: 0x14241B, darkHex: 0xECF5EF)
+
+    /// Adaptive Refined Botanical Slate Secondary Ink (Light `#52645A` ↔ Dark `#9BB3A5`)
+    public static let inkSecondary = Color.adaptive(lightHex: 0x52645A, darkHex: 0x9BB3A5)
+
+    /// Adaptive Sand-Sage Hairline Border (Light `#E6E4DA` ↔ Dark `#243D30`)
+    public static let border = Color.adaptive(lightHex: 0xE6E4DA, darkHex: 0x243D30)
+
+    /// Adaptive Semantic Error/Destructive Tones
+    public static let danger = Color.adaptive(lightHex: 0xC62828, darkHex: 0xF87171)
+    public static let dangerSurface = Color.adaptive(lightHex: 0xFDECEA, darkHex: 0x361717)
+
+    /// Adaptive Semantic Neutral / Expired Badge Tones
+    public static let mutedSurface = Color.adaptive(lightHex: 0xEFECE4, darkHex: 0x1A2B22)
+    public static let mutedInk = Color.adaptive(lightHex: 0x626F66, darkHex: 0x8EA598)
+
+    // MARK: - Signature Brand Gradients
+
+    /// Signature Bangkok Emerald gradient for primary brand surfaces, Hero CTAs, and Merchant cards
+    public static var emeraldSignatureGradient: LinearGradient {
+        LinearGradient(
+            colors: [forestBright, forestSolid, forestDeep],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+    }
+
+    /// Vibrant Coral-to-Marigold gradient for Flash Discounts & Urgency badges
+    public static var flashDealGradient: LinearGradient {
+        LinearGradient(
+            colors: [coralFlash, Color(hex: 0xF27121)],
+            startPoint: .leading,
+            endPoint: .trailing
+        )
+    }
+
+    /// Warm Sunlit Marigold gradient for Streaks, Rewards & Mystery Gift Boxes
+    public static var marigoldGoldGradient: LinearGradient {
+        LinearGradient(
+            colors: [Color(hex: 0xFBBF24), Color(hex: 0xE68A00)],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+    }
+
+    /// Adaptive atmospheric header wash for Discover & Home screens
+    public static var topAtmosphereGradient: LinearGradient {
+        LinearGradient(
+            colors: [
+                Color.adaptive(lightHex: 0xEFF7F1, darkHex: 0x10241A),
+                canvas
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
 }
 
 public enum FoodLoopLayout {
@@ -120,9 +235,20 @@ public extension Color {
         let b = Double(hex & 0xFF) / 255.0
         self.init(.sRGB, red: r, green: g, blue: b, opacity: alpha)
     }
+
+    static func adaptive(lightHex: UInt32, darkHex: UInt32, alpha: Double = 1.0) -> Color {
+        Color(uiColor: UIColor { traits in
+            let hex = traits.userInterfaceStyle == .dark ? darkHex : lightHex
+            let r = CGFloat((hex >> 16) & 0xFF) / 255.0
+            let g = CGFloat((hex >> 8) & 0xFF) / 255.0
+            let b = CGFloat(hex & 0xFF) / 255.0
+            return UIColor(red: r, green: g, blue: b, alpha: CGFloat(alpha))
+        })
+    }
 }
 
 public struct FoodLoopCardModifier: ViewModifier {
+    @Environment(\.colorScheme) private var colorScheme
     var backgroundColor: Color = FoodLoopColors.surface
     var cornerRadius: CGFloat = FoodLoopLayout.cardCornerRadius
     var hasBorder: Bool = true
@@ -135,7 +261,12 @@ public struct FoodLoopCardModifier: ViewModifier {
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                     .stroke(hasBorder ? FoodLoopColors.border : .clear, lineWidth: 1)
             )
-            .shadow(color: Color.black.opacity(0.05), radius: 10, x: 0, y: 4)
+            .shadow(
+                color: colorScheme == .dark ? Color.black.opacity(0.32) : FoodLoopColors.forestDeep.opacity(0.06),
+                radius: colorScheme == .dark ? 14 : 12,
+                x: 0,
+                y: 5
+            )
     }
 }
 

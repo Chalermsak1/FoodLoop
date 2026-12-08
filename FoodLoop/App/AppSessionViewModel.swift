@@ -154,6 +154,21 @@ public final class AppSessionViewModel {
             _ = await signIn(email: "seeker@foodloop.app", password: "foodloop123", playRecipientTransition: false)
             activeWorkspace = .seeker
             hasPassedWelcome = true
+        } else if ProcessInfo.processInfo.arguments.contains("--start-seeker-favorites"),
+                  dependencies.isUsingLocalPilotEngine
+        {
+            _ = await signIn(email: "seeker@foodloop.app", password: "foodloop123", playRecipientTransition: false)
+            for sampleId in ["list_samyan_shortcake", "list_mangostickyrice", "list_krapow"] where !favoritesStore.isFavorite(sampleId) {
+                favoritesStore.toggle(sampleId)
+            }
+            activeWorkspace = .seeker
+            hasPassedWelcome = true
+        } else if ProcessInfo.processInfo.arguments.contains("--start-seeker-reservations"),
+                  dependencies.isUsingLocalPilotEngine
+        {
+            _ = await signIn(email: "seeker@foodloop.app", password: "foodloop123", playRecipientTransition: false)
+            activeWorkspace = .seeker
+            hasPassedWelcome = true
         } else if ProcessInfo.processInfo.arguments.contains("--start-seeker-discover"),
                   dependencies.isUsingLocalPilotEngine
         {
@@ -420,6 +435,7 @@ public final class AppSessionViewModel {
         favoritesStore.switchUser(uid: nil)
         DinerEngagementStore.shared.switchUser(uid: nil)
         FoodLoopCouponStore.shared.switchUser(uid: nil)
+        FoodLoopRewardsStore.shared.switchUser(uid: nil)
         OfflinePickupPassCache.shared.switchUser(uid: nil)
         Task {
             await PickupLiveActivityManager.shared.endAllActivities(immediate: true)
@@ -481,9 +497,14 @@ public final class AppSessionViewModel {
         favoritesStore.switchUser(uid: user.id)
         DinerEngagementStore.shared.switchUser(uid: user.id)
         FoodLoopCouponStore.shared.switchUser(uid: user.id)
+        FoodLoopRewardsStore.shared.switchUser(uid: user.id)
         OfflinePickupPassCache.shared.switchUser(uid: user.id)
         Task {
             await FoodLoopPushNotificationService.shared.syncDeviceRegistration(forUid: user.id)
+            await UserCloudStateSyncService.shared.syncOnSignIn(
+                uid: user.id,
+                favoritesStore: favoritesStore
+            )
         }
         myProvider = try? await dependencies.providerRepository.fetchMyProvider(ownerUid: user.id)
 

@@ -43,3 +43,7 @@ pubsub-debug.log
 GoogleService-Info.plist
 *.p12
 *.mobileprovision
+
+# High-volume raw Simulator PNG dumps (overview boards & docs/images stay tracked)
+UXUI_Exports/01_Raw_Screens/
+UXUI_Exports/02_iPhone_Pro_Mockups/

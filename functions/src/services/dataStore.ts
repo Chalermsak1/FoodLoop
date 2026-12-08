@@ -21,7 +21,10 @@ export type CollectionName =
   | "reports"
   | "auditEvents"
   | "impactEvents"
-  | "impactSummaries";
+  | "impactSummaries"
+  | "couponRedemptions"
+  | "storeRatings"
+  | "paymentIntents";
 
 export interface TxContext {
   get<T>(collection: CollectionName, id: string): Promise<T | null>;
@@ -84,7 +87,9 @@ export class FirestoreDataStore implements DataStore {
       "pickedUpAt",
       "resolvedAt",
       "occurredAt",
-      "autoMarkdownAppliedAt"
+      "autoMarkdownAppliedAt",
+      "expiresAt",
+      "paidAt"
     ]);
     for (const [k, v] of Object.entries(data)) {
       if (v === undefined) continue;
@@ -333,7 +338,10 @@ export class InMemoryTransactionalStore implements DataStore {
     reports: new Map(),
     auditEvents: new Map(),
     impactEvents: new Map(),
-    impactSummaries: new Map()
+    impactSummaries: new Map(),
+    couponRedemptions: new Map(),
+    storeRatings: new Map(),
+    paymentIntents: new Map()
   };
 
   public customClaims = new Map<string, Record<string, unknown>>();

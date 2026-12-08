@@ -45,6 +45,20 @@ rules_version = '2';
 //   - notificationsEnabled: bool (required; if true, at least one of fcmToken or apnsToken must be a non-null string)
 //   - updatedAt: timestamp (required, == request.time on create & update)
 //
+// Subcollection: users/{uid}/appState
+// Document ID: 'engagement' (strictly restricted to docId == 'engagement'; owner-only read/write/delete)
+// Fields (strict allowlist; never includes role/billing/privilege fields):
+//   - favoriteListingIds: list<string> (optional, max 200 items, joined total <= 26000 chars)
+//   - followedProviderIds: list<string> (optional, max 100 items, joined total <= 13000 chars)
+//   - waitlistedListingIds: list<string> (optional, max 100 items, joined total <= 13000 chars)
+//   - claimedCouponIds: list<string> (optional, max 50 items, joined total <= 6500 chars)
+//   - redeemedCouponIds: list<string> (optional, max 100 items, joined total <= 13000 chars)
+//   - streakDays: int (optional, 0..3650)
+//   - ecoPoints: int (optional, 0..1000000)
+//   - totalSavedSatang: int (optional, 0..100000000)
+//   - totalCo2Grams: int (optional, 0..100000000)
+//   - updatedAt: timestamp | int (required; timestamp or int in 0..9999999999999)
+//
 // Collection: providers
 // Document ID: {providerId}
 // Fields:
@@ -122,6 +136,18 @@ rules_version = '2';
 // Key authorization fields: scope ('city' | 'provider' | 'seeker'), seekerUid (for seeker scope)
 //   - 'city' and 'provider' scopes contain aggregate counts only (zero PII).
 //
+// Collection: couponRedemptions (100% backend Admin SDK writes)
+// Document ID: {redemptionId}
+// Key authorization fields: seekerUid (readable only by owning seeker or admin)
+//
+// Collection: storeRatings (100% backend Admin SDK writes after PICKED_UP verification)
+// Document ID: {reservationId}
+// Fields: providerId, stars, tags, createdAt (zero PII; readable by authenticated users)
+//
+// Collection: paymentIntents (100% backend Admin SDK writes)
+// Document ID: {intentId}
+// Key authorization fields: seekerUid, providerOwnerUid (readable only by seeker, provider owner, or admin)
+//
 // ===============================================================
 
 service cloud.firestore {
@@ -195,6 +221,10 @@ service cloud.firestore {
       return !(field in data) ||
              data[field] == null ||
              data[field] is timestamp;
+    }
+
+    function isIntInRange(val, minVal, maxVal) {
+      return val is int && val >= minVal && val <= maxVal;
     }
 
     function isValidEmail(email) {
@@ -352,6 +382,47 @@ service cloud.firestore {
               hasNonNullString(data, 'apnsToken') ||
               data.notificationsEnabled == false) &&
              data.updatedAt is timestamp;
+    }
+
+    function isValidAppStateUpdatedAt(val) {
+      return val is timestamp || isIntInRange(val, 0, 9999999999999);
+    }
+
+    function isValidUserAppState(data) {
+      return hasOnlyAllowedFields(data, [
+               'favoriteListingIds',
+               'followedProviderIds',
+               'waitlistedListingIds',
+               'claimedCouponIds',
+               'redeemedCouponIds',
+               'streakDays',
+               'ecoPoints',
+               'totalSavedSatang',
+               'totalCo2Grams',
+               'updatedAt'
+             ]) &&
+             hasRequiredFields(data, [
+               'updatedAt'
+             ]) &&
+             (!('favoriteListingIds' in data) ||
+              isValidStringList(data.favoriteListingIds, 200, 26000)) &&
+             (!('followedProviderIds' in data) ||
+              isValidStringList(data.followedProviderIds, 100, 13000)) &&
+             (!('waitlistedListingIds' in data) ||
+              isValidStringList(data.waitlistedListingIds, 100, 13000)) &&
+             (!('claimedCouponIds' in data) ||
+              isValidStringList(data.claimedCouponIds, 50, 6500)) &&
+             (!('redeemedCouponIds' in data) ||
+              isValidStringList(data.redeemedCouponIds, 100, 13000)) &&
+             (!('streakDays' in data) ||
+              isIntInRange(data.streakDays, 0, 3650)) &&
+             (!('ecoPoints' in data) ||
+              isIntInRange(data.ecoPoints, 0, 1000000)) &&
+             (!('totalSavedSatang' in data) ||
+              isIntInRange(data.totalSavedSatang, 0, 100000000)) &&
+             (!('totalCo2Grams' in data) ||
+              isIntInRange(data.totalCo2Grams, 0, 100000000)) &&
+             isValidAppStateUpdatedAt(data.updatedAt);
     }
 
     function isValidProvider(data) {
@@ -560,6 +631,33 @@ service cloud.firestore {
 
         allow delete: if isOwner(uid) && isValidDocId(deviceId);
       }
+
+      // 1b. Cross-device engagement app state (strictly owner-only on docId == 'engagement')
+      match /appState/{docId} {
+        allow read: if isOwner(uid) && docId == 'engagement';
+
+        allow create: if isOwner(uid) &&
+                         docId == 'engagement' &&
+                         isValidUserAppState(request.resource.data);
+
+        allow update: if isOwner(uid) &&
+                         docId == 'engagement' &&
+                         onlyAffectsFields([
+                           'favoriteListingIds',
+                           'followedProviderIds',
+                           'waitlistedListingIds',
+                           'claimedCouponIds',
+                           'redeemedCouponIds',
+                           'streakDays',
+                           'ecoPoints',
+                           'totalSavedSatang',
+                           'totalCo2Grams',
+                           'updatedAt'
+                         ]) &&
+                         isValidUserAppState(request.resource.data);
+
+        allow delete: if isOwner(uid) && docId == 'engagement';
+      }
     }
 
     // 2. Providers (created/approved via Cloud Functions; limited owner edits)
@@ -707,6 +805,28 @@ service cloud.firestore {
                       resource.data.seekerUid == request.auth.uid) ||
                      isAdmin();
       allow write: if false;
+    }
+
+    // 11. Coupon redemptions (backend Admin SDK writes only; owning seeker or Admin read)
+    match /couponRedemptions/{redemptionId} {
+      allow read: if (isAuthenticated() && resource.data.seekerUid == request.auth.uid) ||
+                     isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // 12. Verified store ratings (backend Admin SDK writes only after PICKED_UP check; zero PII)
+    match /storeRatings/{reservationId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if false;
+    }
+
+    // 13. PromptPay payment intents (backend Admin SDK writes only; seeker, provider owner, or Admin read)
+    match /paymentIntents/{intentId} {
+      allow read: if (isAuthenticated() &&
+                      (resource.data.seekerUid == request.auth.uid ||
+                       resource.data.providerOwnerUid == request.auth.uid)) ||
+                     isAdmin();
+      allow create, update, delete: if false;
     }
 
     // Explicit default-deny fallback for all unmatched paths and subcollections

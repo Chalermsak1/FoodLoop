@@ -262,7 +262,7 @@ public struct FoodLoopMinimalTipViewStyle: TipViewStyle {
                     .flScaledFont(size: 10, weight: .bold)
                     .foregroundStyle(FoodLoopColors.inkSecondary)
                     .frame(width: 24, height: 24)
-                    .background(Color(hex: 0xEEF4F0))
+                    .background(FoodLoopColors.canvas)
                     .clipShape(Circle())
             }
             .buttonStyle(.plain)
@@ -270,12 +270,43 @@ public struct FoodLoopMinimalTipViewStyle: TipViewStyle {
         }
         .padding(.horizontal, 13)
         .padding(.vertical, 11)
-        .background(Color.white)
+        .background(FoodLoopColors.surface)
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .stroke(FoodLoopColors.forest.opacity(0.14), lineWidth: 1)
+                .stroke(FoodLoopColors.forest.opacity(0.18), lineWidth: 1)
         )
-        .shadow(color: FoodLoopColors.forest.opacity(0.05), radius: 8, y: 3)
+        .shadow(color: FoodLoopColors.forestDeep.opacity(0.08), radius: 8, y: 3)
+    }
+}
+
+/// 6. Contextual Discover Tip highlighting Rescue Club daily check-in & Lucky Box vouchers.
+public struct RescueClubDiscoveryTip: Tip {
+    public let language: AppLanguage
+
+    public init(language: AppLanguage = FoodLoopLanguageManager.currentLanguageThreadSafe) {
+        self.language = language
+    }
+
+    public var id: String { "foodloop.tip.rescue_club_discovery" }
+
+    public var title: Text {
+        Text(
+            language == .english
+                ? "Daily Lucky Box & Eco-Streak"
+                : "เปิดกล่องสุ่มรับโค้ดลดฟรีทุกวัน"
+        )
+    }
+
+    public var message: Text? {
+        Text(
+            language == .english
+                ? "Tap Open Box once a day for bonus vouchers up to ฿35 off and climb Bangkok Eco-Ranks!"
+                : "แตะเปิดกล่องสุ่มวันละครั้งเพื่อรับโค้ดลดสูงสุด ฿35 และสะสมสตรีครักษ์โลกได้เลย"
+        )
+    }
+
+    public var image: Image? {
+        Image(systemName: "gift.fill")
     }
 }

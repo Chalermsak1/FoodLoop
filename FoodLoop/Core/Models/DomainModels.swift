@@ -426,15 +426,15 @@ public enum FoodPreparationStage: Int, CaseIterable, Identifiable, Codable, Send
     public var detailTh: String {
         switch self {
         case .orderReceived:
-            return "ระบบล็อกจำนวนอาหารแบบอะตอมมิกและแจ้งเตือนไปยังแท็บเล็ตหน้าร้านเรียบร้อย"
+            return "ร้านได้รับออร์เดอร์ของคุณแล้ว กำลังเริ่มจัดเตรียมให้เลย"
         case .preparingInKitchen:
-            return "พนักงานกำลังแบ่งบรรจุอาหารส่วนเกินคุณภาพดีลงภาชนะสะอาดตามมาตรฐานร้าน"
+            return "หน้าร้านกำลังแพ็กอาหารอุ่น ๆ ใส่กล่องสะอาดเตรียมไว้ให้คุณ"
         case .safetyCheckedAndPacked:
-            return "ตรวจสอบเวลาปรุง อุณหภูมิการจัดเก็บ และติดฉลากสารก่อภูมิแพ้อย่างชัดเจน"
+            return "เช็กความสดใหม่ อุณหภูมิ และติดป้ายข้อมูลส่วนผสมเรียบร้อยแล้ว"
         case .readyAtCounter:
-            return "ถุงอาหารติดสติกเกอร์ FoodLoop วางรอที่เคาน์เตอร์รับอาหารแล้ว สามารถเดินมารับได้ทันที"
+            return "อาหารพร้อมรับที่เคาน์เตอร์แล้ว แวะมารับได้เลยนะ!"
         case .handedOver:
-            return "ร้านค้าสแกน QR แบบใช้ครั้งเดียวเรียบร้อย ส่งมอบอาหารถึงมือผู้รับและบันทึกผลกระทบจริงแล้ว"
+            return "สแกน QR รับอาหารเรียบร้อย ขอให้เอร็ดอร่อยกับมื้อนี้นะ!"
         }
     }
 
@@ -1264,4 +1264,34 @@ public struct ProviderApplicationInput: Sendable {
     public var pickupInstructions: String
     public var openingHours: String
     public var coordinate: GeoCoordinate
+}
+
+// MARK: - Unified Environmental Impact Estimator (Single Source of Truth)
+
+/// Conservative urban retail food-rescue CO₂e estimation model (FAO / WRAP urban surplus baseline:
+/// ~0.35 kg average rescued portion × ~2.3 kg CO₂e per kg food ≈ 0.8 kg CO₂e avoided per rescued meal).
+/// Always surfaced clearly as an estimate (`~` / `ประมาณการ`) alongside verified meal counts.
+public enum FoodLoopImpactMath {
+    public static let estimatedKgCO2ePerMeal: Double = 0.8
+    public static let estimatedFoodKgPerMeal: Double = 0.35
+
+    public static func estimatedKgCO2e(forMeals meals: Int) -> Double {
+        max(0, Double(meals)) * estimatedKgCO2ePerMeal
+    }
+
+    public static func estimatedFoodKg(forMeals meals: Int) -> Double {
+        max(0, Double(meals)) * estimatedFoodKgPerMeal
+    }
+
+    public static func formattedEstimateValue(forMeals meals: Int) -> String {
+        String(format: "%.1f", estimatedKgCO2e(forMeals: meals))
+    }
+
+    public static func shortCO2eBadge(forMeals meals: Int) -> String {
+        "~\(formattedEstimateValue(forMeals: meals)) kg CO₂e"
+    }
+
+    public static func compactSavedBadge(forMeals meals: Int) -> String {
+        "-\(formattedEstimateValue(forMeals: meals)) kg CO₂e"
+    }
 }

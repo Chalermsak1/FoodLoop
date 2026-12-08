@@ -102,7 +102,7 @@ public struct ListingEditorView: View {
                         fieldLabel(FL.t("ชื่ออาหาร *", "Dish Title *"))
                         TextField(FL.t("เช่น ข้าวกะเพราไก่ไข่ดาว", "e.g., Fresh Butter Croissant Box"), text: $title)
                             .padding(12)
-                            .background(Color.white)
+                            .background(FoodLoopColors.surface)
                             .clipShape(RoundedRectangle(cornerRadius: 12))
                             .overlay(RoundedRectangle(cornerRadius: 12).stroke(FoodLoopColors.border))
 
@@ -116,7 +116,7 @@ public struct ListingEditorView: View {
                         .padding(.horizontal, 12)
                         .padding(.vertical, 8)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Color.white)
+                        .background(FoodLoopColors.surface)
                         .clipShape(RoundedRectangle(cornerRadius: 12))
                         .overlay(RoundedRectangle(cornerRadius: 12).stroke(FoodLoopColors.border))
 
@@ -124,7 +124,7 @@ public struct ListingEditorView: View {
                         TextField(FL.t("รายละเอียดอาหาร / คำแนะนำการอุ่นหรือบริโภค", "Dish details & reheating notes"), text: $descriptionText, axis: .vertical)
                             .lineLimit(2...4)
                             .padding(12)
-                            .background(Color.white)
+                            .background(FoodLoopColors.surface)
                             .clipShape(RoundedRectangle(cornerRadius: 12))
                             .overlay(RoundedRectangle(cornerRadius: 12).stroke(FoodLoopColors.border))
                     }
@@ -147,7 +147,7 @@ public struct ListingEditorView: View {
                                             .keyboardType(.decimalPad)
                                     }
                                     .padding(12)
-                                    .background(Color.white)
+                                    .background(FoodLoopColors.surface)
                                     .clipShape(RoundedRectangle(cornerRadius: 12))
                                     .overlay(RoundedRectangle(cornerRadius: 12).stroke(FoodLoopColors.border))
                                 }
@@ -160,7 +160,7 @@ public struct ListingEditorView: View {
                                             .keyboardType(.decimalPad)
                                     }
                                     .padding(12)
-                                    .background(Color.white)
+                                    .background(FoodLoopColors.surface)
                                     .clipShape(RoundedRectangle(cornerRadius: 12))
                                     .overlay(RoundedRectangle(cornerRadius: 12).stroke(FoodLoopColors.forest.opacity(0.6)))
                                 }
@@ -652,13 +652,52 @@ public struct ListingEditorView: View {
             originalSatang = THBFormatter.parseBahtStringToSatang(originalPriceText)
         }
 
-        var imagePaths = [initialTemplate?.imagePath ?? "demo/store_upload.jpg"]
+        // Validate textual & time invariants BEFORE uploading image bytes to Firebase Storage
+        let draftPaths = [initialTemplate?.imagePath ?? "demo/store_upload.jpg"]
+        let preflightInput = CreateListingInput(
+            providerId: provider.id,
+            title: title,
+            description: descriptionText,
+            category: category,
+            imagePaths: draftPaths,
+            priceMode: priceMode,
+            originalPriceSatang: originalSatang,
+            offerPriceSatang: offerSatang,
+            totalQuantity: totalQuantity,
+            preparedAt: preparedAt,
+            pickupStartAt: pickupStartAt,
+            pickupEndAt: pickupEndAt,
+            storageMethod: storageMethod,
+            storageAttestation: storageAttestation,
+            allergenDisclosure: allergenUnknown ? [] : Array(selectedAllergens).sorted(),
+            allergenUnknown: allergenUnknown
+        )
+
+        let errs = ListingValidator.validate(preflightInput)
+        if !errs.isEmpty {
+            validationErrors = errs
+            return
+        }
+
+        isPublishing = true
+        defer { isPublishing = false }
+
+        var imagePaths = draftPaths
         if let photoData = compressedPhotoData, let uid = session.currentUser?.id {
-            if let uploadedPath = try? await session.dependencies.listingRepository.uploadListingPhoto(
-                ownerUid: uid,
-                jpegData: photoData
-            ) {
+            do {
+                let uploadedPath = try await session.dependencies.listingRepository.uploadListingPhoto(
+                    ownerUid: uid,
+                    jpegData: photoData
+                )
                 imagePaths = [uploadedPath]
+            } catch {
+                if !session.dependencies.isUsingLocalPilotEngine {
+                    serverError = FL.t(
+                        "อัปโหลดรูปภาพอาหารไม่สำเร็จ กรุณาลองใหม่อีกครั้ง (\(error.localizedDescription))",
+                        "Could not upload dish photo. Please try again (\(error.localizedDescription))."
+                    )
+                    return
+                }
             }
         }
 
@@ -680,15 +719,6 @@ public struct ListingEditorView: View {
             allergenDisclosure: allergenUnknown ? [] : Array(selectedAllergens).sorted(),
             allergenUnknown: allergenUnknown
         )
-
-        let errs = ListingValidator.validate(input)
-        if !errs.isEmpty {
-            validationErrors = errs
-            return
-        }
-
-        isPublishing = true
-        defer { isPublishing = false }
 
         do {
             _ = try await session.dependencies.publishListingUseCase.execute(input)

@@ -19,6 +19,7 @@ public struct FoodLoopApp: App {
         WindowGroup {
             AppRouter(session: session)
                 .tint(FoodLoopColors.forest)
+                .preferredColorScheme(FoodLoopAppearanceManager.shared.effectiveColorScheme)
                 .environment(\.locale, FoodLoopLanguageManager.shared.language.locale)
                 .task(priority: .utility) {
                     // Defer non-critical TipKit configuration until after the first frame paints.

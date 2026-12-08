@@ -8,6 +8,7 @@ public struct FavoritesView: View {
     @State private var selectedListing: FoodListing?
     @State private var selectedProvider: ProviderProfile?
     @State private var showAllStoresSheet: Bool = false
+    @State private var onlyAvailableNow: Bool = false
 
     public init(session: AppSessionViewModel) {
         self.session = session
@@ -20,7 +21,8 @@ public struct FavoritesView: View {
     }
 
     private var savedListings: [FoodListing] {
-        viewModel.listings.filter { session.favoritesStore.isFavorite($0.id) }
+        let base = viewModel.listings.filter { session.favoritesStore.isFavorite($0.id) }
+        return onlyAvailableNow ? base.filter { $0.isBookable() } : base
     }
 
     private var followedProviders: [ProviderProfile] {
@@ -36,6 +38,9 @@ public struct FavoritesView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
+                    // Botanical Summary & Ready-Now Filter Ribbon
+                    favoritesSummaryRibbon
+
                     // 1. Followed Partner Stores (Fresh Drop Alerts)
                     if !followedProviders.isEmpty {
                         VStack(alignment: .leading, spacing: 10) {
@@ -110,7 +115,7 @@ public struct FavoritesView: View {
                                     .buttonStyle(.plain)
                                 }
                                 .padding(10)
-                                .background(Color.white)
+                                .background(FoodLoopColors.surface)
                                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                                 .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(FoodLoopColors.border, lineWidth: 1))
                             }
@@ -138,18 +143,40 @@ public struct FavoritesView: View {
                                 }
                                 .padding(.top, followedProviders.isEmpty ? 42 : 14)
 
-                                Text(FL.t("ยังไม่มีเมนูที่บันทึกไว้", "No Saved Dishes Yet"))
+                                Text(FL.t("ยังไม่ได้กดถูกใจเมนูไหนเลย", "No Favorites Saved Yet"))
                                     .font(.headline.bold())
                                     .foregroundStyle(FoodLoopColors.inkPrimary)
 
-                                Text(FL.t("แตะไอคอนหัวใจบนเมนูที่สนใจ หรือกดติดตามร้านโปรดเพื่อรับแจ้งเตือนเมื่อมีอาหารรอบใหม่", "Tap the heart on any dish or follow favorite stores to get alerted on fresh surplus drops."))
+                                Text(FL.t("ลองกดหัวใจให้จานโปรด หรือติดตามร้านที่ชอบไว้ จะได้ไม่พลาดเวลาของอร่อยลดราคา!", "Tap the heart on dishes you love or follow favorite spots so you never miss a drop!"))
                                     .font(.caption)
                                     .foregroundStyle(FoodLoopColors.inkSecondary)
                                     .multilineTextAlignment(.center)
                                     .padding(.horizontal, 24)
+
+                                Button {
+                                    FoodLoopHaptics.lightTap()
+                                    showAllStoresSheet = true
+                                } label: {
+                                    HStack(spacing: 6) {
+                                        Image(systemName: "storefront.fill")
+                                            .font(.caption.weight(.bold))
+                                        Text(FL.t("ดูร้านอร่อยใกล้คุณ", "Browse Partner Stores"))
+                                            .font(.caption.weight(.heavy))
+                                    }
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 18)
+                                    .padding(.vertical, 10)
+                                    .background(FoodLoopColors.emeraldSignatureGradient)
+                                    .clipShape(Capsule())
+                                }
+                                .buttonStyle(TactilePressButtonStyle(pressedScale: 0.96, enableHaptic: false))
+                                .padding(.top, 4)
                             }
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 16)
+                            .padding(.vertical, 22)
+                            .background(FoodLoopColors.surface)
+                            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(FoodLoopColors.border, lineWidth: 1))
                         } else {
                             LazyVGrid(
                                 columns: [GridItem(.adaptive(minimum: 300), spacing: 16)],
@@ -290,12 +317,67 @@ public struct FavoritesView: View {
                 }
             }
             .padding(12)
-            .frame(width: 220, alignment: .leading)
-            .background(Color.white)
-            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(FoodLoopColors.border, lineWidth: 1))
-            .shadow(color: FoodLoopColors.forest.opacity(0.05), radius: 8, y: 3)
+            .frame(width: 226, alignment: .leading)
+            .background(FoodLoopColors.surface)
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(FoodLoopColors.border, lineWidth: 1))
+            .shadow(color: FoodLoopColors.forestDeep.opacity(0.06), radius: 9, y: 4)
         }
         .buttonStyle(TactilePressButtonStyle(pressedScale: 0.97, enableHaptic: false))
+    }
+
+    private var favoritesSummaryRibbon: some View {
+        HStack(spacing: 8) {
+            HStack(spacing: 5) {
+                Image(systemName: "bell.badge.fill")
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(Color(hex: 0xFFE57A))
+                Text(FL.t("ติดตาม \(followedProviders.count) ร้าน", "\(followedProviders.count) Stores"))
+                    .font(.caption.weight(.heavy))
+                    .foregroundStyle(.white)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(FoodLoopColors.emeraldSignatureGradient)
+            .clipShape(Capsule())
+
+            HStack(spacing: 4) {
+                Image(systemName: "heart.fill")
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(FoodLoopColors.coralFlash)
+                Text(FL.t("\(savedListings.count) เมนู", "\(savedListings.count) Dishes"))
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(FoodLoopColors.inkPrimary)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(FoodLoopColors.surface)
+            .clipShape(Capsule())
+            .overlay(Capsule().stroke(FoodLoopColors.border, lineWidth: 1))
+
+            Spacer(minLength: 2)
+
+            Button {
+                FoodLoopHaptics.selectionTick()
+                withAnimation(FoodLoopSpring.snappy) {
+                    onlyAvailableNow.toggle()
+                }
+            } label: {
+                HStack(spacing: 4.5) {
+                    Circle()
+                        .fill(onlyAvailableNow ? Color(hex: 0x7CFF9E) : FoodLoopColors.leaf)
+                        .frame(width: 6, height: 6)
+                    Text(FL.t("พร้อมรับตอนนี้", "Open Now"))
+                        .font(.caption2.weight(.heavy))
+                }
+                .foregroundStyle(onlyAvailableNow ? .white : FoodLoopColors.forest)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(onlyAvailableNow ? AnyShapeStyle(FoodLoopColors.emeraldSignatureGradient) : AnyShapeStyle(FoodLoopColors.mint))
+                .clipShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .fixedSize()
+        }
     }
 }

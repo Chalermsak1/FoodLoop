@@ -495,16 +495,16 @@ public enum FoodLoopPromotionCatalog {
             heroPunchTh: "502+ ชุดแล้ว",
             heroPunchEn: "502+ RESCUED",
             promoCodeBadge: "ECO3D",
-            priceSealNowTh: "อาหารดีที่ชาวกทม. ช่วยกันกู้คืน",
-            priceSealNowEn: "Meals rescued across Bangkok",
+            priceSealNowTh: "มื้ออร่อยที่ชาวกทม. ช่วยกันทานหมด",
+            priceSealNowEn: "Meals saved across Bangkok",
             priceSealWasTh: "ยืนยัน QR จริง",
             priceSealWasEn: "QR Verified",
             secondaryPerkTh: "สวน 3D เติบโตจริง",
             secondaryPerkEn: "Live 3D Forest",
             eyebrowTh: "อัปเดตชุมชน · สวนรักษ์โลก 3D",
             eyebrowEn: "COMMUNITY · 3D ECO GARDEN",
-            titleTh: "ร่วมกู้คืนอาหารดีทั่วกรุงเทพฯ ชมสวน 3 มิติเติบโตจริง",
-            titleEn: "Watch Our QR-Verified Bangkok Rescue Forest Grow",
+            titleTh: "ช่วยลดอาหารเหลือทั่วกรุง ดูสวน 3 มิติค่อย ๆ โตขึ้นจริง",
+            titleEn: "Watch Bangkok's Living 3D Eco-Garden Grow With Every Meal",
             subtitleTh: "ทุกการรับอาหารช่วยลดคาร์บอนและสร้างพื้นที่สีเขียว",
             subtitleEn: "Real QR-verified community impact in 3D",
             captionSourceTh: "อัปเดตชุมชน · FoodLoop",
@@ -567,7 +567,7 @@ public enum FoodLoopPromotionCatalog {
             return FL.t("\(partnerCount) ร้าน · 50 เขต", "\(partnerCount) stores · 50 districts")
         case .cityImpact3D:
             guard cityRescuedUnits > 0 else { return nil }
-            return FL.t("กู้คืนแล้ว \(cityRescuedUnits) ชุด", "\(cityRescuedUnits) rescued")
+            return FL.t("ช่วยลดไปแล้ว \(cityRescuedUnits) มื้อ", "\(cityRescuedUnits) meals saved")
         case .nearbyMapRadar:
             let open = listings.filter { $0.isBookable() }.count
             return open > 0 ? FL.t("\(open) จุดรับใกล้คุณ", "\(open) live pins") : nil
@@ -1851,7 +1851,7 @@ public struct DiscoverPromotionsCarousel: View {
                     HStack(spacing: 4) {
                         Image(systemName: "ticket.fill")
                             .font(.system(size: 10, weight: .bold))
-                            .foregroundStyle(Color(hex: 0xC62828))
+                            .foregroundStyle(FoodLoopColors.danger)
                         Text(
                             couponStore.availableClaimedCount > 0
                                 ? FL.t("คูปอง (\(couponStore.availableClaimedCount))", "Vouchers (\(couponStore.availableClaimedCount))")
@@ -1862,9 +1862,9 @@ public struct DiscoverPromotionsCarousel: View {
                     }
                     .padding(.horizontal, 9)
                     .padding(.vertical, 4.5)
-                    .background(Color.white)
+                    .background(FoodLoopColors.surface)
                     .clipShape(Capsule())
-                    .overlay(Capsule().stroke(FoodLoopColors.forest.opacity(0.18), lineWidth: 1))
+                    .overlay(Capsule().stroke(FoodLoopColors.forest.opacity(0.24), lineWidth: 1))
                     .shadow(color: Color.black.opacity(0.04), radius: 3, y: 1)
                 }
                 .buttonStyle(TactilePressButtonStyle(pressedScale: 0.94, enableHaptic: false))

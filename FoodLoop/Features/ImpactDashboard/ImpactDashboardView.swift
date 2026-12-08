@@ -17,8 +17,8 @@ public enum ImpactDashboardScope: Hashable {
 }
 
 /// Evidence-based Impact Dashboard (Spec IMPACT-01 & Section 2.2).
-/// Counts strictly backend-verified `PICKED_UP` units split into FREE vs DISCOUNTED.
-/// Explicitly avoids unverified CO₂ or kg waste-avoided claims.
+/// Counts strictly backend-verified `PICKED_UP` units split into FREE vs DISCOUNTED,
+/// alongside a transparently labeled FAO/WRAP CO₂e estimate (`FoodLoopImpactMath`).
 public struct ImpactDashboardView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Bindable var session: AppSessionViewModel
@@ -27,6 +27,7 @@ public struct ImpactDashboardView: View {
     @State private var isLoading: Bool = true
     @State private var haloSpin: Bool = false
     @State private var showShareCardSheet: Bool = false
+    @State private var showMethodologyAlert: Bool = false
 
     public init(session: AppSessionViewModel, scope: ImpactDashboardScope) {
         self.session = session
@@ -83,104 +84,144 @@ public struct ImpactDashboardView: View {
     public var body: some View {
         ScrollView {
             VStack(spacing: 18) {
-                // Radiant Forest-to-Leaf Verified Handoffs Hero Card
-                ZStack {
-                    LinearGradient(
-                        colors: [Color(hex: 0x0E4B27), FoodLoopColors.forest, Color(hex: 0x289B4D)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
+                // Radiant Bangkok Botanical Emerald-to-Gold Verified Handoffs Hero Card
+                VStack(spacing: 12) {
+                    ZStack {
+                        Circle()
+                            .stroke(
+                                Color(hex: 0xFFE57A).opacity(0.42),
+                                style: StrokeStyle(lineWidth: 1.4, dash: [5, 6])
+                            )
+                            .frame(width: 82, height: 82)
+                            .rotationEffect(.degrees(haloSpin ? 360 : 0))
 
-                    Circle()
-                        .fill(Color(hex: 0x7CFF9E).opacity(0.22))
-                        .frame(width: 180, height: 180)
-                        .blur(radius: 32)
-                        .offset(x: -100, y: -60)
+                        Circle()
+                            .fill(Color.white.opacity(0.16))
+                            .frame(width: 66, height: 66)
 
-                    Circle()
-                        .fill(FoodLoopColors.accent.opacity(0.2))
-                        .frame(width: 150, height: 150)
-                        .blur(radius: 30)
-                        .offset(x: 110, y: 60)
-
-                    VStack(spacing: 12) {
-                        ZStack {
-                            Circle()
-                                .stroke(
-                                    Color.white.opacity(0.28),
-                                    style: StrokeStyle(lineWidth: 1.4, dash: [5, 6])
-                                )
-                                .frame(width: 82, height: 82)
-                                .rotationEffect(.degrees(haloSpin ? 360 : 0))
-
-                            Circle()
-                                .fill(Color.white.opacity(0.16))
-                                .frame(width: 66, height: 66)
-
-                            Image(systemName: "leaf.circle.fill")
-                                .flScaledFont(size: 38)
-                                .foregroundStyle(Color(hex: 0x99FBB6))
-                        }
-
-                        Text(FL.t("\(summary.totalUnits) ชุด", "\(summary.totalUnits) meals"))
-                            .flScaledFont(size: 44, weight: .heavy, design: .rounded, monospacedDigit: true)
-                            .foregroundStyle(.white)
-                            .contentTransition(.numericText())
-
-                        Text(FL.t("จำนวนหน่วยอาหารที่ยืนยันการรับมอบสำเร็จด้วย QR", "QR-Verified Surplus Meals Rescued"))
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(Color.white.opacity(0.92))
-                            .multilineTextAlignment(.center)
-
-                        // Evidence-based split bar (FREE vs DISCOUNTED verified PICKED_UP units)
-                        if summary.totalUnits > 0 {
-                            VStack(spacing: 6) {
-                                GeometryReader { geo in
-                                    HStack(spacing: 3) {
-                                        Capsule()
-                                            .fill(Color(hex: 0x7CFF9E))
-                                            .frame(width: max(8, (geo.size.width - 3) * freeRatio))
-                                        Capsule()
-                                            .fill(Color(hex: 0xFFD97D))
-                                            .frame(maxWidth: .infinity)
-                                    }
-                                }
-                                .frame(height: 7)
-
-                                HStack {
-                                    Label(FL.t("แจกฟรี \(summary.freeUnits) ชุด", "Free \(summary.freeUnits)"), systemImage: "gift.fill")
-                                        .foregroundStyle(Color(hex: 0xD4FCE0))
-                                    Spacer()
-                                    Label(FL.t("ราคาพิเศษ \(summary.discountedUnits) ชุด", "Discounted \(summary.discountedUnits)"), systemImage: "tag.fill")
-                                        .foregroundStyle(Color(hex: 0xFFE6A7))
-                                }
-                                .font(.caption2.bold())
-                            }
-                            .padding(.top, 4)
-                        }
-
-                        // Evidence-based disclaimer badge (Spec Section 1.4 & 2.2)
-                        Text(FL.t("นับเฉพาะรายการที่สแกน QR รับมอบสำเร็จ (PICKED_UP) จากระบบหลังบ้านเท่านั้น", "Counts only backend-verified PICKED_UP QR handovers"))
-                            .flScaledFont(size: 10.5, weight: .semibold)
-                            .foregroundStyle(Color(hex: 0xD8FDE4))
-                            .multilineTextAlignment(.center)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 6)
-                            .background(Color.white.opacity(0.14))
-                            .clipShape(Capsule())
+                        Image(systemName: "leaf.circle.fill")
+                            .flScaledFont(size: 38)
+                            .foregroundStyle(Color(hex: 0x99FBB6))
                     }
-                    .padding(20)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityLabel(
+
+                    Text(FL.t("\(summary.totalUnits) ชุด", "\(summary.totalUnits) meals"))
+                        .flScaledFont(size: 44, weight: .heavy, design: .rounded, monospacedDigit: true)
+                        .foregroundStyle(.white)
+                        .contentTransition(.numericText())
+
+                    Text(FL.t("จำนวนหน่วยอาหารที่ยืนยันการรับมอบสำเร็จด้วย QR", "QR-Verified Surplus Meals Rescued"))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Color.white.opacity(0.92))
+                        .multilineTextAlignment(.center)
+
+                    // Transparent Unified CO₂e Estimate Pill with Methodology Info
+                    Button {
+                        FoodLoopHaptics.lightTap()
+                        showMethodologyAlert = true
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "leaf.fill")
+                                .font(.caption2.weight(.bold))
+                                .foregroundStyle(Color(hex: 0x7CFF9E))
+                            Text(
+                                FL.t(
+                                    "ประมาณการลดคาร์บอน \(FoodLoopImpactMath.shortCO2eBadge(forMeals: summary.totalUnits))",
+                                    "Est. \(FoodLoopImpactMath.shortCO2eBadge(forMeals: summary.totalUnits)) avoided"
+                                )
+                            )
+                            .font(.caption.weight(.heavy))
+                            .foregroundStyle(Color(hex: 0xFFE57A))
+                            Image(systemName: "info.circle")
+                                .font(.caption2)
+                                .foregroundStyle(Color.white.opacity(0.75))
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(Color.white.opacity(0.14))
+                        .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+
+                    // Evidence-based split bar (FREE vs DISCOUNTED verified PICKED_UP units)
+                    if summary.totalUnits > 0 {
+                        VStack(spacing: 6) {
+                            GeometryReader { geo in
+                                HStack(spacing: 3) {
+                                    Capsule()
+                                        .fill(Color(hex: 0x7CFF9E))
+                                        .frame(width: max(8, (geo.size.width - 3) * freeRatio))
+                                    Capsule()
+                                        .fill(Color(hex: 0xFFD97D))
+                                        .frame(maxWidth: .infinity)
+                                }
+                            }
+                            .frame(height: 7)
+
+                            HStack {
+                                Label(FL.t("แจกฟรี \(summary.freeUnits) ชุด", "Free \(summary.freeUnits)"), systemImage: "gift.fill")
+                                    .foregroundStyle(Color(hex: 0xD4FCE0))
+                                Spacer()
+                                Label(FL.t("ราคาพิเศษ \(summary.discountedUnits) ชุด", "Discounted \(summary.discountedUnits)"), systemImage: "tag.fill")
+                                    .foregroundStyle(Color(hex: 0xFFE6A7))
+                            }
+                            .font(.caption2.bold())
+                        }
+                        .padding(.top, 4)
+                    }
+
+                    // Evidence-based disclaimer badge (Spec Section 1.4 & 2.2)
+                    Text(FL.t("นับเฉพาะรายการที่สแกน QR รับมอบสำเร็จ (PICKED_UP) จากระบบหลังบ้านเท่านั้น", "Counts only backend-verified PICKED_UP QR handovers"))
+                        .flScaledFont(size: 10.5, weight: .semibold)
+                        .foregroundStyle(Color(hex: 0xD8FDE4))
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(Color.white.opacity(0.12))
+                        .clipShape(Capsule())
+                }
+                .padding(20)
+                .frame(maxWidth: .infinity)
+                .background(
+                    FoodLoopColors.emeraldSignatureGradient
+                        .overlay(alignment: .topTrailing) {
+                            Circle()
+                                .fill(FoodLoopColors.marigold.opacity(0.30))
+                                .frame(width: 210, height: 210)
+                                .blur(radius: 42)
+                                .offset(x: 60, y: -60)
+                        }
+                        .overlay(alignment: .bottomLeading) {
+                            Circle()
+                                .fill(Color(hex: 0x7CFF9E).opacity(0.18))
+                                .frame(width: 180, height: 180)
+                                .blur(radius: 36)
+                                .offset(x: -60, y: 60)
+                        }
+                        .clipped()
+                )
+                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .shadow(color: FoodLoopColors.forestDeep.opacity(0.24), radius: 18, y: 9)
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityLabel(
+                    FL.t(
+                        "ส่งมอบอาหารสำเร็จแล้ว \(summary.totalUnits) ชุด แบ่งเป็นแจกฟรี \(summary.freeUnits) ชุด และราคาพิเศษ \(summary.discountedUnits) ชุด ประมาณการลดคาร์บอน \(FoodLoopImpactMath.shortCO2eBadge(forMeals: summary.totalUnits))",
+                        "\(summary.totalUnits) QR-verified surplus meals rescued: \(summary.freeUnits) free and \(summary.discountedUnits) discounted. Estimated \(FoodLoopImpactMath.shortCO2eBadge(forMeals: summary.totalUnits)) avoided."
+                    )
+                )
+                .alert(
+                    FL.t("วิธีคำนวณค่าประมาณการ CO₂e", "CO₂e Estimate Methodology"),
+                    isPresented: $showMethodologyAlert
+                ) {
+                    Button(FL.t("เข้าใจแล้ว", "Got It"), role: .cancel) {}
+                } message: {
+                    Text(
                         FL.t(
-                            "ส่งมอบอาหารสำเร็จแล้ว \(summary.totalUnits) ชุด แบ่งเป็นแจกฟรี \(summary.freeUnits) ชุด และราคาพิเศษ \(summary.discountedUnits) ชุด ยืนยันด้วย QR จากระบบหลังบ้าน",
-                            "\(summary.totalUnits) QR-verified surplus meals rescued: \(summary.freeUnits) free and \(summary.discountedUnits) discounted."
+                            "ตัวเลขชุดอาหารนับจากการสแกน QR รับมอบจริง (PICKED_UP) เท่านั้น ส่วนค่าประมาณการคาร์บอนอ้างอิงเกณฑ์อาหารส่วนเกินเขตเมือง (FAO/WRAP: ~0.35 กก./ชุด × ~2.3 กก. CO₂e/กก. ≈ 0.8 กก. CO₂e ต่อมื้อ)",
+                            "Meal counts come strictly from backend-verified PICKED_UP QR scans. Estimated CO₂e follows the conservative FAO/WRAP urban retail surplus baseline (~0.35 kg/meal × ~2.3 kg CO₂e/kg ≈ 0.8 kg CO₂e per meal)."
                         )
                     )
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                .shadow(color: FoodLoopColors.forest.opacity(0.22), radius: 16, y: 8)
 
                 // Interactive Apple RealityKit 3D Growth Visualization + Shareable Impact Card Trigger
                 FoodRescueRealityCard(

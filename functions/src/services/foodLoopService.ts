@@ -1,3 +1,4 @@
+import * as crypto from "crypto";
 import {
   deriveOpaquePickupToken,
   generateReferenceCode,
@@ -12,25 +13,34 @@ import {
   CancelReservationInput,
   CompletePickupInput,
   CompletePickupResult,
+  CouponRedemptionDoc,
+  CreatePromptPayIntentInput,
   CreateReservationInput,
   DeleteAccountInput,
   DeleteAccountResult,
+  FoodCategory,
   FoodListingDoc,
   IdempotencyDoc,
   ImpactEventDoc,
   ImpactSummaryDoc,
   PILOT_CONFIG,
   PauseTargetInput,
+  PaymentIntentDoc,
   PickupPassResult,
   ProviderDoc,
   PublishListingInput,
   ReportDoc,
   ReportInput,
   ReservationDoc,
+  StoreRatingDoc,
+  StoreRatingTag,
+  SubmitPickupRatingInput,
+  SubmitPickupRatingResult,
   SubmitProviderApplicationInput,
   SweepExpiredResult,
   UpdateListingInput,
-  UserRole
+  UserRole,
+  VerifyPromptPayWebhookInput
 } from "../types";
 import {
   DomainError,
@@ -45,6 +55,74 @@ export interface CallerContext {
   uid: string;
   role: UserRole;
   providerId?: string;
+}
+
+interface ServerCouponSpec {
+  code: string;
+  kind: "fixed" | "percent";
+  value: number; // satang for fixed, percentage (1..50) for percent
+  maxCapSatang?: number;
+  minSpendSatang: number;
+  requiredCategory?: FoodCategory;
+}
+
+const MINIMUM_PAYABLE_FLOOR_SATANG = 1000; // ฿10 minimum payable floor after coupon
+const ALLOWED_RATING_TAGS: ReadonlySet<StoreRatingTag> = new Set([
+  "fresh",
+  "generous",
+  "friendly",
+  "well_packed"
+]);
+
+const SERVER_COUPON_CATALOG: Record<string, ServerCouponSpec> = {
+  RESCUE20: { code: "RESCUE20", kind: "fixed", value: 2000, minSpendSatang: 6000 },
+  FLASH15: { code: "FLASH15", kind: "percent", value: 15, maxCapSatang: 3000, minSpendSatang: 8000 },
+  BAKERY25: { code: "BAKERY25", kind: "fixed", value: 2500, minSpendSatang: 7000, requiredCategory: "bakery" },
+  WELCOME30: { code: "WELCOME30", kind: "fixed", value: 3000, minSpendSatang: 9000 },
+  BYOC10: { code: "BYOC10", kind: "fixed", value: 1000, minSpendSatang: 3000 },
+  LUCKY35: { code: "LUCKY35", kind: "fixed", value: 3500, minSpendSatang: 8000 },
+  VIPBAKERY30: { code: "VIPBAKERY30", kind: "fixed", value: 3000, minSpendSatang: 7000, requiredCategory: "bakery" },
+  ECO25: { code: "ECO25", kind: "fixed", value: 2500, minSpendSatang: 6000 },
+  LOOPBKK30: { code: "LOOPBKK30", kind: "fixed", value: 3000, minSpendSatang: 8000 }
+};
+
+export function evaluateServerCouponDiscount(
+  rawCode: string | null | undefined,
+  grossSatang: number,
+  category: FoodCategory
+): { code: string; discountSatang: number; payableSatang: number } | null {
+  const normalized = (rawCode ?? "").trim().toUpperCase();
+  if (!normalized) return null;
+  const spec = SERVER_COUPON_CATALOG[normalized];
+  if (!spec) {
+    throw new DomainError("invalid-argument", `Coupon code "${normalized}" is not recognized.`);
+  }
+  if (grossSatang < spec.minSpendSatang) {
+    throw new DomainError(
+      "failed-precondition",
+      `Coupon "${normalized}" requires a minimum order of ฿${(spec.minSpendSatang / 100).toFixed(0)}.`
+    );
+  }
+  if (spec.requiredCategory && spec.requiredCategory !== category) {
+    throw new DomainError(
+      "failed-precondition",
+      `Coupon "${normalized}" is only valid for ${spec.requiredCategory} listings.`
+    );
+  }
+  const rawDiscount =
+    spec.kind === "fixed"
+      ? spec.value
+      : Math.min(
+          spec.maxCapSatang ?? Number.MAX_SAFE_INTEGER,
+          Math.round((grossSatang * spec.value) / 100)
+        );
+  const maxAllowedDiscount = Math.max(0, grossSatang - MINIMUM_PAYABLE_FLOOR_SATANG);
+  const appliedDiscount = Math.max(0, Math.min(rawDiscount, maxAllowedDiscount));
+  return {
+    code: spec.code,
+    discountSatang: appliedDiscount,
+    payableSatang: Math.max(0, grossSatang - appliedDiscount)
+  };
 }
 
 export class FoodLoopService {
@@ -506,8 +584,46 @@ export class FoodLoopService {
 
       const reservationId = this.store.generateId("res");
       const referenceCode = generateReferenceCode(serverNow, `${reservationId}:${requestId}`);
-      const amountDueSatang =
+      const grossAmountSatang =
         listing.priceMode === "free" ? 0 : listing.offerPriceSatang * input.quantity;
+
+      // 4b. Server-side coupon validation & single-use per-seeker redemption guard
+      let appliedCouponCode: string | null = null;
+      let discountSatang = 0;
+      let amountDueSatang = grossAmountSatang;
+
+      if (input.couponCode && input.couponCode.trim().length > 0) {
+        if (listing.priceMode === "free") {
+          throw new DomainError("failed-precondition", "Coupons cannot be applied to free community meals.");
+        }
+        const evaluated = evaluateServerCouponDiscount(
+          input.couponCode,
+          grossAmountSatang,
+          listing.category
+        );
+        if (evaluated) {
+          const redemptionKey = `${auth.uid}_${evaluated.code}`;
+          const alreadyRedeemed = await tx.get<CouponRedemptionDoc>("couponRedemptions", redemptionKey);
+          if (alreadyRedeemed) {
+            throw new DomainError(
+              "already-exists",
+              `Coupon "${evaluated.code}" has already been redeemed on this account.`
+            );
+          }
+          appliedCouponCode = evaluated.code;
+          discountSatang = evaluated.discountSatang;
+          amountDueSatang = evaluated.payableSatang;
+
+          tx.set<CouponRedemptionDoc>("couponRedemptions", redemptionKey, {
+            id: redemptionKey,
+            seekerUid: auth.uid,
+            couponCode: evaluated.code,
+            reservationId,
+            discountSatang,
+            createdAt: serverNow
+          });
+        }
+      }
 
       const reservation: ReservationDoc = {
         id: reservationId,
@@ -532,6 +648,8 @@ export class FoodLoopService {
         requestId,
         cancellationReason: null,
         stockReturned: false,
+        appliedCouponCode,
+        discountSatang,
         createdAt: serverNow,
         updatedAt: serverNow,
         pickedUpAt: null
@@ -1303,5 +1421,221 @@ export class FoodLoopService {
       listingIds: markedDownIds,
       checkedAt: nowMs
     };
+  }
+
+  // =========================================================================
+  // 11. Verified Post-Pickup Store Rating (Strictly PICKED_UP Owner Only)
+  // =========================================================================
+
+  async submitPickupRating(
+    caller: CallerContext | null,
+    input: SubmitPickupRatingInput
+  ): Promise<SubmitPickupRatingResult> {
+    const auth = this.assertAuthenticated(caller);
+    const reservationId = (input.reservationId ?? "").trim();
+    if (!reservationId) {
+      throw new DomainError("invalid-argument", "reservationId is required.");
+    }
+    if (!Number.isInteger(input.stars) || input.stars < 1 || input.stars > 5) {
+      throw new DomainError("invalid-argument", "stars must be an integer between 1 and 5.");
+    }
+    const cleanTags = Array.from(new Set(input.tags ?? [])).filter((t) =>
+      ALLOWED_RATING_TAGS.has(t)
+    );
+
+    return this.store.runTransaction(async (tx) => {
+      const serverNow = this.store.now();
+      const reservation = await tx.get<ReservationDoc>("reservations", reservationId);
+      if (!reservation) {
+        throw new DomainError("not-found", "Reservation not found.");
+      }
+      if (reservation.seekerUid !== auth.uid) {
+        throw new DomainError("permission-denied", "You can only rate your own pickups.");
+      }
+      if (reservation.status !== "picked_up") {
+        throw new DomainError(
+          "failed-precondition",
+          "Ratings can only be submitted after QR handover is completed."
+        );
+      }
+
+      const existing = await tx.get<StoreRatingDoc>("storeRatings", reservationId);
+      if (existing) {
+        throw new DomainError("already-exists", "This pickup has already been rated.");
+      }
+
+      const provider = await tx.get<ProviderDoc>("providers", reservation.providerId);
+      if (!provider) {
+        throw new DomainError("not-found", "Provider profile not found.");
+      }
+
+      const rating: StoreRatingDoc = {
+        id: reservationId,
+        reservationId,
+        providerId: provider.id,
+        seekerUid: auth.uid,
+        stars: input.stars,
+        tags: cleanTags,
+        createdAt: serverNow
+      };
+
+      const nextSum = (provider.ratingSum ?? 0) + input.stars;
+      const nextCount = (provider.ratingCount ?? 0) + 1;
+
+      tx.set("storeRatings", reservationId, rating);
+      tx.update<ProviderDoc>("providers", provider.id, {
+        ratingSum: nextSum,
+        ratingCount: nextCount,
+        updatedAt: serverNow
+      });
+
+      this.writeAudit(
+        tx,
+        auth,
+        "pickup_rating_submitted",
+        "provider",
+        provider.id,
+        { reservationId, stars: input.stars, tags: cleanTags },
+        serverNow
+      );
+
+      return {
+        rating,
+        providerAverageRating: Math.round((nextSum / nextCount) * 10) / 10,
+        providerReviewCount: nextCount
+      };
+    });
+  }
+
+  // =========================================================================
+  // 12. Production PromptPay Checkout Intent & HMAC Webhook Verification
+  // =========================================================================
+
+  async createPromptPayCheckoutIntent(
+    caller: CallerContext | null,
+    input: CreatePromptPayIntentInput
+  ): Promise<PaymentIntentDoc> {
+    const auth = this.assertAuthenticated(caller);
+    if (!input.listingId || !Number.isInteger(input.quantity) || input.quantity < 1 || input.quantity > 20) {
+      throw new DomainError("invalid-argument", "Invalid listingId or quantity.");
+    }
+
+    return this.store.runTransaction(async (tx) => {
+      const serverNow = this.store.now();
+      const listing = await tx.get<FoodListingDoc>("foodListings", input.listingId);
+      if (!listing || listing.status !== "published") {
+        throw new DomainError("failed-precondition", "Listing is not available for PromptPay checkout.");
+      }
+      if (listing.priceMode === "free") {
+        throw new DomainError("failed-precondition", "Free community meals do not require PromptPay checkout.");
+      }
+      if (listing.availableQuantity < input.quantity) {
+        throw new DomainError("failed-precondition", "Insufficient remaining quantity.");
+      }
+
+      const grossAmountSatang = listing.offerPriceSatang * input.quantity;
+      const evaluated = evaluateServerCouponDiscount(
+        input.couponCode,
+        grossAmountSatang,
+        listing.category
+      );
+      if (evaluated) {
+        const redeemed = await tx.get<CouponRedemptionDoc>(
+          "couponRedemptions",
+          `${auth.uid}_${evaluated.code}`
+        );
+        if (redeemed) {
+          throw new DomainError(
+            "already-exists",
+            `Coupon "${evaluated.code}" has already been redeemed on this account.`
+          );
+        }
+      }
+
+      const intentId = this.store.generateId("pp");
+      const bkkDate = new Date(serverNow + 7 * 3600_000).toISOString().slice(0, 10).replace(/-/g, "");
+      const suffix = crypto.createHash("sha256").update(intentId).digest("hex").slice(0, 4).toUpperCase();
+      const referenceCode = `PP${bkkDate}-${suffix}`;
+
+      const intent: PaymentIntentDoc = {
+        id: intentId,
+        referenceCode,
+        listingId: listing.id,
+        providerId: listing.providerId,
+        providerOwnerUid: listing.providerOwnerUid,
+        seekerUid: auth.uid,
+        quantity: input.quantity,
+        grossAmountSatang,
+        discountSatang: evaluated?.discountSatang ?? 0,
+        payableAmountSatang: evaluated?.payableSatang ?? grossAmountSatang,
+        appliedCouponCode: evaluated?.code ?? null,
+        status: "pending",
+        gatewayProvider: "promptpay_qr",
+        gatewaySlipRef: null,
+        createdAt: serverNow,
+        expiresAt: serverNow + 15 * 60_000,
+        paidAt: null
+      };
+
+      tx.set("paymentIntents", intentId, intent);
+      return intent;
+    });
+  }
+
+  /**
+   * Cryptographically verifies an incoming Thai PromptPay gateway webhook (Omise/Opn, 2C2P, or Bank Slip API)
+   * using constant-time HMAC-SHA256 signature verification before marking a payment intent `paid`.
+   */
+  async verifyPromptPayWebhook(
+    intentId: string,
+    input: VerifyPromptPayWebhookInput,
+    webhookSecret: string
+  ): Promise<PaymentIntentDoc> {
+    if (!webhookSecret) {
+      throw new DomainError("failed-precondition", "PromptPay webhook secret is not configured.");
+    }
+    const expectedHex = crypto
+      .createHmac("sha256", webhookSecret)
+      .update(input.rawBody, "utf8")
+      .digest("hex");
+
+    const providedBuf = Buffer.from((input.hmacSignatureHex ?? "").trim(), "hex");
+    const expectedBuf = Buffer.from(expectedHex, "hex");
+    if (
+      providedBuf.length !== expectedBuf.length ||
+      !crypto.timingSafeEqual(providedBuf, expectedBuf)
+    ) {
+      throw new DomainError("permission-denied", "Invalid PromptPay webhook signature.");
+    }
+
+    return this.store.runTransaction(async (tx) => {
+      const serverNow = this.store.now();
+      const intent = await tx.get<PaymentIntentDoc>("paymentIntents", intentId);
+      if (!intent) {
+        throw new DomainError("not-found", "Payment intent not found.");
+      }
+      if (intent.status === "paid") {
+        return intent;
+      }
+      if (intent.referenceCode !== input.referenceCode) {
+        throw new DomainError("invalid-argument", "PromptPay reference code mismatch.");
+      }
+      if (intent.payableAmountSatang !== input.paidAmountSatang) {
+        throw new DomainError("failed-precondition", "Paid satang amount does not match checkout intent.");
+      }
+      if (serverNow > intent.expiresAt) {
+        tx.update<PaymentIntentDoc>("paymentIntents", intentId, { status: "expired" });
+        throw new DomainError("failed-precondition", "PromptPay QR checkout window expired.");
+      }
+
+      const paid: PaymentIntentDoc = {
+        ...intent,
+        status: "paid",
+        gatewaySlipRef: input.gatewaySlipRef,
+        paidAt: serverNow
+      };
+      tx.set("paymentIntents", intentId, paid);
+      return paid;
+    });
   }
 }

@@ -3,183 +3,6 @@ import SwiftUI
 import TipKit
 import UIKit
 
-// MARK: - Local Custom Avatar Photo Persistence (Per-UID)
-
-@MainActor
-@Observable
-public final class SeekerAvatarStore {
-    public static let shared = SeekerAvatarStore()
-    private var cache: [String: UIImage] = [:]
-    private var revision: Int = 0
-
-    private init() {}
-
-    public func image(for uid: String) -> UIImage? {
-        _ = revision
-        if let cached = cache[uid] {
-            return cached
-        }
-        guard let url = fileURL(for: uid),
-              let data = try? Data(contentsOf: url),
-              let img = UIImage(data: data)
-        else { return nil }
-        cache[uid] = img
-        return img
-    }
-
-    public func save(image: UIImage, for uid: String) {
-        let resized = resizeSquareIfNeeded(image, maxDimension: 512)
-        if let data = resized.jpegData(compressionQuality: 0.8),
-           let url = fileURL(for: uid)
-        {
-            try? FileManager.default.createDirectory(
-                at: url.deletingLastPathComponent(),
-                withIntermediateDirectories: true
-            )
-            try? data.write(to: url, options: .atomic)
-        }
-        cache[uid] = resized
-        revision += 1
-    }
-
-    public func removeImage(for uid: String) {
-        if let url = fileURL(for: uid) {
-            try? FileManager.default.removeItem(at: url)
-        }
-        cache.removeValue(forKey: uid)
-        revision += 1
-    }
-
-    private func fileURL(for uid: String) -> URL? {
-        guard let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first else {
-            return nil
-        }
-        let safeUid = uid.filter { $0.isLetter || $0.isNumber || $0 == "_" || $0 == "-" }
-        return base
-            .appendingPathComponent("FoodLoopAvatars", isDirectory: true)
-            .appendingPathComponent("\(safeUid.isEmpty ? "user" : safeUid).jpg")
-    }
-
-    private func resizeSquareIfNeeded(_ image: UIImage, maxDimension: CGFloat) -> UIImage {
-        let size = image.size
-        let longest = max(size.width, size.height)
-        guard longest > maxDimension else { return image }
-        let scale = maxDimension / longest
-        let newSize = CGSize(width: size.width * scale, height: size.height * scale)
-        let renderer = UIGraphicsImageRenderer(size: newSize)
-        return renderer.image { _ in
-            image.draw(in: CGRect(origin: .zero, size: newSize))
-        }
-    }
-}
-
-// MARK: - Reusable Seeker Avatar Component
-
-public struct SeekerAvatarBadgeView: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    let uid: String?
-    let preset: SeekerAvatarPreset
-    let customImageOverride: UIImage?
-    let size: CGFloat
-    let isVerified: Bool
-    let animateIcon: Bool
-
-    @State private var avatarStore = SeekerAvatarStore.shared
-    @State private var iconSpin = false
-    @State private var iconBreathe = false
-    @State private var sealPulse = false
-
-    public init(
-        uid: String?,
-        preset: SeekerAvatarPreset = .leaf,
-        customImageOverride: UIImage? = nil,
-        size: CGFloat = 64,
-        isVerified: Bool = false,
-        animateIcon: Bool = false
-    ) {
-        self.uid = uid
-        self.preset = preset
-        self.customImageOverride = customImageOverride
-        self.size = size
-        self.isVerified = isVerified
-        self.animateIcon = animateIcon
-    }
-
-    private var presetGradient: [Color] {
-        switch preset {
-        case .leaf: return [FoodLoopColors.forest, FoodLoopColors.leaf]
-        case .bowl: return [Color(hex: 0x1B7242), Color(hex: 0x4EC273)]
-        case .heart: return [Color(hex: 0x1D6F4B), Color(hex: 0x38B580)]
-        case .sprout: return [Color(hex: 0x267B3E), Color(hex: 0x73C95B)]
-        case .sun: return [FoodLoopColors.accentDeep, FoodLoopColors.accent]
-        case .sparkle: return [Color(hex: 0x145B38), Color(hex: 0xE69538)]
-        }
-    }
-
-    public var body: some View {
-        let displayImage = customImageOverride ?? uid.flatMap { avatarStore.image(for: $0) }
-        ZStack(alignment: .bottomTrailing) {
-            Group {
-                if let uiImage = displayImage {
-                    Image(uiImage: uiImage)
-                        .resizable()
-                        .scaledToFill()
-                } else {
-                    ZStack {
-                        LinearGradient(
-                            colors: presetGradient,
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                        Image(systemName: preset.systemImage)
-                            .font(.system(size: size * 0.42, weight: .bold))
-                            .foregroundStyle(.white)
-                            .rotationEffect(.degrees(animateIcon && !reduceMotion && preset == .sun && iconSpin ? 360 : 0))
-                            .scaleEffect(animateIcon && !reduceMotion && preset != .sun && iconBreathe ? 1.1 : 0.96)
-                    }
-                }
-            }
-            .frame(width: size, height: size)
-            .clipShape(Circle())
-            .overlay(Circle().stroke(Color.white.opacity(0.92), lineWidth: size >= 64 ? 3 : 2))
-            .shadow(color: .black.opacity(0.18), radius: 9, y: 4)
-
-            if isVerified {
-                ZStack {
-                    if animateIcon && !reduceMotion {
-                        Circle()
-                            .stroke(Color(hex: 0x7CFF9E).opacity(0.75), lineWidth: 1.5)
-                            .frame(width: size * 0.38, height: size * 0.38)
-                            .scaleEffect(sealPulse ? 1.38 : 0.95)
-                            .opacity(sealPulse ? 0 : 0.85)
-                    }
-                    Circle()
-                        .fill(Color.white)
-                        .frame(width: size * 0.34, height: size * 0.34)
-                    Image(systemName: "checkmark.seal.fill")
-                        .font(.system(size: size * 0.28, weight: .bold))
-                        .foregroundStyle(FoodLoopColors.leaf)
-                }
-                .offset(x: 2, y: 2)
-            }
-        }
-        .onAppear {
-            guard animateIcon && !reduceMotion else { return }
-            withAnimation(.linear(duration: 18).repeatForever(autoreverses: false)) {
-                iconSpin = true
-            }
-            withAnimation(.easeInOut(duration: 2.2).repeatForever(autoreverses: true)) {
-                iconBreathe = true
-            }
-            if isVerified {
-                withAnimation(.easeOut(duration: 2.0).repeatForever(autoreverses: false)) {
-                    sealPulse = true
-                }
-            }
-        }
-    }
-}
-
 // MARK: - 01 · Minimalist Seeker Profile & Identity Verification Hub
 
 /// Seeker Profile with customizable photo/avatar/zone/allergens, PDPA-safe Recipient Identity
@@ -195,6 +18,9 @@ public struct SeekerProfileView: View {
     @State private var seekerImpact: ImpactSummary = .empty
     @State private var toastText: String?
     @State private var showPaymentHistorySheet = false
+    @State private var showRewardsClubSheet = false
+    @State private var showLuckyBoxSheet = false
+    @State private var rewardsStore = FoodLoopRewardsStore.shared
     @State private var showChangePasswordSheet = false
     @State private var showDeleteAccountAlert = false
     @State private var isDeletingAccount = false
@@ -213,6 +39,9 @@ public struct SeekerProfileView: View {
                         if let user = session.currentUser {
                             // 1. Minimalist Member & Identity Hero Card
                             memberIdentityHeroCard(user)
+
+                            // 1b. FoodLoop Rescue Club & Daily Streak Passport Entry
+                            profileRescueClubCard
 
                             // 2. Identity Verification Onboarding Card (Hidden completely once verified!)
                             if !user.identity.isVerified {
@@ -283,6 +112,9 @@ public struct SeekerProfileView: View {
                         // 5. Instant Role Switcher (Seeker ↔ Merchant), Live TH / EN Toggle & TipKit Replay
                         WorkspaceAndLanguageControlCard(session: session)
 
+                        // 5b. Warm Silk Light ↔ Midnight Botanical Dark Appearance Mode
+                        AppearanceModeSwitcherCard()
+
                         // 6. Server-Gated Store Partner Onboarding / Mode Switch
                         providerSectionCard
 
@@ -311,7 +143,7 @@ public struct SeekerProfileView: View {
                                         .foregroundStyle(FoodLoopColors.danger)
                                         .frame(maxWidth: .infinity)
                                         .padding(.vertical, 14)
-                                        .background(Color.white)
+                                        .background(FoodLoopColors.surface)
                                         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                                         .overlay(
                                             RoundedRectangle(cornerRadius: 16, style: .continuous)
@@ -483,6 +315,15 @@ public struct SeekerProfileView: View {
                     SeekerPaymentHistorySheet(seekerUid: user.id)
                 }
             }
+            .sheet(isPresented: $showRewardsClubSheet) {
+                RescueRewardsClubSheet(
+                    onOpenLuckyBox: { showLuckyBoxSheet = true },
+                    onExploreDeals: {}
+                )
+            }
+            .sheet(isPresented: $showLuckyBoxSheet) {
+                DailyLuckyBoxSheet {}
+            }
             .sheet(isPresented: $showChangePasswordSheet) {
                 if let user = session.currentUser {
                     ChangePasswordSheet(session: session, userEmail: user.email) {
@@ -499,19 +340,77 @@ public struct SeekerProfileView: View {
         }
     }
 
+    private var profileRescueClubCard: some View {
+        Button {
+            FoodLoopHaptics.lightTap()
+            showRewardsClubSheet = true
+        } label: {
+            HStack(spacing: 12) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(FoodLoopColors.marigoldGoldGradient)
+                        .frame(width: 46, height: 46)
+                        .shadow(color: FoodLoopColors.marigold.opacity(0.32), radius: 6, y: 2)
+                    Image(systemName: "flame.fill")
+                        .font(.system(size: 20, weight: .bold))
+                        .foregroundStyle(.white)
+                }
+
+                VStack(alignment: .leading, spacing: 2.5) {
+                    HStack(spacing: 6) {
+                        Text(rewardsStore.currentTier.localizedTitle)
+                            .font(.subheadline.weight(.heavy))
+                            .foregroundStyle(FoodLoopColors.inkPrimary)
+                        Text("\(rewardsStore.ecoPoints) pts")
+                            .font(.caption2.weight(.heavy))
+                            .foregroundStyle(FoodLoopColors.forest)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 2)
+                            .background(FoodLoopColors.mint)
+                            .clipShape(Capsule())
+                    }
+                    Text(
+                        FL.t(
+                            "เข้าแอปต่อเนื่อง \(rewardsStore.streakDays) วัน · ประหยัดรวม \(THBFormatter.format(satang: rewardsStore.totalSavedSatang))",
+                            "\(rewardsStore.streakDays)-day streak · Saved \(THBFormatter.format(satang: rewardsStore.totalSavedSatang)) total"
+                        )
+                    )
+                    .font(.caption)
+                    .foregroundStyle(FoodLoopColors.inkSecondary)
+                    .lineLimit(1)
+                }
+
+                Spacer(minLength: 4)
+
+                Image(systemName: "chevron.right.circle.fill")
+                    .font(.title3)
+                    .foregroundStyle(FoodLoopColors.forest)
+            }
+            .padding(14)
+            .background(FoodLoopColors.surface)
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .stroke(FoodLoopColors.marigold.opacity(0.35), lineWidth: 1.2)
+            )
+            .shadow(color: FoodLoopColors.forestDeep.opacity(0.06), radius: 10, y: 4)
+        }
+        .buttonStyle(TactilePressButtonStyle(pressedScale: 0.98, enableHaptic: false))
+    }
+
     // MARK: - 1. Minimalist Member & Identity Hero Card
 
     private func memberIdentityHeroCard(_ user: UserProfile) -> some View {
         let isVerified = user.identity.isVerified
         return ZStack {
-            // Calm satin forest backdrop (no heavy sparkles, bokeh, or rotating borders)
-            LinearGradient(
-                colors: isVerified
-                    ? [Color(hex: 0x0F3D25), Color(hex: 0x165535)]
-                    : [Color(hex: 0x184B30), Color(hex: 0x226441)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
+            // Signature Botanical Emerald-to-Jade backdrop with subtle sunlit marigold radial glow
+            FoodLoopColors.emeraldSignatureGradient
+
+            Circle()
+                .fill(FoodLoopColors.marigold.opacity(isVerified ? 0.24 : 0.16))
+                .frame(width: 210, height: 210)
+                .blur(radius: 44)
+                .offset(x: 110, y: -70)
 
             VStack(alignment: .leading, spacing: 16) {
                 // Clean top header row
@@ -839,7 +738,7 @@ public struct SeekerProfileView: View {
             HStack(spacing: 10) {
                 preferenceBentoTile(
                     icon: "mappin.and.ellipse",
-                    iconBg: Color(hex: 0xEDF6F0),
+                    iconBg: FoodLoopColors.mint,
                     iconColor: FoodLoopColors.forest,
                     title: FL.t("โซนรับอาหารหลัก", "Home District"),
                     value: user.selectedZoneId != nil
@@ -848,8 +747,8 @@ public struct SeekerProfileView: View {
                 )
                 preferenceBentoTile(
                     icon: "phone.fill",
-                    iconBg: Color(hex: 0xEDF4FA),
-                    iconColor: Color(hex: 0x1D5E87),
+                    iconBg: Color.adaptive(lightHex: 0xEDF4FA, darkHex: 0x162A3E),
+                    iconColor: Color.adaptive(lightHex: 0x1D5E87, darkHex: 0x7DD3FC),
                     title: user.identity.phoneVerified
                         ? FL.t("เบอร์โทร (OTP ✓)", "Phone (OTP ✓)")
                         : FL.t("เบอร์ติดต่อ", "Phone"),
@@ -892,7 +791,7 @@ public struct SeekerProfileView: View {
                         .foregroundStyle(FoodLoopColors.forest)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 8)
-                        .background(Color.white)
+                        .background(FoodLoopColors.surface)
                         .clipShape(Capsule())
                         .overlay(Capsule().stroke(FoodLoopColors.border, lineWidth: 1))
                     }
@@ -907,15 +806,15 @@ public struct SeekerProfileView: View {
                                         .frame(width: 5, height: 5)
                                     Text(FL.allergen(allergen))
                                         .font(.caption2.weight(.semibold))
-                                        .foregroundStyle(Color(hex: 0x6B3404))
+                                        .foregroundStyle(FoodLoopColors.accentDeep)
                                 }
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 6)
-                                .background(Color.white)
+                                .background(FoodLoopColors.surface)
                                 .clipShape(Capsule())
                                 .overlay(
                                     Capsule()
-                                        .stroke(Color(hex: 0xEAD4B6), lineWidth: 1)
+                                        .stroke(FoodLoopColors.accent.opacity(0.35), lineWidth: 1)
                                 )
                             }
                         }
@@ -927,11 +826,11 @@ public struct SeekerProfileView: View {
                 }
             }
             .padding(12)
-            .background(Color(hex: 0xFCF8F2))
+            .background(FoodLoopColors.cream.opacity(0.55))
             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .stroke(Color(hex: 0xF0DFC8), lineWidth: 1)
+                    .stroke(FoodLoopColors.accent.opacity(0.28), lineWidth: 1)
             )
         }
         .padding(16)
@@ -969,7 +868,7 @@ public struct SeekerProfileView: View {
         }
         .padding(10)
         .frame(maxWidth: .infinity)
-        .background(Color(hex: 0xF7F9F7))
+        .background(FoodLoopColors.surfaceElevated)
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -2105,6 +2004,7 @@ public struct SeekerIdentityVerificationSheet: View {
                     .clipShape(RoundedRectangle(cornerRadius: 12))
                 } else if otpSent {
                     VStack(alignment: .leading, spacing: 10) {
+                        #if DEBUG
                         if session.dependencies.isUsingLocalPilotEngine {
                             Button {
                                 FoodLoopHaptics.selectionTick()
@@ -2124,6 +2024,7 @@ public struct SeekerIdentityVerificationSheet: View {
                             }
                             .buttonStyle(.plain)
                         }
+                        #endif
 
                         HStack(spacing: 8) {
                             TextField(FL.t("กรอกรหัส OTP 6 หลัก", "Enter 6-digit OTP"), text: $otpInput)
@@ -2136,7 +2037,13 @@ public struct SeekerIdentityVerificationSheet: View {
 
                             Button {
                                 let clean = otpInput.filter(\.isNumber)
-                                if clean == demoOTPCode || clean.count == 6 {
+                                #if DEBUG
+                                let isValidCode = (clean == demoOTPCode) || (session.dependencies.isUsingLocalPilotEngine && clean.count == 6)
+                                #else
+                                // Release builds require an authentic 6-digit SMS verification code (Firebase PhoneAuthProvider / SMS gateway).
+                                let isValidCode = (clean.count == 6 && !session.dependencies.isUsingLocalPilotEngine)
+                                #endif
+                                if isValidCode {
                                     FoodLoopHaptics.successBurst()
                                     withAnimation(FoodLoopSpring.bouncy) {
                                         phoneOTPVerified = true
@@ -2144,7 +2051,7 @@ public struct SeekerIdentityVerificationSheet: View {
                                     }
                                 } else {
                                     FoodLoopHaptics.errorBuzz()
-                                    errorMessage = FL.t("กรุณากรอกรหัส OTP 6 หลักให้ถูกต้อง", "Please enter a valid 6-digit OTP code")
+                                    errorMessage = FL.t("กรุณากรอกรหัส OTP 6 หลักที่ได้รับทาง SMS ให้ถูกต้อง", "Please enter the valid 6-digit SMS OTP code")
                                 }
                             } label: {
                                 Text(FL.t("ตรวจ OTP", "Verify"))

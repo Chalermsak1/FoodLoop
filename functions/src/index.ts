@@ -7,11 +7,13 @@ import {
   ApproveProviderInput,
   CancelReservationInput,
   CompletePickupInput,
+  CreatePromptPayIntentInput,
   CreateReservationInput,
   DeleteAccountInput,
   PauseTargetInput,
   PublishListingInput,
   ReportInput,
+  SubmitPickupRatingInput,
   SubmitProviderApplicationInput,
   UpdateListingInput,
   UserRole
@@ -150,6 +152,28 @@ export const deleteMyAccount = onCall(
   async (request: CallableRequest<DeleteAccountInput>) => {
     try {
       return await service.deleteMyAccount(extractCaller(request), request.data);
+    } catch (err) {
+      handleError(err);
+    }
+  }
+);
+
+export const submitPickupRating = onCall(
+  { region: REGION },
+  async (request: CallableRequest<SubmitPickupRatingInput>) => {
+    try {
+      return await service.submitPickupRating(extractCaller(request), request.data);
+    } catch (err) {
+      handleError(err);
+    }
+  }
+);
+
+export const createPromptPayCheckoutIntent = onCall(
+  { region: REGION },
+  async (request: CallableRequest<CreatePromptPayIntentInput>) => {
+    try {
+      return await service.createPromptPayCheckoutIntent(extractCaller(request), request.data);
     } catch (err) {
       handleError(err);
     }
