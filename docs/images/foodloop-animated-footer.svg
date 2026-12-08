@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 180" width="100%" role="img" aria-label="FoodLoop Footer — Give Good Food a Second Chance">
+  <defs>
+    <linearGradient id="fBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#073D24"/>
+      <stop offset="55%" stop-color="#0E623B"/>
+      <stop offset="100%" stop-color="#14532D"/>
+    </linearGradient>
+    <linearGradient id="waveGold" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#F59E0B" stop-opacity="0.28"/>
+      <stop offset="50%" stop-color="#34D399" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#F97316" stop-opacity="0.28"/>
+    </linearGradient>
+    <clipPath id="fClip">
+      <rect x="0" y="0" width="1280" height="180" rx="24"/>
+    </clipPath>
+    <style>
+      .wave1 { animation: waveDrift1 9s ease-in-out infinite; }
+      .wave2 { animation: waveDrift2 12s ease-in-out infinite; }
+      @keyframes waveDrift1 {
+        0%, 100% { transform: translateX(0px); }
+        50% { transform: translateX(-48px); }
+      }
+      @keyframes waveDrift2 {
+        0%, 100% { transform: translateX(0px); }
+        50% { transform: translateX(48px); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * { animation: none !important; }
+      }
+    </style>
+  </defs>
+  <g clip-path="url(#fClip)">
+    <rect x="0" y="0" width="1280" height="180" fill="url(#fBg)"/>
+    <path class="wave1" d="M -80 115 Q 200 68, 480 115 T 1040 115 T 1420 115 L 1420 200 L -80 200 Z" fill="url(#waveGold)"/>
+    <path class="wave2" d="M -80 138 Q 240 96, 560 138 T 1180 138 T 1440 138 L 1440 200 L -80 200 Z" fill="#062818" fill-opacity="0.45"/>
+
+    <text x="640" y="76" text-anchor="middle" fill="#FFFFFF" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', sans-serif" font-size="28" font-weight="800" letter-spacing="-0.4">
+      🌿 Give Good Food a Second Chance
+    </text>
+    <text x="640" y="110" text-anchor="middle" fill="#FDE68A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', sans-serif" font-size="15" font-weight="600">
+      FoodLoop  ·  SwiftUI + RealityKit 3D + Firebase Cloud Functions  ·  Crafted for All 50 Districts of Bangkok
+    </text>
+    <text x="640" y="142" text-anchor="middle" fill="#A7F3D0" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', sans-serif" font-size="12.5" font-weight="600" letter-spacing="1.4">
+      WARM SILK LIGHT  ·  MIDNIGHT BOTANICAL DARK  ·  ZERO-PII OFFLINE QR  ·  100% BILINGUAL TH/EN
+    </text>
+  </g>
+</svg>

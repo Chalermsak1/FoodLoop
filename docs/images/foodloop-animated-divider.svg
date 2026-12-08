@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 22" width="100%" role="presentation">
+  <defs>
+    <linearGradient id="divGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0E623B" stop-opacity="0"/>
+      <stop offset="25%" stop-color="#1EA65B" stop-opacity="0.85"/>
+      <stop offset="50%" stop-color="#F59E0B" stop-opacity="1"/>
+      <stop offset="75%" stop-color="#E5482D" stop-opacity="0.85"/>
+      <stop offset="100%" stop-color="#0E623B" stop-opacity="0"/>
+    </linearGradient>
+    <style>
+      .diamondPulse { animation: dp 2.8s ease-in-out infinite; transform-origin: 600px 11px; }
+      @keyframes dp {
+        0%, 100% { transform: scale(1) rotate(45deg); opacity: 0.9; }
+        50% { transform: scale(1.28) rotate(45deg); opacity: 1; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * { animation: none !important; }
+      }
+    </style>
+  </defs>
+  <rect x="40" y="9.5" width="1120" height="3" rx="1.5" fill="url(#divGrad)"/>
+  <rect class="diamondPulse" x="594" y="5" width="12" height="12" rx="2.5" fill="#F59E0B" stroke="#FFFFFF" stroke-width="1.5"/>
+</svg>
