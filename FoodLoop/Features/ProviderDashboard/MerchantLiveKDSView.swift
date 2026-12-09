@@ -245,55 +245,107 @@ public struct MerchantLiveKDSBoardView: View {
         }
     }
 
-    // MARK: KDS Summary Header
+    // MARK: KDS Botanical Kitchen Command Header
 
     private var kdsSummaryHeader: some View {
-        HStack(spacing: 10) {
-            kdsMetricCard(
-                count: stageCounts.incoming,
-                label: FL.t("เข้าใหม่", "Incoming"),
-                tint: FoodLoopColors.accentDeep,
-                bg: FoodLoopColors.cream
-            )
-            kdsMetricCard(
-                count: stageCounts.preparing,
-                label: FL.t("กำลังเตรียม", "Preparing"),
-                tint: Color(hex: 0x165E8A),
-                bg: Color(hex: 0xEDF4FA)
-            )
-            kdsMetricCard(
-                count: stageCounts.ready,
-                label: FL.t("พร้อมรับ", "Ready"),
-                tint: FoodLoopColors.forest,
-                bg: FoodLoopColors.mint
-            )
-            kdsMetricCard(
-                count: workspaceVM.completedReservations.count,
-                label: FL.t("ส่งมอบแล้ว", "Done"),
-                tint: FoodLoopColors.inkSecondary,
-                bg: Color.white
-            )
+        let activeTotal = workspaceVM.pendingReservations.count
+        let doneTotal = workspaceVM.completedReservations.count
+        let shiftTotal = max(1, activeTotal + doneTotal)
+        let completionRatio = min(1.0, CGFloat(doneTotal) / CGFloat(shiftTotal))
+
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                HStack(spacing: 6) {
+                    PulsingLiveDot(color: Color(hex: 0x7CFF9E), size: 7)
+                        .frame(width: 12)
+                    Text(FL.t("ศูนย์ควบคุมคิวครัวสด (Live KDS)", "Live Kitchen Command (KDS)"))
+                        .font(.caption.weight(.heavy))
+                        .foregroundStyle(.white)
+                }
+                Spacer()
+                Text(FL.t("ส่งมอบแล้ว \(Int((completionRatio * 100).rounded()))%", "\(Int((completionRatio * 100).rounded()))% Handed Over"))
+                    .font(.caption2.weight(.heavy).monospacedDigit())
+                    .foregroundStyle(FoodLoopColors.forestDeep)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 3.5)
+                    .background(Color(hex: 0xFFE57A))
+                    .clipShape(Capsule())
+            }
+
+            HStack(spacing: 8) {
+                kdsGlassPod(
+                    count: stageCounts.incoming,
+                    label: FL.t("เข้าใหม่", "Incoming"),
+                    valueColor: Color(hex: 0xFFE57A)
+                )
+                kdsGlassPod(
+                    count: stageCounts.preparing,
+                    label: FL.t("กำลังเตรียม", "Preparing"),
+                    valueColor: Color(hex: 0x7DD3FC)
+                )
+                kdsGlassPod(
+                    count: stageCounts.ready,
+                    label: FL.t("พร้อมรับ", "Ready"),
+                    valueColor: Color(hex: 0x7CFF9E)
+                )
+                kdsGlassPod(
+                    count: doneTotal,
+                    label: FL.t("ส่งมอบแล้ว", "Done"),
+                    valueColor: .white
+                )
+            }
+
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.white.opacity(0.16))
+                    Capsule()
+                        .fill(
+                            LinearGradient(
+                                colors: [Color(hex: 0x7CFF9E), Color(hex: 0xFFE57A)],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            )
+                        )
+                        .frame(width: max(12, geo.size.width * completionRatio))
+                }
+            }
+            .frame(height: 6)
         }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            FoodLoopColors.emeraldSignatureGradient
+                .overlay(alignment: .topTrailing) {
+                    Circle()
+                        .fill(FoodLoopColors.marigold.opacity(0.28))
+                        .frame(width: 170, height: 170)
+                        .blur(radius: 34)
+                        .offset(x: 42, y: -52)
+                }
+                .clipped()
+        )
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .shadow(color: FoodLoopColors.forestDeep.opacity(0.22), radius: 14, y: 6)
     }
 
-    private func kdsMetricCard(count: Int, label: String, tint: Color, bg: Color) -> some View {
+    private func kdsGlassPod(count: Int, label: String, valueColor: Color) -> some View {
         VStack(spacing: 3) {
             Text("\(count)")
-                .font(.title3.weight(.bold).monospacedDigit())
-                .foregroundStyle(tint)
+                .font(.title3.weight(.heavy).monospacedDigit())
+                .foregroundStyle(valueColor)
                 .contentTransition(.numericText())
             Text(label)
-                .flScaledFont(size: 10.5, weight: .semibold)
-                .foregroundStyle(FoodLoopColors.inkSecondary)
+                .flScaledFont(size: 10, weight: .bold)
+                .foregroundStyle(Color.white.opacity(0.84))
                 .lineLimit(1)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 11)
-        .background(bg)
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .padding(.vertical, 9)
+        .background(Color.white.opacity(0.12))
+        .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .stroke(FoodLoopColors.border.opacity(0.75), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 13, style: .continuous)
+                .stroke(Color.white.opacity(0.18), lineWidth: 1)
         )
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(label): \(count)")
@@ -334,7 +386,7 @@ public struct MerchantLiveKDSBoardView: View {
                         .foregroundStyle(isSelected ? .white : FoodLoopColors.inkPrimary)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 8)
-                        .background(isSelected ? FoodLoopColors.forest : Color.white)
+                        .background(isSelected ? FoodLoopColors.forestSolid : FoodLoopColors.surface)
                         .clipShape(Capsule())
                         .overlay(Capsule().stroke(isSelected ? Color.clear : FoodLoopColors.border, lineWidth: 1))
                     }
@@ -427,7 +479,7 @@ public struct MerchantLiveKDSBoardView: View {
                         .foregroundStyle(FoodLoopColors.forest)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 6)
-                        .background(Color.white)
+                        .background(FoodLoopColors.surface)
                         .clipShape(Capsule())
                         .overlay(Capsule().stroke(FoodLoopColors.forest.opacity(0.25), lineWidth: 1))
                     }
@@ -463,8 +515,8 @@ public struct MerchantLiveKDSBoardView: View {
                             quickBatchPill(
                                 icon: "checkmark.shield.fill",
                                 label: FL.t("ตรวจ & แพ็กทั้งหมด (\(detailedCounts.preparing))", "Seal Prep (\(detailedCounts.preparing))"),
-                                tint: Color(hex: 0x165E8A),
-                                bg: Color(hex: 0xEDF4FA)
+                                tint: Color.adaptive(lightHex: 0x165E8A, darkHex: 0x7DD3FC),
+                                bg: Color.adaptive(lightHex: 0xEDF4FA, darkHex: 0x152B3F)
                             ) {
                                 await runStageSweep(
                                     from: .preparingInKitchen,
@@ -495,7 +547,7 @@ public struct MerchantLiveKDSBoardView: View {
             }
         }
         .padding(13)
-        .background(Color.white)
+        .background(FoodLoopColors.surface)
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
@@ -600,7 +652,7 @@ public struct MerchantLiveKDSBoardView: View {
             }
         }
         .padding(12)
-        .background(Color.white.opacity(0.98))
+        .background(FoodLoopColors.surface.opacity(0.98))
         .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 20, style: .continuous)

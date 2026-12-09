@@ -152,7 +152,7 @@ public struct WorkspaceAndLanguageControlCard: View {
                     )
                 }
                 .padding(4)
-                .background(Color(hex: 0xEFF5F1))
+                .background(FoodLoopColors.surfaceElevated)
                 .clipShape(Capsule())
             }
 

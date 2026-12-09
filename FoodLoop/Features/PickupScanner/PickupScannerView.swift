@@ -54,7 +54,7 @@ public struct PickupScannerView: View {
                     segmentButton(.completed, count: workspaceVM.completedReservations.count)
                 }
                 .padding(4)
-                .background(Color.white)
+                .background(FoodLoopColors.surface)
                 .clipShape(Capsule())
                 .overlay(Capsule().stroke(FoodLoopColors.border, lineWidth: 1))
 
@@ -160,7 +160,7 @@ public struct PickupScannerView: View {
             .background {
                 if isSelected {
                     Capsule()
-                        .fill(FoodLoopColors.forest)
+                        .fill(FoodLoopColors.emeraldSignatureGradient)
                         .matchedGeometryEffect(id: "scannerSegment", in: segmentNamespace)
                 }
             }
@@ -225,29 +225,38 @@ public struct PickupScannerView: View {
                 }
                 .allowsHitTesting(false)
 
-                // Perfectly Symmetrical 4-Corner Optical Reticle + Subtle Scanline
+                // Perfectly Symmetrical 4-Corner Optical Reticle (Emerald-to-Gold Halo + Laser Sweep)
                 ZStack {
-                    ScannerCornerBracketsShape(cornerRadius: 16, armLength: 26)
+                    ScannerCornerBracketsShape(cornerRadius: 16, armLength: 28)
                         .stroke(
-                            isOpticalLocked ? Color(hex: 0x4ADE80) : Color.white.opacity(0.92),
-                            style: StrokeStyle(lineWidth: 3.2, lineCap: .round, lineJoin: .round)
+                            isOpticalLocked
+                                ? AnyShapeStyle(Color(hex: 0x4ADE80))
+                                : AnyShapeStyle(
+                                    LinearGradient(
+                                        colors: [Color(hex: 0x7CFF9E), Color(hex: 0xFFE57A), Color(hex: 0x7CFF9E)],
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    )
+                                ),
+                            style: StrokeStyle(lineWidth: 3.4, lineCap: .round, lineJoin: .round)
                         )
                         .frame(
-                            width: isOpticalLocked ? 142 : 152,
-                            height: isOpticalLocked ? 142 : 152
+                            width: isOpticalLocked ? 142 : 154,
+                            height: isOpticalLocked ? 142 : 154
                         )
-                        .shadow(color: isOpticalLocked ? Color(hex: 0x4ADE80).opacity(0.55) : .clear, radius: 8)
+                        .shadow(color: (isOpticalLocked ? Color(hex: 0x4ADE80) : Color(hex: 0xFFE57A)).opacity(0.45), radius: 9)
 
                     if !reduceMotion && !isOpticalLocked {
                         Rectangle()
                             .fill(
                                 LinearGradient(
-                                    colors: [.clear, Color(hex: 0x4ADE80).opacity(0.85), .clear],
+                                    colors: [.clear, Color(hex: 0x7CFF9E), Color(hex: 0xFFE57A), Color(hex: 0x7CFF9E), .clear],
                                     startPoint: .leading,
                                     endPoint: .trailing
                                 )
                             )
-                            .frame(width: 130, height: 2)
+                            .frame(width: 134, height: 2.5)
+                            .shadow(color: Color(hex: 0x7CFF9E).opacity(0.65), radius: 6)
                             .offset(y: scanLineY)
                     }
 
@@ -369,7 +378,7 @@ public struct PickupScannerView: View {
                     }
                     .padding(.horizontal, 16)
                     .padding(.vertical, 13)
-                    .background(Color.white)
+                    .background(FoodLoopColors.surface)
                 }
                 .buttonStyle(.plain)
 
@@ -429,7 +438,7 @@ public struct PickupScannerView: View {
                         .buttonStyle(TactilePressButtonStyle(pressedScale: 0.96, enableHaptic: false))
                     }
                     .padding(14)
-                    .background(Color.white)
+                    .background(FoodLoopColors.surface)
                     .transition(.opacity.combined(with: .move(edge: .top)))
                 }
             }

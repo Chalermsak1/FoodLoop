@@ -88,11 +88,19 @@ public struct MerchantDashboardView: View {
                         // Top Partner Brand Bar (`FoodLoop ร้านค้า` + live QR scan pill)
                         merchantTopBar
 
+                        // Living Shift-Aware Kitchen Greeting & Live Verified Store Rating
+                        if let provider = session.myProvider {
+                            MerchantLivingShiftGreetingStrip(
+                                providerId: provider.id,
+                                activeListingsCount: workspaceVM.activeListings.count
+                            )
+                        }
+
                         if session.isOfflineRestricted {
                             OfflineBannerView()
                         }
 
-                        // Distinctive Deep-Forest Store Partner Command Hero Card
+                        // Distinctive Sunlit Emerald-to-Gold Store Partner Command Hero Card
                         storeCommandHeroCard
 
                         // Urgent Pending Pickup Spotlight Strip (hides once handover is finalized)
@@ -107,12 +115,33 @@ public struct MerchantDashboardView: View {
                         // Dual-Action Store Command Strip (`+ เพิ่มรายการอาหาร` + `สแกน QR`)
                         quickCommandDock
 
+                        // Vibrant Studio Action Deck: Live KDS + 10s Repeat + Surprise Bag
+                        MerchantStudioActionDeck(
+                            pendingCount: workspaceVM.pendingReservations.count,
+                            onOpenLiveKDS: { showLiveKDS = true },
+                            onOpenRepeatMenu: { quickPostMode = .repeatYesterday },
+                            onOpenSurpriseBag: { quickPostMode = .surpriseBag }
+                        )
+
+                        // Signature Shift Pulse: Animated Sell-Through Ring, Revenue Recovered & 7-Day Sparkline
+                        if let provider = session.myProvider {
+                            let paySummary = paymentManager.merchantSummary(
+                                providerId: provider.id,
+                                reservations: workspaceVM.pendingReservations + workspaceVM.completedReservations
+                            )
+                            MerchantShiftPulseCard(
+                                listings: workspaceVM.listings,
+                                impact: workspaceVM.impact,
+                                settledSatang: paySummary.settledSatang,
+                                pendingSatang: paySummary.escrowPendingSatang,
+                                onOpenImpact: { onOpenImpactTab?() },
+                                onOpenClosingFlash: { showAutomationSheet = true }
+                            )
+                        }
+
                         // Native TipKit Guided Highlight for 10-Second Quick-Post & Surprise Bag
                         TipView(MerchantQuickPostTip(language: FL.language))
                             .tipViewStyle(FoodLoopMinimalTipViewStyle())
-
-                        // Phase 2 Quick Operations Strip: Live KDS + Repeat Yesterday + Surprise Bag
-                        merchantPhase2OperationsStrip
 
                         // Scheduled Auto-Drops & Last-Hour Smart Auto-Markdown Card
                         if let provider = session.myProvider {
@@ -124,86 +153,66 @@ public struct MerchantDashboardView: View {
                             } label: {
                                 HStack(spacing: 12) {
                                     ZStack {
-                                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                        RoundedRectangle(cornerRadius: 13, style: .continuous)
                                             .fill(FoodLoopColors.mint)
-                                            .frame(width: 42, height: 42)
+                                            .frame(width: 44, height: 44)
                                         Image(systemName: "calendar.badge.clock")
                                             .font(.subheadline.bold())
                                             .foregroundStyle(FoodLoopColors.forest)
                                     }
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(FL.t("ตั้งเวลาปล่อยและลดราคาอัตโนมัติ", "Auto-Drops & Markdown"))
-                                            .flSingleLineCardTitle(size: 14.5, weight: .semibold)
-                                            .foregroundStyle(FoodLoopColors.inkPrimary)
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        HStack(spacing: 6) {
+                                            Text(FL.t("ตั้งเวลาปล่อยและลดราคาอัตโนมัติ", "Auto-Drops & Markdown"))
+                                                .flSingleLineCardTitle(size: 14.5, weight: .bold)
+                                                .foregroundStyle(FoodLoopColors.inkPrimary)
+                                            if mdConfig.isEnabled {
+                                                Text("-\(mdConfig.targetDiscountPercent)%")
+                                                    .font(.system(size: 9.5, weight: .heavy))
+                                                    .foregroundStyle(.white)
+                                                    .padding(.horizontal, 6.5)
+                                                    .padding(.vertical, 2)
+                                                    .background(FoodLoopColors.flashDealGradient)
+                                                    .clipShape(Capsule())
+                                            }
+                                        }
                                         Text(
                                             FL.t(
-                                                "\(activeSchedCount) รอบ · \(mdConfig.isEnabled ? "ลด -\(mdConfig.targetDiscountPercent)% ก่อนปิด \(mdConfig.triggerMinutesBeforeClose) นาที" : "ปิดลดราคาอัตโนมัติ")",
+                                                "\(activeSchedCount) รอบ · \(mdConfig.isEnabled ? "ลดอัตโนมัติก่อนปิด \(mdConfig.triggerMinutesBeforeClose) นาที" : "ปิดลดราคาอัตโนมัติ")",
                                                 "\(activeSchedCount) schedule(s) · \(mdConfig.isEnabled ? "Auto -\(mdConfig.targetDiscountPercent)% (\(mdConfig.triggerMinutesBeforeClose)m)" : "Auto-markdown off")"
                                             )
                                         )
-                                        .flSingleLineMeta(size: 12)
+                                        .flSingleLineMeta(size: 12, weight: .medium)
                                         .foregroundStyle(FoodLoopColors.inkSecondary)
                                     }
                                     Spacer()
-                                    Image(systemName: "chevron.right")
-                                        .font(.caption.bold())
+                                    Image(systemName: "chevron.right.circle.fill")
+                                        .font(.body)
                                         .foregroundStyle(FoodLoopColors.forest)
                                 }
                                 .padding(13)
                                 .background(FoodLoopColors.surface)
-                                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                                .clipShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
                                 .overlay(
-                                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                        .stroke(FoodLoopColors.forest.opacity(0.18), lineWidth: 1)
+                                    RoundedRectangle(cornerRadius: 19, style: .continuous)
+                                        .stroke(FoodLoopColors.forest.opacity(0.22), lineWidth: 1.1)
                                 )
+                                .shadow(color: FoodLoopColors.forestDeep.opacity(0.05), radius: 8, y: 3)
                             }
                             .buttonStyle(TactilePressButtonStyle(pressedScale: 0.98, enableHaptic: false))
                         }
 
-                        // PromptPay Store Settlement Summary Card
+                        // Adaptive Royal PromptPay Treasury Card (0% Commission)
                         if let provider = session.myProvider {
                             let paySummary = paymentManager.merchantSummary(
                                 providerId: provider.id,
                                 reservations: workspaceVM.pendingReservations + workspaceVM.completedReservations
                             )
-                            Button {
-                                FoodLoopHaptics.lightTap()
+                            MerchantPromptPayTreasuryCard(
+                                settledSatang: paySummary.settledSatang,
+                                escrowPendingSatang: paySummary.escrowPendingSatang
+                            ) {
                                 showPromptPaySettlement = true
-                            } label: {
-                                HStack(spacing: 12) {
-                                    ZStack {
-                                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                            .fill(Color(hex: 0x113566))
-                                            .frame(width: 42, height: 42)
-                                        Image(systemName: "qrcode.viewfinder")
-                                            .font(.subheadline.bold())
-                                            .foregroundStyle(Color(hex: 0x8CF7AE))
-                                    }
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(FL.t("ยอดรับชำระพร้อมเพย์", "PromptPay Settlement"))
-                                            .flSingleLineCardTitle(size: 14.5, weight: .semibold)
-                                            .foregroundStyle(FoodLoopColors.inkPrimary)
-                                        Text(FL.t(
-                                            "พร้อมโอน \(THBFormatter.format(satang: paySummary.settledSatang)) · รอรับ \(THBFormatter.format(satang: paySummary.escrowPendingSatang))",
-                                            "Settled \(THBFormatter.format(satang: paySummary.settledSatang)) · Pending \(THBFormatter.format(satang: paySummary.escrowPendingSatang))"
-                                        ))
-                                            .flSingleLineMeta(size: 12)
-                                            .foregroundStyle(FoodLoopColors.inkSecondary)
-                                    }
-                                    Spacer()
-                                    Image(systemName: "chevron.right")
-                                        .font(.caption.bold())
-                                        .foregroundStyle(Color(hex: 0x113566))
-                                }
-                                .padding(13)
-                                .background(Color(hex: 0xF5F9FF))
-                                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                        .stroke(Color(hex: 0x113566).opacity(0.16), lineWidth: 1)
-                                )
                             }
-                            .buttonStyle(TactilePressButtonStyle(pressedScale: 0.98, enableHaptic: false))
                         }
 
                         // Today's Listings Header + Live Status Filter Chips
@@ -456,105 +465,6 @@ public struct MerchantDashboardView: View {
         }
     }
 
-    // MARK: - Phase 2 Operations Strip (Live KDS + Repeat Yesterday + Surprise Bag)
-
-    private var merchantPhase2OperationsStrip: some View {
-        let pendingCount = workspaceVM.pendingReservations.count
-        return HStack(spacing: 10) {
-            merchantQuickOpTile(
-                icon: "flame.fill",
-                iconTint: FoodLoopColors.accentDeep,
-                iconBg: FoodLoopColors.cream,
-                title: FL.t("คิวครัวสด", "Live KDS"),
-                subtitle: pendingCount > 0
-                    ? FL.t("รอเตรียม \(pendingCount) คิว", "\(pendingCount) active order(s)")
-                    : FL.t("KDS หน้าร้าน", "Kitchen queue"),
-                badgeText: pendingCount > 0 ? "\(pendingCount)" : nil
-            ) {
-                FoodLoopHaptics.mediumTap()
-                showLiveKDS = true
-            }
-
-            merchantQuickOpTile(
-                icon: "clock.arrow.circlepath",
-                iconTint: FoodLoopColors.forest,
-                iconBg: FoodLoopColors.mint,
-                title: FL.t("ลงซ้ำเมื่อวาน", "Repeat Menu"),
-                subtitle: FL.t("1 แตะ · 10 วินาที", "1-tap · 10 sec"),
-                badgeText: nil
-            ) {
-                FoodLoopHaptics.lightTap()
-                quickPostMode = .repeatYesterday
-            }
-
-            merchantQuickOpTile(
-                icon: "gift.fill",
-                iconTint: Color(hex: 0x165E8A),
-                iconBg: Color(hex: 0xEDF4FA),
-                title: FL.t("ถุงสุ่มอาหารดี", "Surprise Bag"),
-                subtitle: FL.t("ลดขยะก่อนปิดร้าน", "Closing surplus"),
-                badgeText: nil
-            ) {
-                FoodLoopHaptics.lightTap()
-                quickPostMode = .surpriseBag
-            }
-        }
-    }
-
-    private func merchantQuickOpTile(
-        icon: String,
-        iconTint: Color,
-        iconBg: Color,
-        title: String,
-        subtitle: String,
-        badgeText: String?,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .fill(iconBg)
-                            .frame(width: 34, height: 34)
-                        Image(systemName: icon)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(iconTint)
-                    }
-                    Spacer(minLength: 2)
-                    if let badgeText {
-                        Text(badgeText)
-                            .flScaledFont(size: 10, weight: .heavy, monospacedDigit: true)
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 2.5)
-                            .background(FoodLoopColors.accentDeep)
-                            .clipShape(Capsule())
-                    }
-                }
-
-                VStack(alignment: .leading, spacing: 1.5) {
-                    Text(title)
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(FoodLoopColors.inkPrimary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.88)
-                    Text(subtitle)
-                        .flScaledFont(size: 10)
-                        .foregroundStyle(FoodLoopColors.inkSecondary)
-                        .lineLimit(1)
-                }
-            }
-            .padding(11)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .foodLoopCard()
-        }
-        .buttonStyle(TactilePressButtonStyle(pressedScale: 0.96, enableHaptic: false))
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(title), \(subtitle)")
-        .accessibilityHint(FL.t("แตะสองครั้งเพื่อเปิดเครื่องมือร้านค้า", "Double tap to open merchant tool"))
-    }
-
     // MARK: - Top Brand Header
 
     private var merchantTopBar: some View {
@@ -605,142 +515,180 @@ public struct MerchantDashboardView: View {
         }
     }
 
-    // MARK: - Distinctive Deep-Forest Store Command Hero Card
+    // MARK: - Distinctive Sunlit Botanical Store Command Hero Card
 
     private var storeCommandHeroCard: some View {
-        ZStack {
-            FoodLoopColors.emeraldSignatureGradient
+        VStack(alignment: .leading, spacing: 14) {
+            if let provider = session.myProvider {
+                HStack(alignment: .top, spacing: 12) {
+                    ZStack {
+                        Circle()
+                            .fill(Color.white.opacity(0.16))
+                            .frame(width: 52, height: 52)
+                            .overlay(Circle().stroke(Color(hex: 0xFFE57A).opacity(0.48), lineWidth: 1.3))
+                        Image(systemName: "storefront.fill")
+                            .font(.title3)
+                            .foregroundStyle(.white)
+                    }
 
-            // Ambient sunlit botanical & marigold bokeh orbs
-            Circle()
-                .fill(FoodLoopColors.marigold.opacity(0.28))
-                .frame(width: 190, height: 190)
-                .blur(radius: 36)
-                .offset(x: bokehDrift ? 118 : 88, y: bokehDrift ? -58 : -32)
+                    VStack(alignment: .leading, spacing: 5) {
+                        HStack(spacing: 6) {
+                            HStack(spacing: 5) {
+                                PulsingLiveDot(color: Color(hex: 0x7CFF9E), size: 6)
+                                    .frame(width: 11)
+                                Text(FL.t("เปิดรับอยู่", "OPEN LIVE"))
+                                    .flScaledFont(size: 9.5, weight: .heavy)
+                                    .lineLimit(1)
+                            }
+                            .foregroundStyle(Color(hex: 0xD8FDE4))
+                            .padding(.horizontal, 8.5)
+                            .padding(.vertical, 3.5)
+                            .background(Color.white.opacity(0.14))
+                            .clipShape(Capsule())
+                            .overlay(Capsule().stroke(Color.white.opacity(0.22), lineWidth: 0.8))
 
-            Circle()
-                .fill(Color(hex: 0x7CFF9E).opacity(0.20))
-                .frame(width: 170, height: 170)
-                .blur(radius: 32)
-                .offset(x: bokehDrift ? -95 : -130, y: bokehDrift ? 58 : 30)
+                            HStack(spacing: 3.5) {
+                                Image(systemName: "crown.fill")
+                                    .font(.system(size: 8.5, weight: .bold))
+                                Text(FL.t("Zero-Waste Partner", "Zero-Waste Star"))
+                                    .flScaledFont(size: 9.5, weight: .heavy)
+                                    .lineLimit(1)
+                            }
+                            .foregroundStyle(FoodLoopColors.forestDeep)
+                            .padding(.horizontal, 8.5)
+                            .padding(.vertical, 3.5)
+                            .background(Color(hex: 0xFFE57A))
+                            .clipShape(Capsule())
 
-            VStack(alignment: .leading, spacing: 15) {
-                if let provider = session.myProvider {
-                    HStack(alignment: .top, spacing: 12) {
-                        ZStack {
-                            Circle()
-                                .fill(Color.white.opacity(0.16))
-                                .frame(width: 52, height: 52)
-                                .overlay(Circle().stroke(Color.white.opacity(0.32), lineWidth: 1.2))
-                            Image(systemName: "storefront.fill")
-                                .font(.title3)
+                            Spacer(minLength: 0)
+                        }
+
+                        HStack(alignment: .firstTextBaseline, spacing: 5) {
+                            Text(FL.providerName(provider.name))
+                                .font(.system(.headline, design: .rounded, weight: .heavy))
                                 .foregroundStyle(.white)
+                                .lineLimit(2)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Image(systemName: "checkmark.seal.fill")
+                                .font(.caption)
+                                .foregroundStyle(Color(hex: 0x7CFF9E))
                         }
 
-                        VStack(alignment: .leading, spacing: 5) {
-                            HStack(spacing: 6) {
-                                HStack(spacing: 5) {
-                                    PulsingLiveDot(color: Color(hex: 0x7CFF9E), size: 6)
-                                        .frame(width: 11)
-                                    Text(FL.t("ร้านค้าพันธมิตร · เปิดรับอยู่", "VERIFIED PARTNER · OPEN"))
-                                        .flScaledFont(size: 10, weight: .heavy)
-                                        .lineLimit(1)
-                                }
-                                .foregroundStyle(Color(hex: 0xD8FDE4))
-                                .padding(.horizontal, 9)
-                                .padding(.vertical, 4)
-                                .background(Color.white.opacity(0.14))
-                                .clipShape(Capsule())
-                                .overlay(Capsule().stroke(Color.white.opacity(0.2), lineWidth: 0.8))
-
-                                Spacer(minLength: 0)
+                        HStack(spacing: 8) {
+                            Label(
+                                FL.zoneShortName(PilotCity.bangkok.zones.first(where: { $0.id == PilotCity.canonicalZoneId(provider.zoneId) })),
+                                systemImage: "mappin.circle.fill"
+                            )
+                            if !provider.openingHours.isEmpty {
+                                Text("·")
+                                Text(FL.isEnglish ? provider.openingHours.replacingOccurrences(of: " น.", with: "") : provider.openingHours)
                             }
-
-                            HStack(alignment: .firstTextBaseline, spacing: 5) {
-                                Text(FL.providerName(provider.name))
-                                    .font(.system(.headline, design: .rounded, weight: .heavy))
-                                    .foregroundStyle(.white)
-                                    .lineLimit(2)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                Image(systemName: "checkmark.seal.fill")
-                                    .font(.caption)
-                                    .foregroundStyle(Color(hex: 0x7CFF9E))
-                            }
-
-                            HStack(spacing: 8) {
-                                Label(
-                                    FL.zoneShortName(PilotCity.bangkok.zones.first(where: { $0.id == PilotCity.canonicalZoneId(provider.zoneId) })),
-                                    systemImage: "mappin.circle.fill"
-                                )
-                                if !provider.openingHours.isEmpty {
-                                    Text("·")
-                                    Text(FL.isEnglish ? provider.openingHours.replacingOccurrences(of: " น.", with: "") : provider.openingHours)
-                                }
-                            }
-                            .font(.caption2.weight(.medium))
-                            .foregroundStyle(Color.white.opacity(0.84))
-                            .lineLimit(1)
                         }
-                    }
-                }
-
-                // 3 Interactive Glassmorphic KPI Tiles
-                HStack(spacing: 9) {
-                    heroKPITile(
-                        icon: "fork.knife",
-                        iconColor: Color(hex: 0x7CFF9E),
-                        value: "\(workspaceVM.activeListings.count)",
-                        label: FL.t("เปิดรับอยู่", "Live Items"),
-                        highlightAmber: false
-                    ) {
-                        FoodLoopHaptics.selectionTick()
-                        withAnimation(FoodLoopSpring.snappy) {
-                            selectedFilter = selectedFilter == .active ? .all : .active
-                        }
-                    }
-
-                    heroKPITile(
-                        icon: "calendar.badge.clock",
-                        iconColor: Color(hex: 0xFFD97D),
-                        value: "\(workspaceVM.pendingReservations.count)",
-                        label: FL.t("รอรับวันนี้", "Pending"),
-                        highlightAmber: !workspaceVM.pendingReservations.isEmpty
-                    ) {
-                        FoodLoopHaptics.mediumTap()
-                        if let onOpenQueueTab {
-                            onOpenQueueTab()
-                        } else {
-                            showScanner = true
-                        }
-                    }
-
-                    heroKPITile(
-                        icon: "checkmark.seal.fill",
-                        iconColor: Color(hex: 0xA8F5C2),
-                        value: "\(workspaceVM.impact.totalUnits)",
-                        label: FL.t("ส่งมอบสำเร็จ", "Rescued"),
-                        highlightAmber: false
-                    ) {
-                        FoodLoopHaptics.lightTap()
-                        onOpenImpactTab?()
+                        .font(.caption2.weight(.medium))
+                        .foregroundStyle(Color.white.opacity(0.86))
+                        .lineLimit(1)
                     }
                 }
             }
-            .padding(16)
+
+            // 3 Interactive Glassmorphic KPI Tiles
+            HStack(spacing: 9) {
+                heroKPITile(
+                    icon: "fork.knife",
+                    iconColor: Color(hex: 0x7CFF9E),
+                    value: "\(workspaceVM.activeListings.count)",
+                    label: FL.t("เปิดรับอยู่", "Live Items"),
+                    highlightAmber: false
+                ) {
+                    FoodLoopHaptics.selectionTick()
+                    withAnimation(FoodLoopSpring.snappy) {
+                        selectedFilter = selectedFilter == .active ? .all : .active
+                    }
+                }
+
+                heroKPITile(
+                    icon: "calendar.badge.clock",
+                    iconColor: Color(hex: 0xFFD97D),
+                    value: "\(workspaceVM.pendingReservations.count)",
+                    label: FL.t("รอรับวันนี้", "Pending"),
+                    highlightAmber: !workspaceVM.pendingReservations.isEmpty
+                ) {
+                    FoodLoopHaptics.mediumTap()
+                    if let onOpenQueueTab {
+                        onOpenQueueTab()
+                    } else {
+                        showScanner = true
+                    }
+                }
+
+                heroKPITile(
+                    icon: "checkmark.seal.fill",
+                    iconColor: Color(hex: 0xA8F5C2),
+                    value: "\(workspaceVM.impact.totalUnits)",
+                    label: FL.t("ส่งมอบสำเร็จ", "Rescued"),
+                    highlightAmber: false
+                ) {
+                    FoodLoopHaptics.lightTap()
+                    onOpenImpactTab?()
+                }
+            }
+
+            // Frosted Botanical Impact Ribbon inside Store Hero
+            HStack(spacing: 8) {
+                Image(systemName: "leaf.fill")
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(Color(hex: 0x7CFF9E))
+                Text(
+                    FL.t(
+                        "ร้านของคุณช่วยลดคาร์บอนแล้วประมาณ \(FoodLoopImpactMath.shortCO2eBadge(forMeals: workspaceVM.impact.totalUnits))",
+                        "Your store avoided est. \(FoodLoopImpactMath.shortCO2eBadge(forMeals: workspaceVM.impact.totalUnits))"
+                    )
+                )
+                .flSingleLineMeta(size: 11, weight: .bold, minScale: 0.78)
+                .foregroundStyle(Color(hex: 0xE6FDEC))
+                Spacer(minLength: 2)
+                Image(systemName: "sparkles")
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(Color(hex: 0xFFE57A))
+            }
+            .padding(.horizontal, 11)
+            .padding(.vertical, 7)
+            .background(Color.white.opacity(0.11))
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            FoodLoopColors.emeraldSignatureGradient
+                .overlay(alignment: .topTrailing) {
+                    Circle()
+                        .fill(FoodLoopColors.marigold.opacity(0.32))
+                        .frame(width: 210, height: 210)
+                        .blur(radius: 38)
+                        .offset(x: bokehDrift ? 58 : 38, y: bokehDrift ? -62 : -40)
+                }
+                .overlay(alignment: .bottomLeading) {
+                    Circle()
+                        .fill(Color(hex: 0x7CFF9E).opacity(0.20))
+                        .frame(width: 180, height: 180)
+                        .blur(radius: 34)
+                        .offset(x: bokehDrift ? -55 : -78, y: bokehDrift ? 54 : 34)
+                }
+                .clipped()
+        )
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 24, style: .continuous)
                 .stroke(
                     LinearGradient(
-                        colors: [Color.white.opacity(0.45), Color.white.opacity(0.1), Color.white.opacity(0.28)],
+                        colors: [Color(hex: 0xFFE57A).opacity(0.45), Color.white.opacity(0.12), Color.white.opacity(0.28)],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     ),
-                    lineWidth: 1.1
+                    lineWidth: 1.2
                 )
         )
-        .shadow(color: FoodLoopColors.forest.opacity(0.22), radius: 18, y: 9)
+        .shadow(color: FoodLoopColors.forestDeep.opacity(0.24), radius: 18, y: 9)
     }
 
     private func heroKPITile(
@@ -861,7 +809,7 @@ public struct MerchantDashboardView: View {
             .padding(12)
             .background(
                 LinearGradient(
-                    colors: [FoodLoopColors.cream, Color.white],
+                    colors: [FoodLoopColors.cream, FoodLoopColors.surface],
                     startPoint: .leading,
                     endPoint: .trailing
                 )
@@ -887,21 +835,17 @@ public struct MerchantDashboardView: View {
                 HStack(spacing: 8) {
                     Image(systemName: "plus.circle.fill")
                         .font(.body.bold())
+                        .foregroundStyle(Color(hex: 0xFFE57A))
                     Text(FL.t("เพิ่มรายการอาหาร", "New Surplus Listing"))
                         .font(.subheadline.weight(.heavy))
                 }
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
                 .frame(height: 52)
-                .background(
-                    LinearGradient(
-                        colors: [FoodLoopColors.forest, FoodLoopColors.leaf],
-                        startPoint: .leading,
-                        endPoint: .trailing
-                    )
-                )
+                .background(FoodLoopColors.emeraldSignatureGradient)
                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .shadow(color: FoodLoopColors.forest.opacity(0.24), radius: 10, y: 5)
+                .shimmerSweep()
+                .shadow(color: FoodLoopColors.forestDeep.opacity(0.26), radius: 10, y: 5)
             }
             .buttonStyle(TactilePressButtonStyle(pressedScale: 0.96, enableHaptic: false))
 
@@ -959,11 +903,11 @@ public struct MerchantDashboardView: View {
                         .background {
                             if isSelected {
                                 Capsule()
-                                    .fill(FoodLoopColors.forest)
+                                    .fill(FoodLoopColors.forestSolid)
                                     .matchedGeometryEffect(id: "merchantFilterPill", in: filterNamespace)
                             } else {
                                 Capsule()
-                                    .fill(Color.white)
+                                    .fill(FoodLoopColors.surface)
                                     .overlay(Capsule().stroke(FoodLoopColors.border, lineWidth: 1))
                             }
                         }
@@ -1021,7 +965,7 @@ public struct MerchantListingRowCard: View {
             return FoodLoopColors.mutedInk
         }
         if listing.availableQuantity <= 2 {
-            return FoodLoopColors.accent
+            return FoodLoopColors.coralFlash
         }
         return FoodLoopColors.leaf
     }
@@ -1071,11 +1015,17 @@ public struct MerchantListingRowCard: View {
                         Text(pricePillText)
                             .flScaledFont(size: 10, weight: .heavy)
                             .foregroundStyle(.white)
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 3)
-                            .background(listing.priceMode == .free ? FoodLoopColors.leaf : FoodLoopColors.accent)
+                            .padding(.horizontal, 7.5)
+                            .padding(.vertical, 3.5)
+                            .background {
+                                if listing.priceMode == .free {
+                                    LinearGradient(colors: [FoodLoopColors.leaf, FoodLoopColors.forestSolid], startPoint: .leading, endPoint: .trailing)
+                                } else {
+                                    FoodLoopColors.flashDealGradient
+                                }
+                            }
                             .clipShape(Capsule())
-                            .shadow(color: .black.opacity(0.2), radius: 4, y: 2)
+                            .shadow(color: .black.opacity(0.22), radius: 4, y: 2)
                             .padding(6)
                     }
 
@@ -1496,56 +1446,76 @@ public struct MerchantStoreSettingsView: View {
             ScrollView {
                 VStack(spacing: 16) {
                     if let provider = session.myProvider {
-                        // Branded Store Identity Banner
-                        ZStack {
-                            LinearGradient(
-                                colors: [Color(hex: 0x0E4B27), FoodLoopColors.forest, Color(hex: 0x248245)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
+                        // Branded Sunlit Botanical Store Identity Banner
+                        let trust = DinerEngagementStore.shared.storeTrustSummary(forProviderId: provider.id)
+                        HStack(spacing: 14) {
+                            ZStack {
+                                Circle()
+                                    .fill(Color.white.opacity(0.18))
+                                    .frame(width: 56, height: 56)
+                                    .overlay(Circle().stroke(Color(hex: 0xFFE57A).opacity(0.48), lineWidth: 1.3))
+                                Image(systemName: "storefront.fill")
+                                    .font(.title2)
+                                    .foregroundStyle(.white)
+                            }
 
-                            HStack(spacing: 14) {
-                                ZStack {
-                                    Circle()
-                                        .fill(Color.white.opacity(0.18))
-                                        .frame(width: 56, height: 56)
-                                    Image(systemName: "storefront.fill")
-                                        .font(.title2)
+                            VStack(alignment: .leading, spacing: 5) {
+                                HStack(spacing: 6) {
+                                    Text(FL.providerName(provider.name))
+                                        .font(.headline.bold())
                                         .foregroundStyle(.white)
+                                        .lineLimit(2)
                                 }
+                                Label(
+                                    "\(FL.zoneDisplayName(cityId: provider.cityId, zoneId: provider.zoneId)), \(FL.cityName(provider.cityId))",
+                                    systemImage: "mappin.circle.fill"
+                                )
+                                .font(.caption)
+                                .foregroundStyle(Color.white.opacity(0.86))
 
-                                VStack(alignment: .leading, spacing: 5) {
-                                    HStack(spacing: 6) {
-                                        Text(FL.providerName(provider.name))
-                                            .font(.headline.bold())
-                                            .foregroundStyle(.white)
-                                            .lineLimit(2)
-                                    }
-                                    Label(
-                                        "\(FL.zoneDisplayName(cityId: provider.cityId, zoneId: provider.zoneId)), \(FL.cityName(provider.cityId))",
-                                        systemImage: "mappin.circle.fill"
-                                    )
-                                    .font(.caption)
-                                    .foregroundStyle(Color.white.opacity(0.86))
-
-                                    HStack(spacing: 5) {
+                                HStack(spacing: 6) {
+                                    HStack(spacing: 4) {
                                         Image(systemName: "checkmark.seal.fill")
                                             .font(.caption2)
-                                        Text(provider.isApproved ? FL.t("ร้านค้าพันธมิตรที่ยืนยันแล้ว", "Verified Partner Store") : FL.t("รอตรวจสอบ", "Pending Review"))
+                                        Text(provider.isApproved ? FL.t("ร้านพาร์ตเนอร์ยืนยันแล้ว", "Verified Partner") : FL.t("รอตรวจสอบ", "Pending Review"))
                                             .font(.caption2.bold())
                                     }
                                     .foregroundStyle(Color(hex: 0xD8FDE4))
-                                    .padding(.horizontal, 9)
+                                    .padding(.horizontal, 8.5)
                                     .padding(.vertical, 4)
                                     .background(Color.white.opacity(0.16))
                                     .clipShape(Capsule())
+
+                                    HStack(spacing: 3) {
+                                        Image(systemName: "star.fill")
+                                            .font(.system(size: 9.5, weight: .bold))
+                                        Text("\(trust.formattedScore) (\(trust.reviewCount))")
+                                            .font(.caption2.weight(.heavy))
+                                    }
+                                    .foregroundStyle(FoodLoopColors.forestDeep)
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 4)
+                                    .background(Color(hex: 0xFFE57A))
+                                    .clipShape(Capsule())
                                 }
-                                Spacer()
                             }
-                            .padding(16)
+                            Spacer()
                         }
+                        .padding(16)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(
+                            FoodLoopColors.emeraldSignatureGradient
+                                .overlay(alignment: .topTrailing) {
+                                    Circle()
+                                        .fill(FoodLoopColors.marigold.opacity(0.30))
+                                        .frame(width: 180, height: 180)
+                                        .blur(radius: 34)
+                                        .offset(x: 42, y: -48)
+                                }
+                                .clipped()
+                        )
                         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                        .shadow(color: FoodLoopColors.forest.opacity(0.18), radius: 14, y: 7)
+                        .shadow(color: FoodLoopColors.forestDeep.opacity(0.22), radius: 14, y: 7)
 
                         // Editable Store Profile Card
                         VStack(alignment: .leading, spacing: 14) {
@@ -1598,6 +1568,9 @@ public struct MerchantStoreSettingsView: View {
 
                     // Unified Instant Role Switcher, Live TH/EN Toggle & TipKit Replay Card
                     WorkspaceAndLanguageControlCard(session: session)
+
+                    // Adaptive Warm Silk Light ↔ Midnight Botanical Dark Switcher for Evening Shifts
+                    AppearanceModeSwitcherCard()
 
                     // Sign Out & Permanent Account Deletion (App Store Guideline 5.1.1(v))
                     VStack(spacing: 10) {

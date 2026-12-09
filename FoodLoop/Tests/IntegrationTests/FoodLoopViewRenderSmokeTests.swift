@@ -72,6 +72,9 @@ final class FoodLoopViewRenderSmokeTests: XCTestCase {
             renderSmokeTest(ImpactDashboardView(session: session, scope: .city(cityId: "bangkok")), colorScheme: scheme)
             renderSmokeTest(SeekerProfileView(session: session), colorScheme: scheme)
             renderSmokeTest(MerchantDashboardView(session: session, workspaceVM: workspaceVM), colorScheme: scheme)
+            renderSmokeTest(MerchantLiveKDSBoardView(session: session, workspaceVM: workspaceVM), colorScheme: scheme)
+            renderSmokeTest(PickupScannerView(session: session, workspaceVM: workspaceVM), colorScheme: scheme)
+            renderSmokeTest(MerchantStoreSettingsView(session: session), colorScheme: scheme)
         }
     }
 }

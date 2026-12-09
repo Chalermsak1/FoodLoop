@@ -87,16 +87,62 @@ public struct MerchantQuickPostSheet: View {
                                 .foregroundStyle(isSelected ? .white : FoodLoopColors.inkPrimary)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 10)
-                                .background(isSelected ? FoodLoopColors.forest : Color.clear)
+                                .background {
+                                    if isSelected {
+                                        if mode == .surpriseBag {
+                                            FoodLoopColors.marigoldGoldGradient
+                                        } else {
+                                            FoodLoopColors.emeraldSignatureGradient
+                                        }
+                                    } else {
+                                        Color.clear
+                                    }
+                                }
                                 .clipShape(Capsule())
                             }
                             .buttonStyle(.plain)
                         }
                     }
                     .padding(4)
-                    .background(Color.white)
+                    .background(FoodLoopColors.surface)
                     .clipShape(Capsule())
                     .overlay(Capsule().stroke(FoodLoopColors.border, lineWidth: 1))
+
+                    if selectedMode == .surpriseBag {
+                        HStack(spacing: 12) {
+                            ZStack {
+                                Circle()
+                                    .fill(Color.white.opacity(0.20))
+                                    .frame(width: 44, height: 44)
+                                Image(systemName: "gift.fill")
+                                    .font(.title3.bold())
+                                    .foregroundStyle(Color(hex: 0xFFE57A))
+                            }
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(FL.t("ถุงสุ่มอาหารดี · เปลี่ยนของเหลือเป็นรายได้ทันที", "Surprise Bags · Zero Waste, Instant Revenue"))
+                                    .font(.caption.weight(.heavy))
+                                    .foregroundStyle(.white)
+                                Text(FL.t("ไม่ต้องถ่ายรูปทีละชิ้น คละเมนูสดท้ายวันลงถุงเดียว รับเต็มไม่หัก GP!", "Bundle fresh closing items in 10 seconds with 0% commission."))
+                                    .font(.caption2)
+                                    .foregroundStyle(Color.white.opacity(0.88))
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .padding(13)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(
+                            FoodLoopColors.emeraldSignatureGradient
+                                .overlay(alignment: .topTrailing) {
+                                    Circle()
+                                        .fill(FoodLoopColors.marigold.opacity(0.35))
+                                        .frame(width: 140, height: 140)
+                                        .blur(radius: 28)
+                                        .offset(x: 34, y: -38)
+                                }
+                                .clipped()
+                        )
+                        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    }
 
                     // Pickup Duration & Mandatory Food-Safety Attestation Card (Spec Section 5.2)
                     VStack(alignment: .leading, spacing: 10) {

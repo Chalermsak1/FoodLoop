@@ -299,7 +299,7 @@ public struct MerchantAutomationSheet: View {
             .buttonStyle(.plain)
         }
         .padding(13)
-        .background(Color.white)
+        .background(FoodLoopColors.surface)
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(FoodLoopColors.forest.opacity(0.25), lineWidth: 1))
     }
