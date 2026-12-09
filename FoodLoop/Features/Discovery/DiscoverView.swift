@@ -890,13 +890,13 @@ public struct DiscoverView: View {
             if ProcessInfo.processInfo.arguments.contains("--preview-feed-ads") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
                     withAnimation(.easeInOut(duration: 0.3)) {
-                        scrollProxy.scrollTo("discover_sponsored_ads_anchor", anchor: .top)
+                        scrollProxy.scrollTo("discover_sponsored_ads_anchor", anchor: .center)
                     }
                 }
             } else if ProcessInfo.processInfo.arguments.contains("--preview-bento-promos") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
                     withAnimation(.easeInOut(duration: 0.3)) {
-                        scrollProxy.scrollTo("discover_bento_promos_anchor", anchor: .top)
+                        scrollProxy.scrollTo("discover_bento_promos_anchor", anchor: .center)
                     }
                 }
             }

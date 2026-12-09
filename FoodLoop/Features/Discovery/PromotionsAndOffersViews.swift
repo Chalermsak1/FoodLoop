@@ -176,7 +176,7 @@ public enum FoodLoopPromotionCatalog {
             stickerBadgeTh: "โค้งสุดท้ายวันนี้",
             stickerBadgeEn: "LAST-HOUR FLASH",
             stickerSymbol: "flame.fill",
-            stickerHex: 0x9E1912,
+            stickerHex: 0xE62E19,
             heroPunchTh: "ลดสูงสุด 60%",
             heroPunchEn: "UP TO 60% OFF",
             promoCodeBadge: "FLASH60",
@@ -204,11 +204,11 @@ public enum FoodLoopPromotionCatalog {
             secondaryAssetName: "FoodMangoStickyRice",
             action: .endingSoonDeals,
             isLightCard: false,
-            gradientHexes: [0x8A120E, 0xB52216, 0xD4421B],
-            primaryBloomHex: 0xFFE6A3,
-            secondaryBloomHex: 0x5C0B08,
+            gradientHexes: [0xFF3326, 0xFF631A, 0xFF941F],
+            primaryBloomHex: 0xFFF0B3,
+            secondaryBloomHex: 0xA61C0A,
             accentHex: 0xFFE866,
-            ctaTintHex: 0x941610,
+            ctaTintHex: 0xD92B11,
             featuredInBanner: true
         ),
         FoodLoopPromotion(
@@ -294,11 +294,11 @@ public enum FoodLoopPromotionCatalog {
             secondaryAssetName: "FoodPadThai",
             action: .allStoresDirectory,
             isLightCard: false,
-            gradientHexes: [0x0A2A94, 0x154AD1, 0x2F7CF6],
-            primaryBloomHex: 0xC7E8FF,
-            secondaryBloomHex: 0x071A5E,
+            gradientHexes: [0x0C63FF, 0x168BFF, 0x38BDF8],
+            primaryBloomHex: 0xD4F1FF,
+            secondaryBloomHex: 0x0A3AB0,
             accentHex: 0x1D4ED8,
-            ctaTintHex: 0x0B38B0,
+            ctaTintHex: 0x0E52DB,
             featuredInBanner: true
         ),
         FoodLoopPromotion(
@@ -311,7 +311,7 @@ public enum FoodLoopPromotionCatalog {
             stickerBadgeTh: "เบเกอรี่รอบบ่าย",
             stickerBadgeEn: "CAFÉ BREAK",
             stickerSymbol: "cup.and.saucer.fill",
-            stickerHex: 0x7A2F0F,
+            stickerHex: 0xD95800,
             heroPunchTh: "ลดครึ่งราคา",
             heroPunchEn: "50% OFF",
             promoCodeBadge: "CAFE35",
@@ -339,11 +339,11 @@ public enum FoodLoopPromotionCatalog {
             secondaryAssetName: "FoodThaiTea",
             action: .category(.bakery),
             isLightCard: false,
-            gradientHexes: [0x592008, 0x873411, 0xB34E1A],
-            primaryBloomHex: 0xFFF4C2,
-            secondaryBloomHex: 0x3D1404,
+            gradientHexes: [0xE65C00, 0xFF8811, 0xFFB81C],
+            primaryBloomHex: 0xFFF7CC,
+            secondaryBloomHex: 0x9C3D00,
             accentHex: 0xFFEA75,
-            ctaTintHex: 0x6E270B,
+            ctaTintHex: 0xCC4B00,
             featuredInBanner: true
         ),
         FoodLoopPromotion(
@@ -429,11 +429,11 @@ public enum FoodLoopPromotionCatalog {
             secondaryAssetName: "FoodKrapow",
             action: .category(.mixedBox),
             isLightCard: false,
-            gradientHexes: [0x4B0E99, 0x891FB5, 0xDA2984],
-            primaryBloomHex: 0xFFD9C0,
-            secondaryBloomHex: 0x2C0863,
+            gradientHexes: [0x8B2CE8, 0xD926AA, 0xFF3D8B],
+            primaryBloomHex: 0xFFE3D4,
+            secondaryBloomHex: 0x5C12A3,
             accentHex: 0xFFE95C,
-            ctaTintHex: 0x621299,
+            ctaTintHex: 0x9B1FD6,
             featuredInBanner: true
         ),
         FoodLoopPromotion(
@@ -474,11 +474,11 @@ public enum FoodLoopPromotionCatalog {
             secondaryAssetName: "FoodKhaoManGai",
             action: .nearbyMapRadar,
             isLightCard: false,
-            gradientHexes: [0x12476B, 0x1F6C94, 0x359AB8],
-            primaryBloomHex: 0xC6F0FF,
-            secondaryBloomHex: 0x0B2B45,
+            gradientHexes: [0x0891B2, 0x06B6D4, 0x22D3EE],
+            primaryBloomHex: 0xD4F6FF,
+            secondaryBloomHex: 0x066D8A,
             accentHex: 0xFFE94A,
-            ctaTintHex: 0x124B70,
+            ctaTintHex: 0x0886A8,
             featuredInBanner: false
         ),
         FoodLoopPromotion(
@@ -519,11 +519,11 @@ public enum FoodLoopPromotionCatalog {
             secondaryAssetName: "FoodSaladBowl",
             action: .cityImpact3D,
             isLightCard: false,
-            gradientHexes: [0x066B36, 0x0E934E, 0x22B567],
-            primaryBloomHex: 0xFFE9A8,
-            secondaryBloomHex: 0x043820,
+            gradientHexes: [0x00A86B, 0x0EC780, 0x34D399],
+            primaryBloomHex: 0xFFF0B3,
+            secondaryBloomHex: 0x057A4B,
             accentHex: 0xFFE94A,
-            ctaTintHex: 0x07733B,
+            ctaTintHex: 0x059669,
             featuredInBanner: true
         )
     ]
@@ -881,7 +881,7 @@ private struct FoodLoopCampaignPosterArt: View {
     // MARK: Style 2 — Full-Bleed Electric Spotlight Stage (Zero-Crop 3-Dish Partner Showcase)
 
     private var spotlightStagePoster: some View {
-        let deepRoyal = Color(hex: 0x061963)
+        let vibrantRoyal = Color(hex: 0x0D52E6)
         return ZStack(alignment: .leading) {
             // 100% uncropped full-bleed electric cobalt spotlight stage (all 3 Bangkok dishes gleaming intact!)
             Image(promo.bannerAssetName)
@@ -890,11 +890,11 @@ private struct FoodLoopCampaignPosterArt: View {
                 .frame(width: width, height: height)
                 .clipped()
 
-            // Soft left-side atmospheric stage vignette so typography reads with studio clarity
+            // Luminous bright-cobalt atmospheric tint so typography glows cleanly without dimming the stage
             LinearGradient(
                 stops: [
-                    .init(color: deepRoyal.opacity(0.76), location: 0.0),
-                    .init(color: deepRoyal.opacity(0.42), location: 0.42),
+                    .init(color: vibrantRoyal.opacity(0.62), location: 0.0),
+                    .init(color: vibrantRoyal.opacity(0.28), location: 0.42),
                     .init(color: .clear, location: 0.62)
                 ],
                 startPoint: .leading,
@@ -907,7 +907,7 @@ private struct FoodLoopCampaignPosterArt: View {
                 HStack(spacing: 4) {
                     Image(systemName: promo.stickerSymbol)
                         .font(.system(size: 9, weight: .bold))
-                        .foregroundStyle(Color(hex: 0x7CE3FF))
+                        .foregroundStyle(Color(hex: 0x99EEFF))
                     Text(promo.stickerBadge)
                         .font(.system(size: 9.5, weight: .heavy, design: .rounded))
                         .foregroundStyle(.white)
@@ -916,17 +916,17 @@ private struct FoodLoopCampaignPosterArt: View {
                 }
                 .padding(.horizontal, 8.5)
                 .padding(.vertical, 3.5)
-                .background(Color(hex: 0x0E4AE0).opacity(0.85))
+                .background(Color(hex: 0x1475FF).opacity(0.92))
                 .clipShape(Capsule())
-                .overlay(Capsule().stroke(Color(hex: 0x7CE3FF).opacity(0.75), lineWidth: 1.1))
+                .overlay(Capsule().stroke(Color(hex: 0x99EEFF).opacity(0.85), lineWidth: 1.1))
 
                 // Bold contoured golden headline + crisp white subheadline
                 VStack(alignment: .leading, spacing: 0) {
                     OutlinedCampaignText(
                         text: dynamicPunch,
                         font: .system(size: height > 155 ? 25 : 20, weight: .black, design: .rounded),
-                        fillColor: Color(hex: 0xFFE95C),
-                        strokeColor: deepRoyal,
+                        fillColor: Color(hex: 0xFFF066),
+                        strokeColor: Color(hex: 0x0A329E),
                         strokeWidth: 2.2
                     )
                     Text(promo.secondaryPerk)
@@ -1002,7 +1002,7 @@ private struct FoodLoopCampaignPosterArt: View {
     // MARK: Style 5 — Full-Bleed Surprise Drop Ribbon Showcase (Zero-Crop Bursting Mystery Bag)
 
     private var surpriseDropRibbonPoster: some View {
-        let deepPlum = Color(hex: 0x35086B)
+        let vibrantOrchid = Color(hex: 0x7A1FD1)
         return ZStack(alignment: .leading) {
             // 100% uncropped full-bleed royal-purple/magenta burst with kraft bag, bento, croissants & Thai pinto intact!
             Image(promo.bannerAssetName)
@@ -1013,8 +1013,8 @@ private struct FoodLoopCampaignPosterArt: View {
 
             LinearGradient(
                 stops: [
-                    .init(color: deepPlum.opacity(0.72), location: 0.0),
-                    .init(color: deepPlum.opacity(0.32), location: 0.44),
+                    .init(color: vibrantOrchid.opacity(0.60), location: 0.0),
+                    .init(color: vibrantOrchid.opacity(0.24), location: 0.44),
                     .init(color: .clear, location: 0.62)
                 ],
                 startPoint: .leading,
@@ -1050,7 +1050,7 @@ private struct FoodLoopCampaignPosterArt: View {
                     text: dynamicPunch,
                     font: .system(size: height > 155 ? 21.5 : 17.5, weight: .black, design: .rounded),
                     fillColor: .white,
-                    strokeColor: deepPlum,
+                    strokeColor: Color(hex: 0x5C12A3),
                     strokeWidth: 2.2
                 )
 
@@ -1104,7 +1104,7 @@ private struct FoodLoopCampaignPosterArt: View {
                 .padding(.vertical, 6.5)
                 .background(
                     LinearGradient(
-                        colors: [Color(hex: 0xD91A7A), Color(hex: 0x7A16B0)],
+                        colors: [Color(hex: 0xFF2E93), Color(hex: 0x9B28F2)],
                         startPoint: .leading,
                         endPoint: .trailing
                     )
@@ -1269,11 +1269,11 @@ private struct FoodLoopCampaignPosterArt: View {
                 .frame(width: width, height: height)
                 .clipped()
 
-            // Velvety deep-emerald left atmospheric scrim so gold & ivory typography glows effortlessly
+            // Bright radiant emerald left tint so sunlit gold & ivory typography glows effortlessly
             LinearGradient(
                 stops: [
-                    .init(color: deepTint.opacity(0.80), location: 0.0),
-                    .init(color: deepTint.opacity(0.42), location: 0.44),
+                    .init(color: deepTint.opacity(0.68), location: 0.0),
+                    .init(color: deepTint.opacity(0.32), location: 0.44),
                     .init(color: .clear, location: 0.64)
                 ],
                 startPoint: .leading,

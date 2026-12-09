@@ -123,13 +123,13 @@ public struct FlashPromoCountdownPill: View {
         .padding(.vertical, 4)
         .background(
             LinearGradient(
-                colors: [Color(hex: 0xC62828), Color(hex: 0xEA580C)],
+                colors: [Color(hex: 0xFF3B2F), Color(hex: 0xFF821A)],
                 startPoint: .leading,
                 endPoint: .trailing
             )
         )
         .clipShape(Capsule())
-        .shadow(color: Color(hex: 0xC62828).opacity(0.24), radius: 4, y: 1.5)
+        .shadow(color: Color(hex: 0xFF4E26).opacity(0.30), radius: 5, y: 2)
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
             while !Task.isCancelled {
@@ -170,8 +170,8 @@ public struct DiscoverCouponAndPromoStrip: View {
             HStack(spacing: 8) {
                 HStack(spacing: 5.5) {
                     Image(systemName: "ticket.fill")
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(Color(hex: 0xC62828))
+                        .font(.system(size: 13.5, weight: .bold))
+                        .foregroundStyle(Color(hex: 0xFF3E26))
                     Text(FL.t("โค้ดลดเด็ด เก็บไว้ใช้เลย", "Grab Today's Vouchers"))
                         .flSingleLineHeading(size: 14.5, weight: .bold)
                         .foregroundStyle(FoodLoopColors.inkPrimary)

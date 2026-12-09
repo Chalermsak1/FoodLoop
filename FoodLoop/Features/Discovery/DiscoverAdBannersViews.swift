@@ -51,8 +51,8 @@ public enum FoodLoopPartnerAdCatalog {
             ctaTh: "ดูเมนูร้านนี้",
             ctaEn: "View Menu",
             bannerArtAssetName: "PromoAdSamyanBakery",
-            primaryHex: 0x6F3310,
-            accentHex: 0xFFE8A3,
+            primaryHex: 0xFF7B00,
+            accentHex: 0xFFF4B8,
             action: .openStore(providerId: "prov_samyan_bake")
         ),
         SponsoredPartnerAd(
@@ -68,8 +68,8 @@ public enum FoodLoopPartnerAdCatalog {
             ctaTh: "เก็บโค้ดเลย",
             ctaEn: "Grab Voucher",
             bannerArtAssetName: "PromoAdPromptPay",
-            primaryHex: 0x0A3552,
-            accentHex: 0x93F5C5,
+            primaryHex: 0x00A884,
+            accentHex: 0xFFE854,
             action: .openCouponVault
         ),
         SponsoredPartnerAd(
@@ -85,8 +85,8 @@ public enum FoodLoopPartnerAdCatalog {
             ctaTh: "จองดีลรอบเย็น",
             ctaEn: "Shop Drops",
             bannerArtAssetName: "PromoAdNightDrop",
-            primaryHex: 0xA32917,
-            accentHex: 0xFFE599,
+            primaryHex: 0xFF3E26,
+            accentHex: 0xFFE866,
             action: .filterFlashDeals
         ),
         SponsoredPartnerAd(
@@ -102,8 +102,8 @@ public enum FoodLoopPartnerAdCatalog {
             ctaTh: "ชวนเพื่อนเลย",
             ctaEn: "Invite Friend",
             bannerArtAssetName: "PromoAdInviteFriends",
-            primaryHex: 0x0D4D2E,
-            accentHex: 0xFDE68A,
+            primaryHex: 0x00B06B,
+            accentHex: 0xFFF066,
             action: .openInviteSheet
         )
     ]
@@ -164,8 +164,15 @@ public struct DiscoverPromoTickerBanner: View {
                 .foregroundStyle(.white)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
-                .background(FoodLoopColors.flashDealGradient)
+                .background(
+                    LinearGradient(
+                        colors: [Color(hex: 0xFF3E26), Color(hex: 0xFF8A1F)],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                )
                 .clipShape(Capsule())
+                .shadow(color: Color(hex: 0xFF5A26).opacity(0.28), radius: 4, y: 1.5)
                 .fixedSize()
 
                 Text(FL.t(currentItem.textTh, currentItem.textEn))
@@ -178,22 +185,26 @@ public struct DiscoverPromoTickerBanner: View {
 
                 Image(systemName: "chevron.right")
                     .font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(FoodLoopColors.accentDeep)
+                    .foregroundStyle(Color(hex: 0xFF6B1A))
             }
             .padding(.horizontal, 11)
             .padding(.vertical, 8.5)
             .background(
                 LinearGradient(
-                    colors: [FoodLoopColors.cream, Color(hex: 0xFFF9EE)],
+                    colors: [
+                        Color.adaptive(lightHex: 0xFFFBF0, darkHex: 0x261F15),
+                        Color.adaptive(lightHex: 0xFFEFD6, darkHex: 0x322416)
+                    ],
                     startPoint: .leading,
                     endPoint: .trailing
                 )
             )
-            .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 13, style: .continuous)
-                    .stroke(FoodLoopColors.marigold.opacity(0.32), lineWidth: 1)
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .stroke(Color(hex: 0xFF9F1C).opacity(0.42), lineWidth: 1.1)
             )
+            .shadow(color: Color(hex: 0xFF8A1F).opacity(0.10), radius: 6, y: 2)
         }
         .buttonStyle(TactilePressButtonStyle(pressedScale: 0.98, enableHaptic: false))
         .task(id: scenePhase) {
@@ -220,69 +231,87 @@ public struct DiscoverVisualPromoBentoGrid: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 11) {
-            // Editorial Section Header + Live Glow Pill
+            // Editorial Section Header + Vibrant Live Glow Pill
             HStack(alignment: .center, spacing: 6) {
                 Image(systemName: "sparkles")
-                    .font(.system(size: 13.5, weight: .bold))
-                    .foregroundStyle(FoodLoopColors.coralFlash)
+                    .font(.system(size: 14.5, weight: .bold))
+                    .foregroundStyle(
+                        LinearGradient(
+                            colors: [Color(hex: 0xFF3E26), Color(hex: 0xFFA21A)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
                 Text(FL.t("โปรเด็ดน่ากดวันนี้", "Today's Hot Picks"))
                     .flSingleLineHeading(size: 17.5, weight: .heavy)
                     .foregroundStyle(FoodLoopColors.inkPrimary)
 
                 Spacer()
 
-                HStack(spacing: 4) {
+                HStack(spacing: 4.5) {
                     Circle()
-                        .fill(FoodLoopColors.coralFlash)
-                        .frame(width: 6, height: 6)
+                        .fill(Color(hex: 0xFF3B2F))
+                        .frame(width: 6.5, height: 6.5)
+                        .shadow(color: Color(hex: 0xFF3B2F).opacity(0.55), radius: 3)
                     Text(FL.t("อัปเดตสด", "LIVE NOW"))
                         .font(.system(size: 10, weight: .heavy))
-                        .foregroundStyle(FoodLoopColors.coralFlash)
+                        .foregroundStyle(Color.adaptive(lightHex: 0xE53216, darkHex: 0xFF8B73))
                 }
-                .padding(.horizontal, 8.5)
-                .padding(.vertical, 3.5)
-                .background(FoodLoopColors.coralSurface)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 4)
+                .background(
+                    LinearGradient(
+                        colors: [
+                            Color.adaptive(lightHex: 0xFFF2EB, darkHex: 0x3A1D18),
+                            Color.adaptive(lightHex: 0xFFE3D6, darkHex: 0x45221B)
+                        ],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                )
                 .clipShape(Capsule())
-                .overlay(Capsule().stroke(FoodLoopColors.coralFlash.opacity(0.22), lineWidth: 1))
+                .overlay(Capsule().stroke(Color(hex: 0xFF5A36).opacity(0.32), lineWidth: 1))
             }
 
-            // Asymmetric Studio Bento: Tall Vivid Left Hero + 2 Bright Contrasting Right Cards
+            // Asymmetric Sunlit Tropical Pop Bento: Tall Coral-Tangerine Left Hero + 2 Luminous Right Cards
             HStack(spacing: 10) {
-                // LEFT TALL HERO CARD: Evening 7 PM Half-Price Drop (100% vivid un-dimmed studio dish!)
+                // LEFT TALL HERO CARD: Sunlit Evening 7 PM Half-Price Drop
                 tallFlashHeroCard
                     .frame(maxWidth: .infinity)
 
-                // RIGHT STACK: Two Bright Light-Mode Studio Cards with Crisp Tilted Photo Pop-Outs
+                // RIGHT STACK: Two Vibrant Sunburst Pop Cards with Glossy Tilted Photo Pop-Outs
                 VStack(spacing: 10) {
                     brightStudioTile(
                         badgeIcon: "cup.and.saucer.fill",
                         badgeText: FL.t("สายคาเฟ่", "CAFÉ"),
-                        badgeBg: Color(hex: 0xB45309),
+                        badgeBg: Color(hex: 0xFFF6C8),
+                        badgeForeground: Color(hex: 0xC2410C),
                         title: FL.t("เบเกอรี่เริ่ม ฿35", "Bakery ฿35"),
                         subtitle: FL.t("เค้ก ครัวซองต์ มัทฉะ", "Cakes & matcha"),
-                        bgTop: Color(hex: 0xFFF8EB),
-                        bgBottom: Color(hex: 0xFDE5BA),
-                        borderColor: Color(hex: 0xF59E0B).opacity(0.35),
-                        titleColor: Color(hex: 0x4A2206),
-                        subtitleColor: Color(hex: 0x854D1A),
+                        bgTop: Color(hex: 0xFF7B00),
+                        bgMid: Color(hex: 0xFF9F1C),
+                        bgBottom: Color(hex: 0xFFCA3A),
+                        glowShadowColor: Color(hex: 0xFF8A00),
+                        textShadowColor: Color(hex: 0xA83C00),
                         photoAsset: "FoodCake",
-                        photoTilt: 3.5,
+                        photoTilt: 4.0,
                         action: .filterCategory(.bakery)
                     )
 
                     brightStudioTile(
                         badgeIcon: "gift.fill",
                         badgeText: FL.t("ฟรี ฿0", "FREE ฿0"),
-                        badgeBg: FoodLoopColors.forest,
+                        badgeBg: Color(hex: 0xFFF066),
+                        badgeForeground: Color(hex: 0x045D3A),
                         title: FL.t("มื้อฟรีแบ่งปัน", "Free Meals"),
                         subtitle: FL.t("จองฟรี รับด้วย QR", "Book & scan QR"),
-                        bgTop: Color(hex: 0xECFCF2),
-                        bgBottom: Color(hex: 0xC8F3D9),
-                        borderColor: FoodLoopColors.leaf.opacity(0.36),
-                        titleColor: FoodLoopColors.forestDeep,
-                        subtitleColor: FoodLoopColors.forest,
+                        bgTop: Color(hex: 0x00B873),
+                        bgMid: Color(hex: 0x06C6A8),
+                        bgBottom: Color(hex: 0x18CBE0),
+                        glowShadowColor: Color(hex: 0x06B6D4),
+                        textShadowColor: Color(hex: 0x045D3A),
                         photoAsset: "FoodMangoStickyRice",
-                        photoTilt: -3.5,
+                        photoTilt: -4.0,
                         action: .filterFreeMeals
                     )
                 }
@@ -290,7 +319,7 @@ public struct DiscoverVisualPromoBentoGrid: View {
             }
             .frame(height: 214)
 
-            // FULL-WIDTH GLEAMING BOTTOM ECO-PERK RIBBON (BYOC -฿10)
+            // FULL-WIDTH RADIANT TROPICAL ECO-PERK RIBBON (BYOC -฿10)
             byocWideFeatureCard
         }
     }
@@ -301,92 +330,100 @@ public struct DiscoverVisualPromoBentoGrid: View {
             onAction(.filterFlashDeals)
         } label: {
             ZStack(alignment: .topLeading) {
-                // Full-bleed crystal-clear studio food photography (top negative space + vivid Pad Krapow below!)
-                Image("QuickTileHotDeals")
+                // Full-bleed sunlit coral-tangerine vertical studio food hero (bright rays + sizzling Pad Krapow!)
+                Image("PromoAdFlashBento")
                     .resizable()
                     .scaledToFill()
                     .frame(minWidth: 0, maxWidth: .infinity, minHeight: 214, maxHeight: 214)
                     .clipped()
 
-                // Whisper-soft top-only gradient so the ruby background reads richly while the food stays 100% vibrant!
+                // Luminous coral-tangerine top readability glow (ZERO dark maroon!)
                 LinearGradient(
                     stops: [
-                        .init(color: Color(hex: 0x7A160B).opacity(0.86), location: 0.0),
-                        .init(color: Color(hex: 0x9E2111).opacity(0.55), location: 0.36),
-                        .init(color: .clear, location: 0.62)
+                        .init(color: Color(hex: 0xFF3A24).opacity(0.68), location: 0.0),
+                        .init(color: Color(hex: 0xFF6B1A).opacity(0.32), location: 0.34),
+                        .init(color: .clear, location: 0.56)
                     ],
                     startPoint: .top,
                     endPoint: .bottom
                 )
 
-                // Subtle bottom-left vignette only behind the floating CTA arrow
+                // Soft warm bottom sunset glaze solely behind the bottom CTA row
                 LinearGradient(
-                    colors: [.clear, Color.black.opacity(0.32)],
+                    colors: [.clear, Color(hex: 0xC83C0B).opacity(0.30)],
                     startPoint: .center,
                     endPoint: .bottom
                 )
 
-                VStack(alignment: .leading, spacing: 5) {
-                    // Luminous Sunset Pill
+                VStack(alignment: .leading, spacing: 4.5) {
+                    // Popping Sunny Lemon-Gold Drop Pill
                     HStack(spacing: 4) {
                         Image(systemName: "flame.fill")
-                            .font(.system(size: 9.5, weight: .bold))
-                            .foregroundStyle(Color(hex: 0xFFE57A))
+                            .font(.system(size: 9.5, weight: .heavy))
+                            .foregroundStyle(Color(hex: 0xE53216))
                         Text(FL.t("รอบเย็น 19:00", "7 PM DROP"))
-                            .font(.system(size: 10, weight: .heavy))
-                            .foregroundStyle(.white)
+                            .font(.system(size: 10, weight: .black))
+                            .foregroundStyle(Color(hex: 0x9A1C00))
                     }
-                    .padding(.horizontal, 8.5)
+                    .padding(.horizontal, 9)
                     .padding(.vertical, 4)
-                    .background(FoodLoopColors.flashDealGradient)
+                    .background(
+                        LinearGradient(
+                            colors: [Color(hex: 0xFFF37A), Color(hex: 0xFFD43B)],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                    )
                     .clipShape(Capsule())
-                    .overlay(Capsule().stroke(Color.white.opacity(0.32), lineWidth: 1))
-                    .shadow(color: Color.black.opacity(0.18), radius: 4, y: 2)
+                    .overlay(Capsule().stroke(Color.white.opacity(0.75), lineWidth: 1))
+                    .shadow(color: Color(hex: 0xB82500).opacity(0.24), radius: 4, y: 2)
 
                     Text(FL.t("ลดครึ่งราคา", "50% Off"))
-                        .font(.system(size: 21, weight: .black, design: .rounded))
+                        .font(.system(size: 22, weight: .black, design: .rounded))
                         .foregroundStyle(.white)
                         .lineLimit(1)
                         .minimumScaleFactor(0.82)
-                        .shadow(color: .black.opacity(0.28), radius: 3, y: 1.5)
+                        .shadow(color: Color(hex: 0xA82000).opacity(0.45), radius: 3.5, y: 1.5)
 
                     Text(FL.t("ข้าวร้อน & เบนโตะก่อนปิด", "Hot plates before close"))
-                        .flSingleLineMeta(size: 11, weight: .semibold, minScale: 0.80)
-                        .foregroundStyle(Color(hex: 0xFFEBC2))
+                        .flSingleLineMeta(size: 11, weight: .bold, minScale: 0.80)
+                        .foregroundStyle(Color.white.opacity(0.96))
+                        .shadow(color: Color(hex: 0xA82000).opacity(0.35), radius: 2, y: 1)
 
                     Spacer()
 
                     HStack {
                         Text(FL.t("ดูดีลเลย", "Explore"))
-                            .font(.system(size: 10.5, weight: .heavy))
-                            .foregroundStyle(Color(hex: 0x8A1C0E))
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 5)
-                            .background(Color.white.opacity(0.95))
+                            .font(.system(size: 10.5, weight: .black))
+                            .foregroundStyle(Color(hex: 0xE53216))
+                            .padding(.horizontal, 11)
+                            .padding(.vertical, 5.5)
+                            .background(Color.white)
                             .clipShape(Capsule())
-                            .shadow(color: .black.opacity(0.20), radius: 4, y: 2)
+                            .shadow(color: Color(hex: 0xB82500).opacity(0.26), radius: 5, y: 2)
 
                         Spacer()
 
                         Image(systemName: "arrow.up.right")
-                            .font(.system(size: 10.5, weight: .heavy))
+                            .font(.system(size: 10.5, weight: .black))
                             .foregroundStyle(.white)
-                            .frame(width: 26, height: 26)
-                            .background(Color.black.opacity(0.35))
+                            .frame(width: 27, height: 27)
+                            .background(Color(hex: 0xFF5A1F).opacity(0.75))
                             .background(.ultraThinMaterial)
                             .clipShape(Circle())
-                            .overlay(Circle().stroke(Color.white.opacity(0.35), lineWidth: 1))
+                            .overlay(Circle().stroke(Color.white.opacity(0.70), lineWidth: 1.2))
+                            .shadow(color: Color(hex: 0xB82500).opacity(0.24), radius: 4, y: 2)
                     }
                 }
                 .padding(12)
             }
             .frame(height: 214)
-            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: 21, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .stroke(Color(hex: 0xFFCE73).opacity(0.45), lineWidth: 1.2)
+                RoundedRectangle(cornerRadius: 21, style: .continuous)
+                    .stroke(Color(hex: 0xFFE58F).opacity(0.65), lineWidth: 1.3)
             )
-            .shadow(color: Color(hex: 0x8F1D0E).opacity(0.22), radius: 11, y: 5)
+            .shadow(color: Color(hex: 0xFF5722).opacity(0.28), radius: 12, y: 5)
         }
         .buttonStyle(TactilePressButtonStyle(pressedScale: 0.96, enableHaptic: false))
     }
@@ -395,13 +432,14 @@ public struct DiscoverVisualPromoBentoGrid: View {
         badgeIcon: String,
         badgeText: String,
         badgeBg: Color,
+        badgeForeground: Color,
         title: String,
         subtitle: String,
         bgTop: Color,
+        bgMid: Color,
         bgBottom: Color,
-        borderColor: Color,
-        titleColor: Color,
-        subtitleColor: Color,
+        glowShadowColor: Color,
+        textShadowColor: Color,
         photoAsset: String,
         photoTilt: Double,
         action: SponsoredBannerAction
@@ -410,68 +448,82 @@ public struct DiscoverVisualPromoBentoGrid: View {
             FoodLoopHaptics.lightTap()
             onAction(action)
         } label: {
-            ZStack(alignment: .trailing) {
-                LinearGradient(
-                    colors: [bgTop, bgBottom],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-
-                // Soft decorative glow behind tilted food photo
-                Circle()
-                    .fill(Color.white.opacity(0.55))
-                    .frame(width: 84, height: 84)
-                    .blur(radius: 12)
-                    .offset(x: -4, y: 8)
-
-                HStack(spacing: 6) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        HStack(spacing: 3.5) {
-                            Image(systemName: badgeIcon)
-                                .font(.system(size: 8.5, weight: .bold))
-                            Text(badgeText)
-                                .font(.system(size: 9.5, weight: .heavy))
-                        }
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 7.5)
-                        .padding(.vertical, 3)
-                        .background(badgeBg)
-                        .clipShape(Capsule())
-
-                        Spacer(minLength: 2)
-
-                        Text(title)
-                            .flSingleLineCardTitle(size: 14, weight: .heavy, minScale: 0.78)
-                            .foregroundStyle(titleColor)
-                        Text(subtitle)
-                            .flSingleLineMeta(size: 10, weight: .semibold, minScale: 0.78)
-                            .foregroundStyle(subtitleColor)
+            HStack(spacing: 6) {
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 3.5) {
+                        Image(systemName: badgeIcon)
+                            .font(.system(size: 8.5, weight: .heavy))
+                        Text(badgeText)
+                            .font(.system(size: 9.5, weight: .black))
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .foregroundStyle(badgeForeground)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(badgeBg)
+                    .clipShape(Capsule())
+                    .shadow(color: textShadowColor.opacity(0.18), radius: 3, y: 1)
 
-                    // Crisp UN-DIMMED framed food photo pop-out with tactile Polaroid border & slight playful angle!
-                    Image(photoAsset)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(width: 64, height: 68)
-                        .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 13, style: .continuous)
-                                .stroke(Color.white, lineWidth: 2.5)
-                        )
-                        .rotationEffect(.degrees(photoTilt))
-                        .shadow(color: badgeBg.opacity(0.24), radius: 6, y: 3)
+                    Spacer(minLength: 2)
+
+                    Text(title)
+                        .flSingleLineCardTitle(size: 14.5, weight: .black, minScale: 0.78)
+                        .foregroundStyle(.white)
+                        .shadow(color: textShadowColor.opacity(0.38), radius: 2.5, y: 1)
+                    Text(subtitle)
+                        .flSingleLineMeta(size: 10.5, weight: .bold, minScale: 0.78)
+                        .foregroundStyle(Color.white.opacity(0.95))
+                        .shadow(color: textShadowColor.opacity(0.28), radius: 2, y: 1)
                 }
-                .padding(.horizontal, 11)
-                .padding(.vertical, 10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                // Crisp glossy un-dimmed photo pop-out framed in bright white with playful tilt
+                Image(photoAsset)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: 65, height: 69)
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .stroke(Color.white, lineWidth: 2.8)
+                    )
+                    .rotationEffect(.degrees(photoTilt))
+                    .shadow(color: textShadowColor.opacity(0.32), radius: 7, y: 3)
             }
+            .padding(.horizontal, 11)
+            .padding(.vertical, 10)
             .frame(height: 102)
-            .clipShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 19, style: .continuous)
-                    .stroke(borderColor, lineWidth: 1.1)
+            .background(
+                ZStack {
+                    LinearGradient(
+                        colors: [bgTop, bgMid, bgBottom],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+
+                    // Radiant sunlit bloom behind the floating food pop-out
+                    Circle()
+                        .fill(Color.white.opacity(0.38))
+                        .frame(width: 96, height: 96)
+                        .blur(radius: 16)
+                        .offset(x: 56, y: 6)
+
+                    // Playful subtle pop-art diagonal sheen ray
+                    LinearGradient(
+                        colors: [Color.white.opacity(0.20), .clear],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .frame(height: 44)
+                    .offset(y: -34)
+                }
+                .clipped()
             )
-            .shadow(color: badgeBg.opacity(0.11), radius: 8, y: 3)
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .stroke(Color.white.opacity(0.45), lineWidth: 1.2)
+            )
+            .shadow(color: glowShadowColor.opacity(0.28), radius: 10, y: 4)
         }
         .buttonStyle(TactilePressButtonStyle(pressedScale: 0.96, enableHaptic: false))
     }
@@ -485,16 +537,17 @@ public struct DiscoverVisualPromoBentoGrid: View {
                 Image("PromoAdPromptPay")
                     .resizable()
                     .scaledToFill()
-                    .frame(height: 76)
+                    .frame(height: 78)
                     .frame(maxWidth: .infinity)
                     .clipped()
 
+                // Bright luminous tropical emerald-to-turquoise horizontal wash (ZERO dark black scrim!)
                 LinearGradient(
                     stops: [
-                        .init(color: Color(hex: 0x073D24).opacity(0.95), location: 0.0),
-                        .init(color: Color(hex: 0x0B5439).opacity(0.88), location: 0.56),
-                        .init(color: Color(hex: 0x0B5439).opacity(0.28), location: 0.80),
-                        .init(color: Color(hex: 0x073D24).opacity(0.12), location: 1.0)
+                        .init(color: Color(hex: 0x00A86B).opacity(0.95), location: 0.0),
+                        .init(color: Color(hex: 0x00BFA5).opacity(0.88), location: 0.60),
+                        .init(color: Color(hex: 0x06C6D8).opacity(0.38), location: 0.80),
+                        .init(color: Color(hex: 0x06C6D8).opacity(0.08), location: 1.0)
                     ],
                     startPoint: .leading,
                     endPoint: .trailing
@@ -503,53 +556,63 @@ public struct DiscoverVisualPromoBentoGrid: View {
                 HStack(spacing: 11) {
                     ZStack {
                         Circle()
-                            .fill(FoodLoopColors.marigoldGoldGradient)
-                            .frame(width: 42, height: 42)
-                            .shadow(color: FoodLoopColors.marigold.opacity(0.35), radius: 6, y: 2)
+                            .fill(
+                                LinearGradient(
+                                    colors: [Color(hex: 0xFFF066), Color(hex: 0xFF9F1C)],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                            )
+                            .frame(width: 44, height: 44)
+                            .overlay(Circle().stroke(Color.white.opacity(0.75), lineWidth: 1.4))
+                            .shadow(color: Color(hex: 0x007A55).opacity(0.28), radius: 6, y: 2)
                         Image(systemName: "leaf.arrow.triangle.circlepath")
-                            .font(.system(size: 18, weight: .bold))
+                            .font(.system(size: 18, weight: .black))
                             .foregroundStyle(.white)
+                            .shadow(color: Color(hex: 0xB85600).opacity(0.35), radius: 2, y: 1)
                     }
 
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack(spacing: 5) {
+                    VStack(alignment: .leading, spacing: 2.5) {
+                        HStack(spacing: 5.5) {
                             Text(FL.t("พกกล่องมาเอง", "ECO BYOC"))
-                                .font(.system(size: 9.5, weight: .heavy))
-                                .foregroundStyle(FoodLoopColors.forestDeep)
-                                .padding(.horizontal, 7)
-                                .padding(.vertical, 2)
-                                .background(Color(hex: 0xFFE57A))
+                                .font(.system(size: 9.5, weight: .black))
+                                .foregroundStyle(Color(hex: 0x045D3A))
+                                .padding(.horizontal, 7.5)
+                                .padding(.vertical, 2.5)
+                                .background(Color(hex: 0xFFF066))
                                 .clipShape(Capsule())
                             Text(FL.t("ลดเพิ่ม ฿10 ทันที!", "Extra ฿10 Off!"))
-                                .flSingleLineCardTitle(size: 14, weight: .heavy, minScale: 0.82)
+                                .flSingleLineCardTitle(size: 14.5, weight: .black, minScale: 0.82)
                                 .foregroundStyle(.white)
+                                .shadow(color: Color(hex: 0x006647).opacity(0.35), radius: 2, y: 1)
                         }
                         Text(FL.t("ใช้โค้ด BYOC10 · ช่วยลดพลาสติกไปด้วยกัน", "Code BYOC10 · Skip single-use plastic"))
-                            .flSingleLineMeta(size: 10.5, weight: .medium, minScale: 0.80)
-                            .foregroundStyle(Color.white.opacity(0.88))
+                            .flSingleLineMeta(size: 10.5, weight: .bold, minScale: 0.80)
+                            .foregroundStyle(Color.white.opacity(0.96))
+                            .shadow(color: Color(hex: 0x006647).opacity(0.28), radius: 2, y: 1)
                     }
 
                     Spacer(minLength: 4)
 
                     Text(FL.t("เก็บโค้ด", "Claim"))
-                        .font(.system(size: 11, weight: .heavy))
-                        .foregroundStyle(FoodLoopColors.forestDeep)
-                        .padding(.horizontal, 11)
-                        .padding(.vertical, 6.5)
+                        .font(.system(size: 11.5, weight: .black))
+                        .foregroundStyle(Color(hex: 0x008A5E))
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 7)
                         .background(Color.white)
                         .clipShape(Capsule())
-                        .shadow(color: .black.opacity(0.18), radius: 4, y: 2)
+                        .shadow(color: Color(hex: 0x006647).opacity(0.24), radius: 5, y: 2)
                         .fixedSize()
                 }
                 .padding(.horizontal, 13)
             }
-            .frame(height: 76)
-            .clipShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
+            .frame(height: 78)
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 19, style: .continuous)
-                    .stroke(Color(hex: 0x86EFAC).opacity(0.35), lineWidth: 1.1)
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .stroke(Color.white.opacity(0.45), lineWidth: 1.2)
             )
-            .shadow(color: FoodLoopColors.forestDeep.opacity(0.18), radius: 10, y: 4)
+            .shadow(color: Color(hex: 0x00B87C).opacity(0.28), radius: 11, y: 4)
         }
         .buttonStyle(TactilePressButtonStyle(pressedScale: 0.97, enableHaptic: false))
     }
@@ -592,9 +655,19 @@ public struct DiscoverSponsoredPartnerAdsStrip: View {
         }
     }
 
+    private func badgeAndCtaInk(for ad: SponsoredPartnerAd) -> Color {
+        switch ad.id {
+        case "ad_samyan_butterbake": return Color(hex: 0xB84200)
+        case "ad_promptpay_zero_fee": return Color(hex: 0x046854)
+        case "ad_night_happy_hour": return Color(hex: 0xC4220B)
+        default: return Color(hex: 0x04683F)
+        }
+    }
+
     private func sponsoredAdCard(_ ad: SponsoredPartnerAd) -> some View {
         let primary = Color(hex: ad.primaryHex)
         let accent = Color(hex: ad.accentHex)
+        let crispInk = badgeAndCtaInk(for: ad)
 
         return Button {
             FoodLoopHaptics.mediumTap()
@@ -608,12 +681,12 @@ public struct DiscoverSponsoredPartnerAdsStrip: View {
                     .frame(width: 320, height: 156)
                     .clipped()
 
-                // Soft left readability gradient preserving crisp food artwork on the right
+                // Luminous left readability gradient letting our bright sunlit artwork shine vibrantly on the right!
                 LinearGradient(
                     stops: [
-                        .init(color: primary.opacity(0.92), location: 0.0),
-                        .init(color: primary.opacity(0.74), location: 0.46),
-                        .init(color: primary.opacity(0.10), location: 0.72),
+                        .init(color: primary.opacity(0.88), location: 0.0),
+                        .init(color: primary.opacity(0.66), location: 0.45),
+                        .init(color: primary.opacity(0.08), location: 0.70),
                         .init(color: .clear, location: 1.0)
                     ],
                     startPoint: .leading,
@@ -623,57 +696,59 @@ public struct DiscoverSponsoredPartnerAdsStrip: View {
                 VStack(alignment: .leading, spacing: 5) {
                     HStack(spacing: 5) {
                         Text(ad.tag)
-                            .font(.system(size: 9.5, weight: .heavy))
-                            .foregroundStyle(primary)
-                            .padding(.horizontal, 7.5)
+                            .font(.system(size: 9.5, weight: .black))
+                            .foregroundStyle(crispInk)
+                            .padding(.horizontal, 8)
                             .padding(.vertical, 2.5)
                             .background(accent)
                             .clipShape(Capsule())
 
                         Text(ad.brand)
                             .font(.system(size: 10.5, weight: .bold))
-                            .foregroundStyle(Color.white.opacity(0.92))
+                            .foregroundStyle(Color.white.opacity(0.96))
                             .lineLimit(1)
+                            .shadow(color: primary.opacity(0.45), radius: 2, y: 1)
                     }
 
                     Text(ad.headline)
-                        .font(.system(size: 15, weight: .heavy))
+                        .font(.system(size: 15.5, weight: .black))
                         .foregroundStyle(.white)
                         .lineSpacing(1.5)
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
-                        .shadow(color: .black.opacity(0.25), radius: 3, y: 1)
+                        .shadow(color: Color.black.opacity(0.22), radius: 3, y: 1)
 
                     Text(ad.detail)
-                        .font(.system(size: 10.5, weight: .semibold))
-                        .foregroundStyle(Color.white.opacity(0.88))
+                        .font(.system(size: 10.5, weight: .bold))
+                        .foregroundStyle(Color.white.opacity(0.95))
                         .lineLimit(1)
+                        .shadow(color: Color.black.opacity(0.16), radius: 2, y: 1)
 
                     Spacer(minLength: 4)
 
                     HStack(spacing: 4) {
                         Text(ad.cta)
-                            .font(.system(size: 11.5, weight: .heavy))
+                            .font(.system(size: 11.5, weight: .black))
                         Image(systemName: "arrow.right")
-                            .font(.system(size: 10, weight: .heavy))
+                            .font(.system(size: 10, weight: .black))
                     }
-                    .foregroundStyle(primary)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
+                    .foregroundStyle(crispInk)
+                    .padding(.horizontal, 12.5)
+                    .padding(.vertical, 6.5)
                     .background(Color.white)
                     .clipShape(Capsule())
-                    .shadow(color: .black.opacity(0.16), radius: 4, y: 2)
+                    .shadow(color: Color.black.opacity(0.16), radius: 5, y: 2)
                 }
-                .frame(width: 210, alignment: .leading)
+                .frame(width: 212, alignment: .leading)
                 .padding(14)
             }
             .frame(width: 320, height: 156)
-            .clipShape(RoundedRectangle(cornerRadius: 21, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 21, style: .continuous)
-                    .stroke(Color.white.opacity(0.22), lineWidth: 1)
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .stroke(Color.white.opacity(0.42), lineWidth: 1.2)
             )
-            .shadow(color: primary.opacity(0.24), radius: 11, y: 5)
+            .shadow(color: primary.opacity(0.28), radius: 12, y: 5)
         }
         .buttonStyle(TactilePressButtonStyle(pressedScale: 0.96, enableHaptic: false))
     }
@@ -703,9 +778,9 @@ public struct DiscoverReferralAdBanner: View {
 
                 LinearGradient(
                     stops: [
-                        .init(color: FoodLoopColors.forestDeep.opacity(0.95), location: 0.0),
-                        .init(color: FoodLoopColors.forest.opacity(0.86), location: 0.45),
-                        .init(color: FoodLoopColors.forest.opacity(0.15), location: 0.70),
+                        .init(color: Color(hex: 0x00A86B).opacity(0.90), location: 0.0),
+                        .init(color: Color(hex: 0x0EC983).opacity(0.74), location: 0.44),
+                        .init(color: Color(hex: 0x20DE9A).opacity(0.12), location: 0.68),
                         .init(color: .clear, location: 1.0)
                     ],
                     startPoint: .leading,
@@ -715,37 +790,45 @@ public struct DiscoverReferralAdBanner: View {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 5) {
                         Image(systemName: "person.2.fill")
-                            .font(.system(size: 9.5, weight: .bold))
-                        Text(FL.t("ชวนเพื่อนรับสิทธิ์พิเศษ", "INVITE & SAVE"))
                             .font(.system(size: 9.5, weight: .heavy))
+                        Text(FL.t("ชวนเพื่อนรับสิทธิ์พิเศษ", "INVITE & SAVE"))
+                            .font(.system(size: 9.5, weight: .black))
                             .tracking(0.4)
                     }
-                    .foregroundStyle(FoodLoopColors.forestDeep)
-                    .padding(.horizontal, 9)
+                    .foregroundStyle(Color(hex: 0x045D3A))
+                    .padding(.horizontal, 9.5)
                     .padding(.vertical, 3.5)
-                    .background(Color(hex: 0xFFE57A))
+                    .background(Color(hex: 0xFFF066))
                     .clipShape(Capsule())
+                    .shadow(color: Color(hex: 0x006647).opacity(0.20), radius: 3, y: 1)
 
                     Text(FL.t("ชวนเพื่อนมาอิ่มคุ้ม\nรับโค้ด ฿30 ทั้งคู่!", "Invite a Friend,\nBoth Get ฿30 Off!"))
-                        .font(.system(size: 16.5, weight: .heavy))
+                        .font(.system(size: 17, weight: .black))
                         .foregroundStyle(.white)
                         .lineSpacing(1.5)
-                        .shadow(color: .black.opacity(0.25), radius: 3, y: 1)
+                        .shadow(color: Color(hex: 0x006647).opacity(0.35), radius: 3, y: 1.5)
 
                     Spacer(minLength: 2)
 
                     HStack(spacing: 5) {
                         Text(FL.t("ชวนเลย · LOOPBKK30", "Invite · LOOPBKK30"))
-                            .font(.system(size: 11.5, weight: .heavy))
+                            .font(.system(size: 11.5, weight: .black))
                         Image(systemName: "arrow.right")
-                            .font(.system(size: 10, weight: .heavy))
+                            .font(.system(size: 10, weight: .black))
                     }
-                    .foregroundStyle(FoodLoopColors.forestDeep)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
-                    .background(FoodLoopColors.marigoldGoldGradient)
+                    .foregroundStyle(Color(hex: 0x045D3A))
+                    .padding(.horizontal, 13)
+                    .padding(.vertical, 6.5)
+                    .background(
+                        LinearGradient(
+                            colors: [Color(hex: 0xFFF480), Color(hex: 0xFFD036)],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                    )
                     .clipShape(Capsule())
-                    .shadow(color: .black.opacity(0.18), radius: 4, y: 2)
+                    .overlay(Capsule().stroke(Color.white.opacity(0.75), lineWidth: 1))
+                    .shadow(color: Color(hex: 0x006647).opacity(0.22), radius: 5, y: 2)
                 }
                 .padding(16)
             }
@@ -753,9 +836,9 @@ public struct DiscoverReferralAdBanner: View {
             .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .stroke(Color.white.opacity(0.22), lineWidth: 1)
+                    .stroke(Color.white.opacity(0.45), lineWidth: 1.2)
             )
-            .shadow(color: FoodLoopColors.forestDeep.opacity(0.22), radius: 12, y: 5)
+            .shadow(color: Color(hex: 0x00B87C).opacity(0.28), radius: 12, y: 5)
         }
         .buttonStyle(TactilePressButtonStyle(pressedScale: 0.97, enableHaptic: false))
     }
