@@ -1974,8 +1974,9 @@ public struct PromotionsHubSheet: View {
                             )
                         }
                         .padding(4)
-                        .background(Color(hex: 0xECF4EF))
+                        .background(FoodLoopColors.mint)
                         .clipShape(Capsule())
+                        .overlay(Capsule().stroke(Color(hex: 0x00B873).opacity(0.20), lineWidth: 1))
 
                         if selectedTab == .vouchers {
                             FoodLoopCouponVaultContentView { action in
@@ -2001,7 +2002,19 @@ public struct PromotionsHubSheet: View {
                                                 .foregroundStyle(isSelected ? .white : FoodLoopColors.inkPrimary)
                                                 .padding(.horizontal, 13)
                                                 .padding(.vertical, 7)
-                                                .background(isSelected ? FoodLoopColors.forest : Color.white)
+                                                .background(
+                                                    Group {
+                                                        if isSelected {
+                                                            LinearGradient(
+                                                                colors: [Color(hex: 0x00B873), Color(hex: 0x06C6A8)],
+                                                                startPoint: .leading,
+                                                                endPoint: .trailing
+                                                            )
+                                                        } else {
+                                                            FoodLoopColors.surface
+                                                        }
+                                                    }
+                                                )
                                                 .clipShape(Capsule())
                                                 .overlay(Capsule().stroke(isSelected ? Color.clear : FoodLoopColors.border, lineWidth: 1))
                                                 .fixedSize()
@@ -2075,9 +2088,22 @@ public struct PromotionsHubSheet: View {
             }
             .foregroundStyle(isActive ? .white : FoodLoopColors.forest)
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 8.5)
-            .background(isActive ? FoodLoopColors.forest : Color.clear)
+            .padding(.vertical, 9)
+            .background(
+                Group {
+                    if isActive {
+                        LinearGradient(
+                            colors: [Color(hex: 0x00B873), Color(hex: 0x06C6A8)],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                    } else {
+                        Color.clear
+                    }
+                }
+            )
             .clipShape(Capsule())
+            .shadow(color: isActive ? Color(hex: 0x00B873).opacity(0.28) : .clear, radius: 5, y: 2)
         }
         .buttonStyle(.plain)
     }

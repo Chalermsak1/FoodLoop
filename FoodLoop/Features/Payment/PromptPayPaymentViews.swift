@@ -428,6 +428,7 @@ public struct PromptPayCheckoutSheet: View {
                         let isSelected = selectedCouponId == coupon.id
                         let isRedeemed = couponStore.isRedeemed(coupon.id)
                         let accent = Color(hex: coupon.accentHex)
+                        let accent2 = Color(hex: coupon.secondaryHex)
 
                         Button {
                             guard isEligible && !isRedeemed else { return }
@@ -437,17 +438,36 @@ public struct PromptPayCheckoutSheet: View {
                             showCouponPickerSheet = false
                         } label: {
                             HStack(spacing: 12) {
-                                VStack(spacing: 2) {
+                                VStack(spacing: 2.5) {
                                     Text(coupon.valueLabel)
                                         .font(.caption.weight(.black))
                                         .foregroundStyle(.white)
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.75)
                                     Text(coupon.code)
-                                        .font(.system(size: 9, weight: .bold, design: .monospaced))
-                                        .foregroundStyle(.white.opacity(0.9))
+                                        .font(.system(size: 8.5, weight: .heavy, design: .monospaced))
+                                        .foregroundStyle(.white)
+                                        .padding(.horizontal, 5)
+                                        .padding(.vertical, 1.5)
+                                        .background(Color.white.opacity(0.22))
+                                        .clipShape(Capsule())
                                 }
-                                .frame(width: 78, height: 58)
-                                .background(isEligible ? accent : FoodLoopColors.mutedInk)
-                                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                .frame(width: 82, height: 60)
+                                .background(
+                                    Group {
+                                        if isEligible {
+                                            LinearGradient(
+                                                colors: [accent, accent2],
+                                                startPoint: .topLeading,
+                                                endPoint: .bottomTrailing
+                                            )
+                                        } else {
+                                            FoodLoopColors.mutedInk
+                                        }
+                                    }
+                                )
+                                .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                                .shadow(color: isEligible ? accent.opacity(0.24) : .clear, radius: 4, y: 2)
 
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(coupon.title)
