@@ -404,6 +404,18 @@ public enum FoodPreparationStage: Int, CaseIterable, Identifiable, Codable, Send
         }
     }
 
+    /// Decodes a canonical snake_case stage key from Firestore (`reservations/{id}.preparationStage`).
+    public init?(backendStageKey: String) {
+        switch backendStageKey.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+        case "order_received": self = .orderReceived
+        case "preparing_in_kitchen": self = .preparingInKitchen
+        case "safety_checked_and_packed": self = .safetyCheckedAndPacked
+        case "ready_at_counter": self = .readyAtCounter
+        case "handed_over": self = .handedOver
+        default: return nil
+        }
+    }
+
     public var titleTh: String {
         switch self {
         case .orderReceived: return "ร้านรับคำสั่งจองแล้ว"
@@ -1114,6 +1126,55 @@ public struct Reservation: Identifiable, Codable, Hashable, Sendable {
     public var stockReturned: Bool
     public let createdAt: Date
     public var pickedUpAt: Date?
+    public var preparationStage: FoodPreparationStage?
+
+    public init(
+        id: String,
+        referenceCode: String,
+        listingId: String,
+        listingTitle: String,
+        providerId: String,
+        providerOwnerUid: String,
+        providerName: String,
+        pickupAddress: String,
+        pickupInstructions: String,
+        seekerUid: String,
+        quantity: Int,
+        status: ReservationStatus,
+        priceMode: PriceMode,
+        amountDueSatang: Int,
+        pickupStartAt: Date,
+        pickupEndAt: Date,
+        requestId: String,
+        cancellationReason: String?,
+        stockReturned: Bool,
+        createdAt: Date,
+        pickedUpAt: Date?,
+        preparationStage: FoodPreparationStage? = nil
+    ) {
+        self.id = id
+        self.referenceCode = referenceCode
+        self.listingId = listingId
+        self.listingTitle = listingTitle
+        self.providerId = providerId
+        self.providerOwnerUid = providerOwnerUid
+        self.providerName = providerName
+        self.pickupAddress = pickupAddress
+        self.pickupInstructions = pickupInstructions
+        self.seekerUid = seekerUid
+        self.quantity = quantity
+        self.status = status
+        self.priceMode = priceMode
+        self.amountDueSatang = amountDueSatang
+        self.pickupStartAt = pickupStartAt
+        self.pickupEndAt = pickupEndAt
+        self.requestId = requestId
+        self.cancellationReason = cancellationReason
+        self.stockReturned = stockReturned
+        self.createdAt = createdAt
+        self.pickedUpAt = pickedUpAt
+        self.preparationStage = preparationStage
+    }
 
     public func canSeekerCancelWithStockReturn(at referenceDate: Date = Date()) -> Bool {
         status == .confirmed && referenceDate < pickupStartAt

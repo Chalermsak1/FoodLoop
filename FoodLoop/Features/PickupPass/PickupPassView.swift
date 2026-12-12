@@ -9,7 +9,6 @@ public struct PickupPassView: View {
     let rawPickupToken: String?
     @Bindable var session: AppSessionViewModel
 
-    @State private var now = Date()
     @State private var isCancelling = false
     @State private var showCancelConfirm = false
     @State private var errorMessage: String?
@@ -158,7 +157,7 @@ public struct PickupPassView: View {
                                 showCancelConfirm = true
                             } label: {
                                 Text(
-                                    reservation.canSeekerCancelWithStockReturn(at: now)
+                                    reservation.canSeekerCancelWithStockReturn(at: Date())
                                         ? FL.t("ยกเลิกการจอง (คืนสิทธิ์อัตโนมัติ)", "Cancel Booking (Auto-Returns Meal)")
                                         : FL.t("ยกเลิกการจอง", "Cancel Booking")
                                 )
@@ -242,6 +241,22 @@ public struct PickupPassView: View {
         }
         .onDisappear {
             FoodLoopSpeechAccessibilityManager.shared.stop()
+        }
+        .task(id: reservation.id) {
+            simStore.syncFromServer(reservation)
+            do {
+                for try await updated in session.dependencies.reservationRepository.observeReservation(id: reservation.id) {
+                    simStore.syncFromServer(updated)
+                    withAnimation(FoodLoopSpring.snappy) {
+                        reservation = updated
+                    }
+                    if updated.status != .confirmed {
+                        offlineCache.remove(reservationId: updated.id)
+                    }
+                }
+            } catch is CancellationError {
+                // Normal dismissal
+            } catch {}
         }
         .task(id: reservation.listingId) {
             if let listing = try? await session.dependencies.listingRepository.fetchListing(id: reservation.listingId) {
@@ -332,14 +347,6 @@ public struct PickupPassView: View {
                 showCelebrationSheet = true
             }
         }
-        .task {
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(1))
-                withAnimation(.easeInOut(duration: 0.25)) {
-                    now = Date()
-                }
-            }
-        }
         .alert(FL.t("ยืนยันการยกเลิกการจอง?", "Cancel This Reservation?"), isPresented: $showCancelConfirm) {
             Button(FL.t("ไม่ยกเลิก", "Keep Booking"), role: .cancel) {}
             Button(FL.t("ยืนยันยกเลิก", "Confirm Cancel"), role: .destructive) {
@@ -347,7 +354,7 @@ public struct PickupPassView: View {
             }
         } message: {
             Text(
-                reservation.canSeekerCancelWithStockReturn(at: now)
+                reservation.canSeekerCancelWithStockReturn(at: Date())
                     ? FL.t(
                         "คุณยกเลิกก่อนเวลาเริ่มรับ ระบบจะคืนจำนวนอาหารให้ร้านโดยอัตโนมัติ",
                         "Cancelling before pickup starts automatically returns this meal to the store for someone else."
@@ -467,25 +474,7 @@ public struct PickupPassView: View {
     }
 
     private var countdownCompactBadge: some View {
-        let isExpiredNow = reservation.pickupEndAt <= now
-        return VStack(alignment: .trailing, spacing: 1) {
-            Text(isExpiredNow ? FL.t("สถานะ", "Window") : FL.t("เหลือเวลา", "Time left"))
-                .flScaledFont(size: 9.5, weight: .semibold)
-                .foregroundStyle(FoodLoopColors.accentDeep.opacity(0.85))
-            Text(BangkokDateFormatter.remainingCountdownString(until: reservation.pickupEndAt, now: now))
-                .font(.caption.bold().monospacedDigit())
-                .foregroundStyle(FoodLoopColors.accentDeep)
-                .contentTransition(.numericText())
-        }
-        .padding(.horizontal, 11)
-        .padding(.vertical, 6)
-        .background(FoodLoopColors.cream)
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .stroke(FoodLoopColors.accent.opacity(0.25), lineWidth: 1)
-        )
-        .fixedSize()
+        PickupWindowCountdownBadge(pickupEndAt: reservation.pickupEndAt)
     }
 
     // MARK: - 2. Unified Boarding-Pass QR Ticket Card
@@ -706,7 +695,7 @@ public struct PickupPassView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
-        .background(Color(hex: 0xF5FAF7))
+        .background(Color.adaptive(lightHex: 0xF5FAF7, darkHex: 0x16261D))
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
@@ -840,7 +829,7 @@ public struct PickupPassView: View {
             } label: {
                 HStack(spacing: 8) {
                     Image(systemName: paymentTx.status == .refunded ? "arrow.uturn.backward.circle.fill" : "checkmark.seal.fill")
-                        .foregroundStyle(paymentTx.status == .refunded ? FoodLoopColors.accentDeep : Color(hex: 0x113566))
+                        .foregroundStyle(paymentTx.status == .refunded ? FoodLoopColors.accentDeep : Color.adaptive(lightHex: 0x113566, darkHex: 0x7CC5FF))
                     VStack(alignment: .leading, spacing: 1) {
                         Text(
                             paymentTx.status == .refunded
@@ -854,7 +843,7 @@ public struct PickupPassView: View {
                                 )
                         )
                         .font(.caption.weight(.bold))
-                        .foregroundStyle(paymentTx.status == .refunded ? FoodLoopColors.accentDeep : Color(hex: 0x113566))
+                        .foregroundStyle(paymentTx.status == .refunded ? FoodLoopColors.accentDeep : Color.adaptive(lightHex: 0x113566, darkHex: 0x7CC5FF))
                         Text(FL.t("ดูใบเสร็จรับเงิน", "View payment receipt"))
                             .font(.caption2)
                             .foregroundStyle(FoodLoopColors.inkSecondary)
@@ -1088,6 +1077,37 @@ public struct PickupPassView: View {
         case .pickedUp: return .completed
         case .cancelledBySeeker, .cancelledByProvider: return .cancelled
         case .expired, .noShow: return .expired
+        }
+    }
+}
+
+/// Isolated 1-second leaf countdown badge powered by `TimelineView` so ticking seconds
+/// never re-renders the root `PickupPassView`, QR pass, or travel estimates.
+private struct PickupWindowCountdownBadge: View {
+    let pickupEndAt: Date
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let current = context.date
+            let isExpiredNow = pickupEndAt <= current
+            VStack(alignment: .trailing, spacing: 1) {
+                Text(isExpiredNow ? FL.t("สถานะ", "Window") : FL.t("เหลือเวลา", "Time left"))
+                    .flScaledFont(size: 9.5, weight: .semibold)
+                    .foregroundStyle(FoodLoopColors.accentDeep.opacity(0.85))
+                Text(BangkokDateFormatter.remainingCountdownString(until: pickupEndAt, now: current))
+                    .font(.caption.bold().monospacedDigit())
+                    .foregroundStyle(FoodLoopColors.accentDeep)
+                    .contentTransition(.numericText())
+            }
+            .padding(.horizontal, 11)
+            .padding(.vertical, 6)
+            .background(FoodLoopColors.cream)
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .stroke(FoodLoopColors.accent.opacity(0.25), lineWidth: 1)
+            )
+            .fixedSize()
         }
     }
 }

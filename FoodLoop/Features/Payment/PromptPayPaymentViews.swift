@@ -53,7 +53,7 @@ public struct PromptPayCheckoutSheet: View {
     @State private var showCouponPickerSheet = false
     @State private var transaction: PromptPayTransaction?
     @State private var selectedBank: SimulatedThaiBank = .kPlus
-    @State private var now: Date = Date()
+    @State private var isQRExpired: Bool = false
     @State private var phase: VerificationPhase = .awaitingScan
     @State private var scanLaserY: CGFloat = -78
     @State private var toastText: String?
@@ -101,21 +101,6 @@ public struct PromptPayCheckoutSheet: View {
     private var savedSatang: Int {
         guard let orig = originalTotalSatang else { return 0 }
         return max(0, orig - totalSatang)
-    }
-
-    private var remainingSeconds: Int {
-        guard let tx = transaction else { return 900 }
-        return max(0, Int(tx.expiresAt.timeIntervalSince(now)))
-    }
-
-    private var isQRExpired: Bool {
-        transaction != nil && remainingSeconds <= 0
-    }
-
-    private var countdownLabel: String {
-        let mins = remainingSeconds / 60
-        let secs = remainingSeconds % 60
-        return String(format: "%02d:%02d", mins, secs)
     }
 
     public var body: some View {
@@ -229,10 +214,21 @@ public struct PromptPayCheckoutSheet: View {
             .sheet(isPresented: $showCouponPickerSheet) {
                 checkoutCouponPickerSheet
             }
-            .task {
-                while !Task.isCancelled {
-                    try? await Task.sleep(for: .seconds(1))
-                    now = Date()
+            .task(id: transaction?.expiresAt) {
+                guard let expiresAt = transaction?.expiresAt else {
+                    isQRExpired = false
+                    return
+                }
+                let remaining = expiresAt.timeIntervalSinceNow
+                if remaining <= 0 {
+                    isQRExpired = true
+                    return
+                }
+                isQRExpired = false
+                try? await Task.sleep(for: .seconds(remaining))
+                guard !Task.isCancelled else { return }
+                withAnimation(FoodLoopSpring.snappy) {
+                    isQRExpired = true
                 }
             }
         }
@@ -537,19 +533,11 @@ public struct PromptPayCheckoutSheet: View {
 
     private var dynamicQRCard: some View {
         VStack(spacing: 14) {
-            // Live Expiry Countdown Pill
-            HStack(spacing: 6) {
-                Image(systemName: isQRExpired ? "clock.badge.exclamationmark" : "clock.fill")
-                    .font(.caption.bold())
-                Text(isQRExpired ? FL.t("QR พร้อมเพย์หมดอายุแล้ว", "PromptPay QR Expired") : FL.t("กรุณาชำระภายใน \(countdownLabel) นาที", "Pay within \(countdownLabel)"))
-                    .font(.caption.weight(.bold).monospacedDigit())
-                    .contentTransition(.numericText())
-            }
-            .foregroundStyle(isQRExpired ? FoodLoopColors.danger : PromptPayColors.thaiQRInk)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 6)
-            .background(isQRExpired ? FoodLoopColors.dangerSurface : PromptPayColors.thaiQRBlueTint)
-            .clipShape(Capsule())
+            // Isolated 1-second leaf expiry countdown pill (zero root view re-renders per second)
+            PromptPayExpiryCountdownPill(
+                expiresAt: transaction?.expiresAt ?? Date().addingTimeInterval(900),
+                isExpired: isQRExpired
+            )
 
             // Dynamic EMVCo Thai PromptPay QR Frame
             if let tx = transaction {
@@ -603,6 +591,7 @@ public struct PromptPayCheckoutSheet: View {
                     if isQRExpired {
                         Button {
                             FoodLoopHaptics.mediumTap()
+                            isQRExpired = false
                             transaction = paymentManager.refreshPendingCheckout(tx.id)
                         } label: {
                             Label(FL.t("สร้าง QR ใหม่", "Regenerate QR"), systemImage: "arrow.clockwise")
@@ -879,6 +868,40 @@ public struct PromptPayCheckoutSheet: View {
             withAnimation(FoodLoopSpring.snappy) {
                 if toastText == text { toastText = nil }
             }
+        }
+    }
+}
+
+/// Isolated 1-second countdown badge powered by `TimelineView` so ticking seconds never
+/// re-render `PromptPayCheckoutSheet` or regenerate the PromptPay QR bitmap every second.
+private struct PromptPayExpiryCountdownPill: View {
+    let expiresAt: Date
+    let isExpired: Bool
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let remaining = max(0, Int(expiresAt.timeIntervalSince(context.date)))
+            let expiredNow = isExpired || remaining <= 0
+            let mins = remaining / 60
+            let secs = remaining % 60
+            let label = String(format: "%02d:%02d", mins, secs)
+
+            HStack(spacing: 6) {
+                Image(systemName: expiredNow ? "clock.badge.exclamationmark" : "clock.fill")
+                    .font(.caption.bold())
+                Text(
+                    expiredNow
+                        ? FL.t("QR พร้อมเพย์หมดอายุแล้ว", "PromptPay QR Expired")
+                        : FL.t("กรุณาชำระภายใน \(label) นาที", "Pay within \(label)")
+                )
+                .font(.caption.weight(.bold).monospacedDigit())
+                .contentTransition(.numericText())
+            }
+            .foregroundStyle(expiredNow ? FoodLoopColors.danger : PromptPayColors.thaiQRInk)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 6)
+            .background(expiredNow ? FoodLoopColors.dangerSurface : PromptPayColors.thaiQRBlueTint)
+            .clipShape(Capsule())
         }
     }
 }

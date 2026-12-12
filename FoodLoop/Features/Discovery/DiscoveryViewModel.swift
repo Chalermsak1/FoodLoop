@@ -31,13 +31,56 @@ public final class DiscoveryViewModel {
             if oldValue != filter { invalidateComputedCaches() }
         }
     }
+    /// Live text bound to the search input field; debounced before committing to `smartSearchQuery`
+    /// so rapid Thai/English typing never triggers synchronous parsing or cache invalidation on every keystroke.
+    public var searchInputText: String = ""
     public var smartSearchQuery: String = "" {
         didSet {
             if oldValue != smartSearchQuery {
+                if searchInputText != smartSearchQuery {
+                    searchInputText = smartSearchQuery
+                }
                 cachedSearchIntent = SmartNaturalLanguageSearch.parse(smartSearchQuery)
                 invalidateComputedCaches()
             }
         }
+    }
+    @ObservationIgnored private var searchDebounceTask: Task<Void, Never>?
+
+    /// Updates `searchInputText` immediately and debounces committing into `smartSearchQuery`.
+    /// Empty input clears immediately so tapping Clear feels instantaneous.
+    public func updateSearchInput(_ rawText: String, debounceNanoseconds: UInt64 = 180_000_000) {
+        if searchInputText != rawText {
+            searchInputText = rawText
+        }
+        searchDebounceTask?.cancel()
+        let trimmed = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty {
+            searchDebounceTask = nil
+            if !smartSearchQuery.isEmpty {
+                smartSearchQuery = ""
+            }
+            return
+        }
+        searchDebounceTask = Task { @MainActor [weak self] in
+            do {
+                try await Task.sleep(nanoseconds: debounceNanoseconds)
+            } catch {
+                return
+            }
+            guard let self, !Task.isCancelled else { return }
+            if self.smartSearchQuery != rawText {
+                self.smartSearchQuery = rawText
+            }
+        }
+    }
+
+    public func clearSearchImmediately() {
+        searchDebounceTask?.cancel()
+        searchDebounceTask = nil
+        searchInputText = ""
+        smartSearchQuery = ""
+        filter.searchQuery = ""
     }
     public var sortOption: DiscoverySortOption = .endingSoon {
         didSet {
@@ -202,20 +245,53 @@ public final class DiscoveryViewModel {
         }
     }
 
-    public func loadProviders(cityId: String) async {
-        if let fetched = try? await providerRepository.fetchApprovedProviders(cityId: cityId) {
-            self.approvedProviders = fetched
-        }
-        // Snapshot all active listings across the city so Partner Store cards & Store Directory
-        // always show accurate store thumbnails and menu counts regardless of active feed filters.
-        var cityOnlyFilter = ListingFilter()
-        cityOnlyFilter.cityId = cityId
+    /// One-shot pull-to-refresh reload of both active listings and citywide partner stores.
+    public func refreshFeed() async {
+        errorMessage = nil
+        async let providersTask: Void = loadProviders(cityId: filter.cityId)
         do {
-            for try await cityItems in listingRepository.observeListings(filter: cityOnlyFilter) {
-                self.allCityListings = cityItems
+            for try await updated in listingRepository.observeListings(filter: filter) {
+                self.listings = updated
+                self.hasMoreListings = updated.count >= 50
+                self.nextPageCursor = updated.last?.id
+                self.isLoading = false
+                self.errorMessage = nil
                 break
             }
-        } catch {}
+        } catch is CancellationError {
+            // Expected cancellation
+        } catch {
+            self.isLoading = false
+            self.errorMessage = FirebaseBootstrap.mapError(error).localizedDescription
+        }
+        _ = await providersTask
+    }
+
+    public func loadProviders(cityId: String) async {
+        // Fetch approved providers and citywide listings concurrently for faster startup hydration.
+        var filterDraft = ListingFilter()
+        filterDraft.cityId = cityId
+        let cityOnlyFilter = filterDraft
+        let provRepo = providerRepository
+        let listRepo = listingRepository
+
+        async let providersFetch: [ProviderProfile]? = try? await provRepo.fetchApprovedProviders(cityId: cityId)
+        async let citySnapshotFetch: [FoodListing]? = {
+            do {
+                for try await cityItems in listRepo.observeListings(filter: cityOnlyFilter) {
+                    return cityItems
+                }
+            } catch {}
+            return nil
+        }()
+
+        let (fetchedProviders, fetchedCityItems) = await (providersFetch, citySnapshotFetch)
+        if let fetchedProviders {
+            self.approvedProviders = fetchedProviders
+        }
+        if let fetchedCityItems {
+            self.allCityListings = fetchedCityItems
+        }
     }
 
     /// Low-stock or closing-soon items surfaced in the horizontal "รับด่วนใกล้หมด" spotlight,

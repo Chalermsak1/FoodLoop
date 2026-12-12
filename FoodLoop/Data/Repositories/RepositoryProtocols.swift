@@ -82,6 +82,7 @@ public protocol ProviderRepository: Sendable {
 
 public protocol ListingRepository: Sendable {
     func observeListings(filter: ListingFilter) -> AsyncThrowingStream<[FoodListing], Error>
+    func observeListing(id: String) -> AsyncThrowingStream<FoodListing, Error>
     func fetchListingsPage(filter: ListingFilter, limit: Int, cursor: String?) async throws -> ListingPage
     func fetchNearbyListings(center: GeoCoordinate, radiusMeters: Double, limit: Int) async throws -> [FoodListing]
     func observeProviderListings(ownerUid: String) -> AsyncThrowingStream<[FoodListing], Error>
@@ -89,6 +90,23 @@ public protocol ListingRepository: Sendable {
     func uploadListingPhoto(ownerUid: String, jpegData: Data) async throws -> String
     func publishListing(_ input: CreateListingInput) async throws -> FoodListing
     func updateListing(id: String, totalQuantity: Int?, status: ListingStatus?, reason: String?) async throws -> FoodListing
+}
+
+public extension ListingRepository {
+    func observeListing(id: String) -> AsyncThrowingStream<FoodListing, Error> {
+        AsyncThrowingStream { continuation in
+            let task = Task {
+                do {
+                    let initial = try await fetchListing(id: id)
+                    continuation.yield(initial)
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
 }
 
 public struct ServerPromptPayIntent: Sendable, Equatable {
@@ -128,6 +146,7 @@ public protocol ReservationRepository: Sendable {
     func cancelReservation(id: String, reason: String, requestId: String) async throws -> Reservation
     func observeMyReservations(seekerUid: String) -> AsyncThrowingStream<[Reservation], Error>
     func observeProviderReservations(ownerUid: String) -> AsyncThrowingStream<[Reservation], Error>
+    func observeReservation(id: String) -> AsyncThrowingStream<Reservation, Error>
     func completePickup(rawToken: String?, referenceCode: String?) async throws -> PickupVerificationResult
     func cachedPickupToken(for reservationId: String) async -> String?
     func updateReservationPrepStage(reservationId: String, stageKey: String, note: String?) async throws
@@ -156,6 +175,12 @@ public extension ReservationRepository {
 
     func createPromptPayCheckoutIntent(listingId: String, quantity: Int, couponCode: String?) async throws -> ServerPromptPayIntent? {
         nil
+    }
+
+    func observeReservation(id: String) -> AsyncThrowingStream<Reservation, Error> {
+        AsyncThrowingStream { continuation in
+            continuation.finish()
+        }
     }
 }
 

@@ -312,6 +312,13 @@ public struct MerchantDashboardView: View {
                     .padding(.bottom, 90)
                 }
                 .background(FoodLoopColors.canvas)
+                .refreshable {
+                    guard let ownerUid = session.currentUser?.id,
+                          let providerId = session.myProvider?.id
+                    else { return }
+                    FoodLoopHaptics.lightTap()
+                    await workspaceVM.refreshWorkspace(ownerUid: ownerUid, providerId: providerId)
+                }
 
                 // Floating live feedback toast
                 if let toast = toastMessage {

@@ -135,6 +135,11 @@ public struct MerchantLiveKDSBoardView: View {
                 .padding(.bottom, isBatchSelectionMode && !selectedOrderIds.isEmpty ? 156 : 96)
             }
             .background(FoodLoopColors.canvas)
+            .refreshable {
+                guard let ownerUid = session.currentUser?.id, !activeProviderId.isEmpty else { return }
+                FoodLoopHaptics.lightTap()
+                await workspaceVM.refreshWorkspace(ownerUid: ownerUid, providerId: activeProviderId)
+            }
 
             VStack(spacing: 10) {
                 if let toastText {
@@ -157,7 +162,7 @@ public struct MerchantLiveKDSBoardView: View {
                             } label: {
                                 Text(FL.t("เลิกทำ", "Undo"))
                                     .font(.caption2.weight(.heavy))
-                                    .foregroundStyle(FoodLoopColors.forest)
+                                    .foregroundStyle(Color(hex: 0x0B3D22))
                                     .padding(.horizontal, 9)
                                     .padding(.vertical, 4)
                                     .background(Color.white)

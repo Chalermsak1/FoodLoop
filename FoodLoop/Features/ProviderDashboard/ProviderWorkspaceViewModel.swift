@@ -94,6 +94,7 @@ public final class ProviderWorkspaceViewModel {
             group.addTask { @MainActor in
                 do {
                     for try await queue in self.reservationRepository.observeProviderReservations(ownerUid: ownerUid) {
+                        FoodPreparationSimulationStore.shared.syncFromServer(queue)
                         self.reservations = queue
                         await self.refreshImpact(providerId: providerId)
                     }
@@ -102,6 +103,41 @@ public final class ProviderWorkspaceViewModel {
                     self.errorMessage = FirebaseBootstrap.mapError(error).localizedDescription
                 }
             }
+        }
+    }
+
+    /// One-shot pull-to-refresh sync for Merchant Dashboard and Live KDS boards.
+    public func refreshWorkspace(ownerUid: String, providerId: String) async {
+        errorMessage = nil
+        let listingRepo = listingRepository
+        let resRepo = reservationRepository
+
+        async let listingsFetch: [FoodListing]? = {
+            do {
+                for try await items in listingRepo.observeProviderListings(ownerUid: ownerUid) {
+                    return items
+                }
+            } catch {}
+            return nil
+        }()
+        async let reservationsFetch: [Reservation]? = {
+            do {
+                for try await queue in resRepo.observeProviderReservations(ownerUid: ownerUid) {
+                    return queue
+                }
+            } catch {}
+            return nil
+        }()
+        async let impactRefresh: Void = refreshImpact(providerId: providerId)
+
+        let (fetchedListings, fetchedReservations, _) = await (listingsFetch, reservationsFetch, impactRefresh)
+        if let fetchedListings {
+            self.listings = fetchedListings
+            self.isLoading = false
+        }
+        if let fetchedReservations {
+            FoodPreparationSimulationStore.shared.syncFromServer(fetchedReservations)
+            self.reservations = fetchedReservations
         }
     }
 

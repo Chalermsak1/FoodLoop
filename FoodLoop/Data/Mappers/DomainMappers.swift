@@ -120,7 +120,8 @@ public enum DomainMappers {
             cancellationReason: dto.cancellationReason,
             stockReturned: dto.stockReturned ?? false,
             createdAt: dto.createdAt?.dateValue() ?? Date(),
-            pickedUpAt: dto.pickedUpAt?.dateValue()
+            pickedUpAt: dto.pickedUpAt?.dateValue(),
+            preparationStage: dto.preparationStage.flatMap(FoodPreparationStage.init(backendStageKey:))
         )
     }
 

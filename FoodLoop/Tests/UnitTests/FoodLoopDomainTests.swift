@@ -2226,4 +2226,142 @@ final class FoodLoopDomainTests: XCTestCase {
         XCTAssertEqual(rating.stars, 5)
         XCTAssertEqual(FoodLoopImpactMath.estimatedKgCO2e(forMeals: pass.reservation.quantity), 0.8, accuracy: 0.0001)
     }
+
+    @MainActor
+    func testRealTimeSingleListingStockStreamReflectsReservationsAndRestocks() async throws {
+        let engine = InMemoryFoodLoopEngine(seedBangkokPilotData: true, persistence: nil)
+        _ = try await engine.signIn(email: "seeker@foodloop.app", password: "foodloop123")
+
+        var filter = ListingFilter()
+        filter.cityId = PilotCity.bangkok.id
+        var initialListings: [FoodListing] = []
+        for try await batch in engine.observeListings(filter: filter) {
+            initialListings = batch
+            break
+        }
+        let target = try XCTUnwrap(initialListings.first { $0.isBookable() && $0.availableQuantity >= 2 })
+        let startQty = target.availableQuantity
+
+        let observerTask = Task<[Int], Error> {
+            var observed: [Int] = []
+            for try await updated in engine.observeListing(id: target.id) {
+                observed.append(updated.availableQuantity)
+                if observed.count >= 2 { break }
+            }
+            return observed
+        }
+
+        // Wait briefly for initial stream emission before reserving
+        try? await Task.sleep(for: .milliseconds(80))
+        let pass = try await engine.createReservation(
+            listingId: target.id,
+            quantity: 1,
+            requestId: "live-stock-\(UUID().uuidString)"
+        )
+        let observedQuantities = try await observerTask.value
+
+        XCTAssertEqual(observedQuantities.first, startQty)
+        XCTAssertEqual(observedQuantities.last, startQty - 1)
+        XCTAssertEqual(pass.reservation.quantity, 1)
+    }
+
+    @MainActor
+    func testRealTimeReservationPrepStageSyncAcrossRepositoryAndSimulationStore() async throws {
+        // 1. Round-trip all canonical backend stage keys
+        for stage in FoodPreparationStage.allCases {
+            XCTAssertEqual(FoodPreparationStage(backendStageKey: stage.backendStageKey), stage)
+        }
+        XCTAssertNil(FoodPreparationStage(backendStageKey: "invalid_stage"))
+
+        // 2. Reserve a Krua Jai Dee listing and stream live preparationStage updates
+        let engine = InMemoryFoodLoopEngine(seedBangkokPilotData: true, persistence: nil)
+        _ = try await engine.signIn(email: "seeker@foodloop.app", password: "foodloop123")
+
+        var filter = ListingFilter()
+        filter.cityId = PilotCity.bangkok.id
+        var allListings: [FoodListing] = []
+        for try await batch in engine.observeListings(filter: filter) {
+            allListings = batch
+            break
+        }
+        let target = try XCTUnwrap(
+            allListings.first { $0.providerId == "prov_kruajaidee" && $0.isBookable() }
+                ?? allListings.first { $0.isBookable() }
+        )
+        let pass = try await engine.createReservation(
+            listingId: target.id,
+            quantity: 1,
+            requestId: "live-kds-\(UUID().uuidString)"
+        )
+
+        let streamTask = Task<[FoodPreparationStage?], Error> {
+            var stages: [FoodPreparationStage?] = []
+            for try await updated in engine.observeReservation(id: pass.reservation.id) {
+                stages.append(updated.preparationStage)
+                if updated.preparationStage == .readyAtCounter { break }
+            }
+            return stages
+        }
+
+        try? await Task.sleep(for: .milliseconds(60))
+        try await engine.updateReservationPrepStage(
+            reservationId: pass.reservation.id,
+            stageKey: FoodPreparationStage.preparingInKitchen.backendStageKey,
+            note: "กำลังจัดเตรียม"
+        )
+        try? await Task.sleep(for: .milliseconds(40))
+        try await engine.updateReservationPrepStage(
+            reservationId: pass.reservation.id,
+            stageKey: FoodPreparationStage.readyAtCounter.backendStageKey,
+            note: "พร้อมรับที่เคาน์เตอร์"
+        )
+        let observedStages = try await streamTask.value
+
+        XCTAssertTrue(observedStages.contains(.preparingInKitchen))
+        XCTAssertEqual(observedStages.last ?? nil, .readyAtCounter)
+
+        // 3. Verify FoodPreparationSimulationStore syncs server stage immediately
+        let simStore = FoodPreparationSimulationStore()
+        var syncedReservation = pass.reservation
+        syncedReservation.preparationStage = FoodPreparationStage.readyAtCounter
+        simStore.syncFromServer(syncedReservation)
+        XCTAssertEqual(simStore.stage(for: syncedReservation), .readyAtCounter)
+    }
+
+    @MainActor
+    func testDiscoverySearchDebouncingRefreshAndPagination() async throws {
+        let engine = InMemoryFoodLoopEngine(seedBangkokPilotData: true, persistence: nil)
+        let vm = DiscoveryViewModel(listingRepository: engine, providerRepository: engine)
+
+        // 1. Rapid keystrokes debounce cleanly without committing intermediate partial strings
+        vm.updateSearchInput("เ", debounceNanoseconds: 80_000_000)
+        vm.updateSearchInput("เบ", debounceNanoseconds: 80_000_000)
+        vm.updateSearchInput("เบเกอรี่", debounceNanoseconds: 80_000_000)
+        XCTAssertEqual(vm.searchInputText, "เบเกอรี่")
+        XCTAssertEqual(vm.smartSearchQuery, "", "Debounced query must not commit synchronously mid-typing")
+
+        try? await Task.sleep(for: .milliseconds(140))
+        XCTAssertEqual(vm.smartSearchQuery, "เบเกอรี่", "Final query must commit once debounce settles")
+
+        // Clearing search is instantaneous
+        vm.clearSearchImmediately()
+        XCTAssertEqual(vm.searchInputText, "")
+        XCTAssertEqual(vm.smartSearchQuery, "")
+
+        // 2. Pull-to-refresh hydrates listings, city snapshot, and partner providers concurrently
+        await vm.refreshFeed()
+        XCTAssertFalse(vm.listings.isEmpty)
+        XCTAssertFalse(vm.approvedProviders.isEmpty)
+        XCTAssertFalse(vm.allCityListings.isEmpty)
+
+        // 3. Cursor pagination fetches subsequent slices without duplicates
+        let firstPage = try await engine.fetchListingsPage(filter: vm.filter, limit: 10, cursor: nil)
+        XCTAssertEqual(firstPage.items.count, 10)
+        XCTAssertTrue(firstPage.hasMore)
+        let secondPage = try await engine.fetchListingsPage(filter: vm.filter, limit: 10, cursor: firstPage.nextCursor)
+        XCTAssertFalse(secondPage.items.isEmpty)
+        let firstIds = Set(firstPage.items.map { $0.id })
+        let secondIds = Set(secondPage.items.map { $0.id })
+        XCTAssertTrue(firstIds.intersection(secondIds).isEmpty, "Cursor pagination pages must never duplicate items")
+    }
 }

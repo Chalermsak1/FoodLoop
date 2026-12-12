@@ -38,9 +38,11 @@ public actor InMemoryFoodLoopEngine:
     private var seekerImpactUnits: [String: (free: Int, discounted: Int, pickups: Int)] = [:]
 
     private var listingSubscribers: [UUID: (ListingFilter, AsyncThrowingStream<[FoodListing], Error>.Continuation)] = [:]
+    private var singleListingSubscribers: [UUID: (String, AsyncThrowingStream<FoodListing, Error>.Continuation)] = [:]
     private var providerListingSubscribers: [UUID: (String, AsyncThrowingStream<[FoodListing], Error>.Continuation)] = [:]
     private var seekerResSubscribers: [UUID: (String, AsyncThrowingStream<[Reservation], Error>.Continuation)] = [:]
     private var providerResSubscribers: [UUID: (String, AsyncThrowingStream<[Reservation], Error>.Continuation)] = [:]
+    private var singleResSubscribers: [UUID: (String, AsyncThrowingStream<Reservation, Error>.Continuation)] = [:]
 
     private var clockOffsetSeconds: TimeInterval = 0
 
@@ -1986,8 +1988,30 @@ public actor InMemoryFoodLoopEngine:
         continuation.yield(providerListingsList(ownerUid: ownerUid))
     }
 
+    private func addSingleListingSubscriber(
+        id: UUID,
+        listingId: String,
+        continuation: AsyncThrowingStream<FoodListing, Error>.Continuation
+    ) {
+        singleListingSubscribers[id] = (listingId, continuation)
+        if let current = listings[listingId] {
+            continuation.yield(current)
+        }
+    }
+
+    private func removeSingleListingSubscriber(_ id: UUID) { singleListingSubscribers.removeValue(forKey: id) }
     private func removeListingSubscriber(_ id: UUID) { listingSubscribers.removeValue(forKey: id) }
     private func removeProviderListingSubscriber(_ id: UUID) { providerListingSubscribers.removeValue(forKey: id) }
+
+    public nonisolated func observeListing(id: String) -> AsyncThrowingStream<FoodListing, Error> {
+        let subId = UUID()
+        return AsyncThrowingStream { continuation in
+            Task { await self.addSingleListingSubscriber(id: subId, listingId: id, continuation: continuation) }
+            continuation.onTermination = { [weak self] _ in
+                Task { await self?.removeSingleListingSubscriber(subId) }
+            }
+        }
+    }
 
     public func fetchListing(id: String) async throws -> FoodListing {
         guard let listing = listings[id] else {
@@ -2260,6 +2284,41 @@ public actor InMemoryFoodLoopEngine:
         continuation.yield(providerReservationsList(ownerUid: ownerUid))
     }
 
+    public nonisolated func observeReservation(id: String) -> AsyncThrowingStream<Reservation, Error> {
+        let subId = UUID()
+        return AsyncThrowingStream { continuation in
+            Task { await self.addSingleResSubscriber(id: subId, reservationId: id, continuation: continuation) }
+            continuation.onTermination = { [weak self] _ in
+                Task { await self?.removeSingleResSubscriber(subId) }
+            }
+        }
+    }
+
+    public func updateReservationPrepStage(reservationId: String, stageKey: String, note: String?) async throws {
+        guard var reservation = reservations[reservationId] else {
+            throw FoodLoopError.notFound("ไม่พบรายการจอง")
+        }
+        guard let stage = FoodPreparationStage(backendStageKey: stageKey) else {
+            throw FoodLoopError.invalidInput("สถานะการเตรียมอาหารไม่ถูกต้อง")
+        }
+        reservation.preparationStage = stage
+        reservations[reservationId] = reservation
+        broadcastReservations()
+        persistAccountStateIfNeeded()
+    }
+
+    private func addSingleResSubscriber(
+        id: UUID,
+        reservationId: String,
+        continuation: AsyncThrowingStream<Reservation, Error>.Continuation
+    ) {
+        singleResSubscribers[id] = (reservationId, continuation)
+        if let current = reservations[reservationId] {
+            continuation.yield(current)
+        }
+    }
+
+    private func removeSingleResSubscriber(_ id: UUID) { singleResSubscribers.removeValue(forKey: id) }
     private func removeSeekerResSubscriber(_ id: UUID) { seekerResSubscribers.removeValue(forKey: id) }
     private func removeProviderResSubscriber(_ id: UUID) { providerResSubscribers.removeValue(forKey: id) }
 
@@ -2323,6 +2382,7 @@ public actor InMemoryFoodLoopEngine:
         // Valid pickup -> atomic state transition + evidence-based impact update
         reservation.status = .pickedUp
         reservation.pickedUpAt = now
+        reservation.preparationStage = .handedOver
         reservations[resId] = reservation
         tokenConsumed.insert(resId)
 
@@ -2854,6 +2914,11 @@ public actor InMemoryFoodLoopEngine:
         for (_, (filter, cont)) in listingSubscribers {
             cont.yield(filteredPublicListings(filter: filter))
         }
+        for (_, (listingId, cont)) in singleListingSubscribers {
+            if let item = listings[listingId] {
+                cont.yield(item)
+            }
+        }
         for (_, (ownerUid, cont)) in providerListingSubscribers {
             cont.yield(providerListingsList(ownerUid: ownerUid))
         }
@@ -2865,6 +2930,11 @@ public actor InMemoryFoodLoopEngine:
         }
         for (_, (ownerUid, cont)) in providerResSubscribers {
             cont.yield(providerReservationsList(ownerUid: ownerUid))
+        }
+        for (_, (reservationId, cont)) in singleResSubscribers {
+            if let item = reservations[reservationId] {
+                cont.yield(item)
+            }
         }
     }
 

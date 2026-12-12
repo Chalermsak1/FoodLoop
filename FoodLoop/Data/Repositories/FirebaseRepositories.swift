@@ -574,6 +574,26 @@ public final class FirebaseRepositoryContainer:
         }
     }
 
+    public func observeListing(id: String) -> AsyncThrowingStream<FoodListing, Error> {
+        AsyncThrowingStream { continuation in
+            let listener = db.collection("foodListings").document(id).addSnapshotListener { snapshot, error in
+                if let error {
+                    continuation.yield(with: .failure(FirebaseBootstrap.mapError(error)))
+                    return
+                }
+                guard let snapshot, snapshot.exists else { return }
+                if let dto = try? snapshot.data(as: FoodListingDTO.self),
+                   let listing = DomainMappers.toDomain(dto)
+                {
+                    continuation.yield(listing)
+                }
+            }
+            continuation.onTermination = { _ in
+                listener.remove()
+            }
+        }
+    }
+
     public func fetchListing(id: String) async throws -> FoodListing {
         do {
             let doc = try await db.collection("foodListings").document(id).getDocument()
@@ -800,6 +820,26 @@ public final class FirebaseRepositoryContainer:
             return reservation
         } catch {
             throw FirebaseBootstrap.mapError(error)
+        }
+    }
+
+    public func observeReservation(id: String) -> AsyncThrowingStream<Reservation, Error> {
+        AsyncThrowingStream { continuation in
+            let listener = db.collection("reservations").document(id).addSnapshotListener { snapshot, error in
+                if let error {
+                    continuation.yield(with: .failure(FirebaseBootstrap.mapError(error)))
+                    return
+                }
+                guard let snapshot, snapshot.exists else { return }
+                if let dto = try? snapshot.data(as: ReservationDTO.self),
+                   let reservation = DomainMappers.toDomain(dto)
+                {
+                    continuation.yield(reservation)
+                }
+            }
+            continuation.onTermination = { _ in
+                listener.remove()
+            }
         }
     }
 

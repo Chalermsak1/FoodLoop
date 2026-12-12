@@ -106,6 +106,7 @@ public struct ReservationDTO: Codable {
     public var stockReturned: Bool?
     public var createdAt: Timestamp?
     public var pickedUpAt: Timestamp?
+    public var preparationStage: String?
 }
 
 public struct ImpactSummaryDTO: Codable {

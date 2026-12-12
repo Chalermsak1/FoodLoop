@@ -317,6 +317,7 @@ public struct DiscoverView: View {
                 }
                 do {
                     for try await list in session.dependencies.reservationRepository.observeMyReservations(seekerUid: uid) {
+                        simStore.syncFromServer(list)
                         withAnimation(FoodLoopSpring.bouncy) {
                             activeReservations = list
                         }
@@ -485,14 +486,16 @@ public struct DiscoverView: View {
                     .foregroundStyle(viewModel.activeSearchIntent.hasStructuredIntent ? FoodLoopColors.forest : FoodLoopColors.inkSecondary)
                 TextField(
                     FL.t("อยากกินอะไรดี? ลองพิมพ์ \"เบเกอรี่ฟรี\"...", "Craving something? Try \"free bakery\"..."),
-                    text: $viewModel.smartSearchQuery
+                    text: Binding(
+                        get: { viewModel.searchInputText },
+                        set: { viewModel.updateSearchInput($0) }
+                    )
                 )
                 .font(.subheadline)
                 .textFieldStyle(.plain)
-                if !viewModel.smartSearchQuery.isEmpty {
+                if !viewModel.searchInputText.isEmpty {
                     Button {
-                        viewModel.smartSearchQuery = ""
-                        viewModel.filter.searchQuery = ""
+                        viewModel.clearSearchImmediately()
                     } label: {
                         Image(systemName: "xmark.circle.fill")
                             .foregroundStyle(FoodLoopColors.inkSecondary)
@@ -874,6 +877,42 @@ public struct DiscoverView: View {
                         listingGridBlock(items: remainingItems, startIndex: leadItems.count, userAllergens: userAllergens)
                     }
 
+                    // Cursor Pagination Loader / Trigger
+                    if viewModel.isLoadingMore {
+                        HStack(spacing: 8) {
+                            ProgressView()
+                                .tint(FoodLoopColors.forest)
+                            Text(FL.t("กำลังโหลดเมนูเพิ่มเติม...", "Loading more dishes..."))
+                                .flSingleLineMeta(size: 12.5, weight: .medium)
+                                .foregroundStyle(FoodLoopColors.inkSecondary)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
+                    } else if viewModel.hasMoreListings {
+                        Button {
+                            FoodLoopHaptics.lightTap()
+                            Task { await viewModel.loadNextPage() }
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: "arrow.down.circle.fill")
+                                    .font(.caption.weight(.bold))
+                                Text(FL.t("โหลดเมนูเพิ่มเติม", "Load More Dishes"))
+                                    .flSingleLineMeta(size: 12.5, weight: .semibold)
+                            }
+                            .foregroundStyle(FoodLoopColors.forest)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 9)
+                            .background(FoodLoopColors.mint)
+                            .clipShape(Capsule())
+                        }
+                        .buttonStyle(TactilePressButtonStyle(pressedScale: 0.96, enableHaptic: false))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 4)
+                        .onAppear {
+                            Task { await viewModel.loadNextPage() }
+                        }
+                    }
+
                     // Merchant Recruitment Editorial Banner
                     DiscoverMerchantRecruitmentBanner {
                         showHowItWorks = true
@@ -892,6 +931,15 @@ public struct DiscoverView: View {
             .padding(.bottom, 24)
         }
         .scrollDismissesKeyboard(.interactively)
+        .refreshable {
+            FoodLoopHaptics.lightTap()
+            async let feedRefresh: Void = viewModel.refreshFeed()
+            async let impactRefresh = try? session.dependencies.impactRepository.fetchCityImpact(cityId: viewModel.filter.cityId)
+            _ = await feedRefresh
+            if let refreshedImpact = await impactRefresh {
+                cityImpactSummary = refreshedImpact
+            }
+        }
         .onAppear {
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("--preview-feed-ads") {
@@ -1192,7 +1240,7 @@ public struct DiscoverView: View {
                     .foregroundStyle(FoodLoopColors.forest)
             }
             .padding(14)
-            .foodLoopCard(background: Color.white)
+            .foodLoopCard()
         }
         .buttonStyle(TactilePressButtonStyle(pressedScale: 0.98, enableHaptic: false))
     }
@@ -1541,6 +1589,14 @@ public struct DiscoverView: View {
                         .opacity(phase.isIdentity ? 1.0 : 0.88)
                 }
                 .staggeredEntrance(index: startIndex + offset + 2)
+                .onAppear {
+                    if offset >= max(0, items.count - 3),
+                       viewModel.hasMoreListings,
+                       !viewModel.isLoadingMore
+                    {
+                        Task { await viewModel.loadNextPage() }
+                    }
+                }
             }
         }
     }

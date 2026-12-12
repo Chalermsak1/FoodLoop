@@ -19,6 +19,7 @@ public final class MyReservationsViewModel {
         errorMessage = nil
         do {
             for try await list in reservationRepository.observeMyReservations(seekerUid: seekerUid) {
+                FoodPreparationSimulationStore.shared.syncFromServer(list)
                 self.reservations = list
                 self.isLoading = false
             }
@@ -26,6 +27,23 @@ public final class MyReservationsViewModel {
             // Cancelled normally
         } catch {
             self.isLoading = false
+            self.errorMessage = FirebaseBootstrap.mapError(error).localizedDescription
+        }
+    }
+
+    /// One-shot pull-to-refresh snapshot fetch for responsive manual refresh.
+    public func refreshOnce(seekerUid: String) async {
+        errorMessage = nil
+        do {
+            for try await list in reservationRepository.observeMyReservations(seekerUid: seekerUid) {
+                FoodPreparationSimulationStore.shared.syncFromServer(list)
+                self.reservations = list
+                self.isLoading = false
+                break
+            }
+        } catch is CancellationError {
+            // Cancelled normally
+        } catch {
             self.errorMessage = FirebaseBootstrap.mapError(error).localizedDescription
         }
     }
@@ -112,14 +130,21 @@ public struct MyReservationsView: View {
                                 message: err
                             )
                         } else if filtered.isEmpty {
-                            FoodLoopStateView(
-                                icon: "bag.badge.plus",
-                                title: FL.t("ยังไม่มีรายการจองในหมวดนี้", "No Bookings Here Yet"),
-                                message: FL.t(
-                                    "ค้นหาอาหารฟรีหรือราคาพิเศษใกล้คุณแล้วกดจองเพื่อรับ QR Code",
-                                    "Browse free or discounted surplus meals nearby and reserve to receive your QR pass."
+                            ScrollView {
+                                FoodLoopStateView(
+                                    icon: "bag.badge.plus",
+                                    title: FL.t("ยังไม่มีรายการจองในหมวดนี้", "No Bookings Here Yet"),
+                                    message: FL.t(
+                                        "ค้นหาอาหารฟรีหรือราคาพิเศษใกล้คุณแล้วกดจองเพื่อรับ QR Code",
+                                        "Browse free or discounted surplus meals nearby and reserve to receive your QR pass."
+                                    )
                                 )
-                            )
+                                .padding(.top, 36)
+                            }
+                            .refreshable {
+                                FoodLoopHaptics.lightTap()
+                                await viewModel.refreshOnce(seekerUid: user.id)
+                            }
                         } else {
                             ScrollView {
                                 LazyVStack(spacing: 12) {
@@ -128,6 +153,10 @@ public struct MyReservationsView: View {
                                     }
                                 }
                                 .padding(16)
+                            }
+                            .refreshable {
+                                FoodLoopHaptics.lightTap()
+                                await viewModel.refreshOnce(seekerUid: user.id)
                             }
                         }
                     }
@@ -261,10 +290,10 @@ public struct MyReservationsView: View {
                         .font(.caption.weight(.bold))
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
-                        .foregroundStyle(isSelected ? .white : FoodLoopColors.forest)
+                        .foregroundStyle(isSelected ? .white : FoodLoopColors.inkPrimary)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 9)
-                        .background(isSelected ? FoodLoopColors.forest : Color.white)
+                        .background(isSelected ? FoodLoopColors.forest : FoodLoopColors.surface)
                         .clipShape(Capsule())
                         .overlay(Capsule().stroke(isSelected ? .clear : FoodLoopColors.border))
                 }
@@ -358,7 +387,7 @@ public struct MyReservationsView: View {
                                  ? FL.t("คืนเงินแล้ว", "Refunded")
                                  : FL.t("พร้อมเพย์ \(THBFormatter.format(satang: paymentTx.amountSatang))", "PromptPay \(THBFormatter.format(satang: paymentTx.amountSatang))"))
                                 .flSingleLineMeta(size: 11, weight: .bold)
-                                .foregroundStyle(paymentTx.status == .refunded ? FoodLoopColors.accentDeep : Color(hex: 0x113566))
+                                .foregroundStyle(paymentTx.status == .refunded ? FoodLoopColors.accentDeep : Color.adaptive(lightHex: 0x113566, darkHex: 0x7CC5FF))
                                 .fixedSize()
                         } else {
                             Text(res.priceMode == .free
@@ -480,10 +509,10 @@ public struct MyReservationsView: View {
                             .font(.caption.weight(.bold))
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
-                            .foregroundStyle(Color(hex: 0x113566))
+                            .foregroundStyle(Color.adaptive(lightHex: 0x113566, darkHex: 0x7CC5FF))
                             .padding(.horizontal, 9.5)
                             .padding(.vertical, 6.5)
-                            .background(Color(hex: 0xEBF3FC))
+                            .background(Color.adaptive(lightHex: 0xEBF3FC, darkHex: 0x16293D))
                             .clipShape(Capsule())
                     }
                     .buttonStyle(.plain)

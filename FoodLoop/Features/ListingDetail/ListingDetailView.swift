@@ -5,7 +5,7 @@ import SwiftUI
 /// animated numeric stepper, shimmer pill CTA, and full Food Safety & Allergen disclosures (T-12).
 public struct ListingDetailView: View {
     @Environment(\.dismiss) private var dismiss
-    let listing: FoodListing
+    @State private var liveListing: FoodListing
     @Bindable var session: AppSessionViewModel
 
     @State private var quantity: Int = 1
@@ -13,6 +13,7 @@ public struct ListingDetailView: View {
     @State private var isReserving: Bool = false
     @State private var justSucceeded: Bool = false
     @State private var errorMessage: String?
+    @State private var liveStockNotice: String?
     @State private var createdPass: PickupPass?
     @State private var showPromptPayCheckout: Bool = false
     @State private var showAuthSheet: Bool = false
@@ -28,6 +29,15 @@ public struct ListingDetailView: View {
     @State private var storeMenuListings: [FoodListing] = []
     @State private var showStoreMenuSheet: Bool = false
     @State private var selectedSiblingListing: FoodListing?
+
+    public init(listing: FoodListing, session: AppSessionViewModel) {
+        _liveListing = State(initialValue: listing)
+        self.session = session
+    }
+
+    private var listing: FoodListing {
+        liveListing
+    }
 
     private var maxOrderable: Int {
         max(1, min(listing.availableQuantity, PilotPolicy.maxUnitsPerReservation))
@@ -128,12 +138,12 @@ public struct ListingDetailView: View {
                                 .frame(width: 6.5, height: 6.5)
 
                             Text(
-                                FL.t(
-                                    "เหลือ \(listing.availableQuantity) ชุด",
-                                    "\(listing.availableQuantity) left"
-                                )
+                                listing.availableQuantity > 0
+                                    ? FL.t("เหลือ \(listing.availableQuantity) ชุด", "\(listing.availableQuantity) left")
+                                    : FL.t("จองเต็มแล้ว", "Sold out")
                             )
                             .flSingleLineMeta(size: 13, weight: .semibold)
+                            .contentTransition(.numericText())
                             .foregroundStyle(listing.availableQuantity <= 2 ? FoodLoopColors.accentDeep : FoodLoopColors.forest)
 
                             if let clearance {
@@ -151,6 +161,23 @@ public struct ListingDetailView: View {
                             }
 
                             Spacer(minLength: 0)
+                        }
+
+                        if let liveStockNotice {
+                            HStack(spacing: 6) {
+                                PulsingLiveDot(
+                                    color: listing.availableQuantity == 0 ? FoodLoopColors.danger : FoodLoopColors.accentDeep,
+                                    size: 6
+                                )
+                                Text(liveStockNotice)
+                                    .flSingleLineMeta(size: 11.5, weight: .semibold)
+                                    .foregroundStyle(listing.availableQuantity == 0 ? FoodLoopColors.danger : FoodLoopColors.accentDeep)
+                            }
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(listing.availableQuantity == 0 ? FoodLoopColors.dangerSurface : FoodLoopColors.cream)
+                            .clipShape(Capsule())
+                            .transition(.opacity.combined(with: .move(edge: .top)))
                         }
                     }
 
@@ -319,11 +346,13 @@ public struct ListingDetailView: View {
         .safeAreaInset(edge: .bottom) {
             stickyReserveDock
         }
-        .task(id: listing.id) {
+        .task(id: liveListing.id) {
             withAnimation(FoodLoopSpring.gentle) {
                 sheetAppeared = true
             }
-            await loadPartnerRestaurantMenu()
+            async let storeTask: Void = loadPartnerRestaurantMenu()
+            async let liveStockTask: Void = observeLiveListingUpdates()
+            _ = await (storeTask, liveStockTask)
         }
         .sheet(isPresented: $showStoreMenuSheet) {
             PartnerRestaurantMenuSheet(
@@ -479,6 +508,41 @@ public struct ListingDetailView: View {
             .background(bg)
             .clipShape(Capsule())
             .shadow(color: bg.opacity(0.38), radius: 8, y: 4)
+    }
+
+    private func observeLiveListingUpdates() async {
+        let targetId = liveListing.id
+        do {
+            for try await updated in session.dependencies.listingRepository.observeListing(id: targetId) {
+                let previousQty = liveListing.availableQuantity
+                let previousStatus = liveListing.status
+                withAnimation(FoodLoopSpring.snappy) {
+                    liveListing = updated
+                    let newMax = max(1, min(updated.availableQuantity, PilotPolicy.maxUnitsPerReservation))
+                    if quantity > newMax {
+                        quantity = newMax
+                        activeRequestId = UUID().uuidString
+                    }
+                    if updated.availableQuantity != previousQty || updated.status != previousStatus {
+                        if updated.availableQuantity <= 0 || !updated.isBookable() {
+                            liveStockNotice = FL.t("รายการนี้เพิ่งถูกจองเต็มเมื่อสักครู่", "This dish just sold out")
+                        } else if updated.availableQuantity < previousQty {
+                            liveStockNotice = FL.t(
+                                "อัปเดตสด: เหลือ \(updated.availableQuantity) ชุดแล้ว",
+                                "Live update: only \(updated.availableQuantity) left"
+                            )
+                        } else if updated.availableQuantity > previousQty {
+                            liveStockNotice = FL.t(
+                                "อัปเดตสด: มีจำนวนว่างเพิ่มเป็น \(updated.availableQuantity) ชุด",
+                                "Live update: \(updated.availableQuantity) available now"
+                            )
+                        }
+                    }
+                }
+            }
+        } catch is CancellationError {
+            // Normal dismissal
+        } catch {}
     }
 
     private func loadPartnerRestaurantMenu() async {

@@ -63,16 +63,46 @@ public final class FoodPreparationSimulationStore {
         "res_demo_kds_003": .orderReceived,
         "res_demo_kds_004": .safetyCheckedAndPacked
     ]
+    private var lastSyncedServerStageById: [String: FoodPreparationStage] = [:]
     private var logsByReservationId: [String: [PreparationStepLog]] = [:]
     private var safetyChecksByReservationId: [String: FoodSafetyVisionScanResult] = [:]
 
     public init() {}
 
+    /// Synchronizes authoritative `preparationStage` updates streamed from Firestore/backend
+    /// into the local observable store & Live Activity without fighting local merchant undo actions.
+    public func syncFromServer(_ reservation: Reservation) {
+        let resolvedServerStage: FoodPreparationStage? = {
+            if reservation.status == .pickedUp {
+                return .handedOver
+            }
+            return reservation.preparationStage
+        }()
+        guard let serverStage = resolvedServerStage else { return }
+        guard lastSyncedServerStageById[reservation.id] != serverStage else { return }
+        lastSyncedServerStageById[reservation.id] = serverStage
+        if stagesByReservationId[reservation.id] != serverStage {
+            setStage(serverStage, for: reservation.id)
+        }
+    }
+
+    public func syncFromServer(_ reservations: [Reservation]) {
+        for reservation in reservations {
+            syncFromServer(reservation)
+        }
+    }
+
     public func stage(for reservation: Reservation) -> FoodPreparationStage {
         if reservation.status == .pickedUp {
             return .handedOver
         }
-        return stagesByReservationId[reservation.id] ?? .orderReceived
+        if let local = stagesByReservationId[reservation.id] {
+            return local
+        }
+        if let remote = reservation.preparationStage {
+            return remote
+        }
+        return .orderReceived
     }
 
     public func safetyCheck(for reservationId: String) -> FoodSafetyVisionScanResult? {
