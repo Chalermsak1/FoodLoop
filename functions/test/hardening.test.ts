@@ -390,4 +390,43 @@ describe("FoodLoop Production Hardening: Server Coupons, Verified Ratings & Prom
       /Cannot send arrival ping/i
     );
   });
+
+  it("updates live offerPriceSatang and pickupEndAt while preserving T-02/T-03 and safety horizon", async () => {
+    const store = new InMemoryTransactionalStore();
+    setupApprovedBakery(store);
+    const service = new FoodLoopService(store);
+    const merchant = { uid: "owner_bake_1", role: "provider" as const, providerId: "prov_samyan_bake" };
+    const now = store.now();
+
+    // 1. Valid real-time markdown (฿85 -> ฿55) and +45 min pickup window extension
+    const extendedEnd = now + 9_900_000;
+    const updated = await service.updateListing(merchant, {
+      listingId: "lst_shortcake_1",
+      offerPriceSatang: 5500,
+      pickupEndAt: extendedEnd,
+      reason: "Rainy evening flash drop"
+    });
+    assert.equal(updated.offerPriceSatang, 5500);
+    assert.equal(updated.pickupEndAt, extendedEnd);
+
+    // 2. Rejects offerPriceSatang >= originalPriceSatang (T-03 invariant)
+    await assert.rejects(
+      () =>
+        service.updateListing(merchant, {
+          listingId: "lst_shortcake_1",
+          offerPriceSatang: 16000
+        }),
+      /strictly less than originalPriceSatang/i
+    );
+
+    // 3. Rejects pickupEndAt beyond 24-hour food safety horizon from preparedAt
+    await assert.rejects(
+      () =>
+        service.updateListing(merchant, {
+          listingId: "lst_shortcake_1",
+          pickupEndAt: now + 30 * 60 * 60 * 1000
+        }),
+      /food safety/i
+    );
+  });
 });

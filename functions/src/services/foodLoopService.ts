@@ -452,6 +452,69 @@ export class FoodLoopService {
       let totalQuantity = listing.totalQuantity;
       let availableQuantity = listing.availableQuantity;
       let status = listing.status;
+      let offerPriceSatang = listing.offerPriceSatang;
+      let pickupEndAt = listing.pickupEndAt;
+
+      if (input.offerPriceSatang !== undefined) {
+        if (!Number.isInteger(input.offerPriceSatang) || input.offerPriceSatang < 0) {
+          throw new DomainError(
+            "invalid-argument",
+            "offerPriceSatang must be a non-negative integer."
+          );
+        }
+        if (listing.priceMode === "free") {
+          if (input.offerPriceSatang !== 0) {
+            throw new DomainError(
+              "invalid-argument",
+              "FREE listing must keep offerPriceSatang == 0."
+            );
+          }
+        } else {
+          if (input.offerPriceSatang <= 0) {
+            throw new DomainError(
+              "invalid-argument",
+              "DISCOUNTED listing offerPriceSatang must be greater than 0."
+            );
+          }
+          if (
+            listing.originalPriceSatang !== null &&
+            input.offerPriceSatang >= listing.originalPriceSatang
+          ) {
+            throw new DomainError(
+              "invalid-argument",
+              "DISCOUNTED listing offerPriceSatang must be strictly less than originalPriceSatang."
+            );
+          }
+        }
+        offerPriceSatang = input.offerPriceSatang;
+      }
+
+      if (input.pickupEndAt !== undefined) {
+        if (!Number.isFinite(input.pickupEndAt)) {
+          throw new DomainError("invalid-argument", "pickupEndAt must be a valid timestamp.");
+        }
+        if (input.pickupEndAt <= nowMs) {
+          throw new DomainError(
+            "invalid-argument",
+            "pickupEndAt must be in the future."
+          );
+        }
+        if (input.pickupEndAt <= listing.pickupStartAt) {
+          throw new DomainError(
+            "invalid-argument",
+            "pickupEndAt must be after pickupStartAt."
+          );
+        }
+        const maxSafeEndMs =
+          listing.preparedAt + PILOT_CONFIG.maxPickupHorizonHours * 60 * 60 * 1000;
+        if (input.pickupEndAt > maxSafeEndMs) {
+          throw new DomainError(
+            "invalid-argument",
+            `pickupEndAt cannot exceed ${PILOT_CONFIG.maxPickupHorizonHours} hours from preparedAt for food safety.`
+          );
+        }
+        pickupEndAt = input.pickupEndAt;
+      }
 
       if (input.totalQuantity !== undefined) {
         if (
@@ -485,7 +548,7 @@ export class FoodLoopService {
           if (provider.verificationStatus !== "approved") {
             throw new DomainError("permission-denied", "Provider is not approved.");
           }
-          if (listing.pickupEndAt <= nowMs) {
+          if (pickupEndAt <= nowMs) {
             throw new DomainError("failed-precondition", "Cannot republish an expired listing.");
           }
           status = availableQuantity > 0 ? "published" : "sold_out";
@@ -498,6 +561,8 @@ export class FoodLoopService {
         ...listing,
         totalQuantity,
         availableQuantity,
+        offerPriceSatang,
+        pickupEndAt,
         status,
         updatedAt: nowMs
       };

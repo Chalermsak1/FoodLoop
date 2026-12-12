@@ -40,13 +40,23 @@ public final class ProviderWorkspaceViewModel {
     public private(set) var lastVerificationResult: PickupVerificationResult?
     public private(set) var isVerifyingPickup: Bool = false
     public private(set) var lastBatchSnapshot: FoodPreparationSimulationStore.BatchStageSnapshot?
+    public private(set) var latestIncomingOrderAlert: Reservation?
+    public let kdsAlertManager: KDSOrderAlertAudioManager
 
-    public init(dependencies: FoodLoopDependencies) {
+    public init(
+        dependencies: FoodLoopDependencies,
+        kdsAlertManager: KDSOrderAlertAudioManager? = nil
+    ) {
         self.listingRepository = dependencies.listingRepository
         self.reservationRepository = dependencies.reservationRepository
         self.impactRepository = dependencies.impactRepository
         self.publishListingUseCase = dependencies.publishListingUseCase
         self.verifyPickupUseCase = dependencies.verifyPickupUseCase
+        self.kdsAlertManager = kdsAlertManager ?? .shared
+    }
+
+    public func dismissIncomingOrderAlert() {
+        latestIncomingOrderAlert = nil
     }
 
     public var activeListings: [FoodListing] {
@@ -95,6 +105,10 @@ public final class ProviderWorkspaceViewModel {
                 do {
                     for try await queue in self.reservationRepository.observeProviderReservations(ownerUid: ownerUid) {
                         FoodPreparationSimulationStore.shared.syncFromServer(queue)
+                        let newlyArrived = self.kdsAlertManager.processReservationsSnapshot(queue)
+                        if let freshest = newlyArrived.sorted(by: { $0.createdAt > $1.createdAt }).first {
+                            self.latestIncomingOrderAlert = freshest
+                        }
                         self.reservations = queue
                         await self.refreshImpact(providerId: providerId)
                     }
@@ -147,30 +161,103 @@ public final class ProviderWorkspaceViewModel {
         }
     }
 
+    /// Optimistically pauses or resumes a listing immediately and rolls back cleanly on backend failure.
     public func togglePauseListing(_ listing: FoodListing) async {
         let nextStatus: ListingStatus = listing.status == .paused ? .published : .paused
+        let previousListings = self.listings
+        errorMessage = nil
+
+        if let idx = self.listings.firstIndex(where: { $0.id == listing.id }) {
+            var optimistic = self.listings[idx]
+            optimistic.status = nextStatus
+            self.listings[idx] = optimistic
+        }
+
         do {
-            _ = try await listingRepository.updateListing(
+            let updated = try await listingRepository.updateListing(
                 id: listing.id,
                 totalQuantity: nil,
                 status: nextStatus,
+                offerPriceSatang: nil,
+                pickupEndAt: nil,
                 reason: nextStatus == .paused ? "ร้านค้าหยุดพักรายการชั่วคราว" : "เปิดรับรายการอีกครั้ง"
             )
+            reconcileListingLocally(updated)
         } catch {
+            self.listings = previousListings
+            FoodLoopHaptics.errorBuzz()
             errorMessage = FirebaseBootstrap.mapError(error).localizedDescription
         }
     }
 
+    /// Optimistically adjusts item stock immediately for zero-lag counter ergonomics, rolling back if rejected.
     public func updateListingQuantity(_ listing: FoodListing, newTotal: Int) async {
+        _ = await updateListingDetails(
+            listing,
+            totalQuantity: newTotal,
+            offerPriceSatang: nil,
+            pickupEndAt: nil,
+            reason: "ปรับจำนวนอาหารโดยร้านค้า"
+        )
+    }
+
+    /// Real-time Optimistic UI editor for modifying item quantity, offer price, and/or pickup cutoff time.
+    /// Applies changes immediately to local state and reconciles with the backend, automatically rolling back on failure.
+    @discardableResult
+    public func updateListingDetails(
+        _ listing: FoodListing,
+        totalQuantity: Int? = nil,
+        offerPriceSatang: Int? = nil,
+        pickupEndAt: Date? = nil,
+        reason: String = "อัปเดตรายการอาหารโดยร้านค้า"
+    ) async -> Bool {
+        let previousListings = self.listings
+        errorMessage = nil
+
+        if let idx = self.listings.firstIndex(where: { $0.id == listing.id }) {
+            var optimistic = self.listings[idx]
+            if let newTotal = totalQuantity {
+                let reserved = max(0, optimistic.totalQuantity - optimistic.availableQuantity)
+                let clampedTotal = max(reserved, newTotal)
+                optimistic.totalQuantity = clampedTotal
+                optimistic.availableQuantity = max(0, clampedTotal - reserved)
+                if optimistic.status == .published && optimistic.availableQuantity == 0 {
+                    optimistic.status = .soldOut
+                } else if optimistic.status == .soldOut && optimistic.availableQuantity > 0 {
+                    optimistic.status = .published
+                }
+            }
+            if let newOffer = offerPriceSatang {
+                optimistic.offerPriceSatang = newOffer
+            }
+            if let newEnd = pickupEndAt {
+                optimistic.pickupEndAt = newEnd
+            }
+            self.listings[idx] = optimistic
+        }
+
         do {
-            _ = try await listingRepository.updateListing(
+            let updated = try await listingRepository.updateListing(
                 id: listing.id,
-                totalQuantity: newTotal,
+                totalQuantity: totalQuantity,
                 status: nil,
-                reason: "ปรับจำนวนอาหารโดยร้านค้า"
+                offerPriceSatang: offerPriceSatang,
+                pickupEndAt: pickupEndAt,
+                reason: reason
             )
+            reconcileListingLocally(updated)
+            return true
         } catch {
+            self.listings = previousListings
+            FoodLoopHaptics.errorBuzz()
             errorMessage = FirebaseBootstrap.mapError(error).localizedDescription
+            return false
+        }
+    }
+
+    private func reconcileListingLocally(_ updated: FoodListing) {
+        if let idx = self.listings.firstIndex(where: { $0.id == updated.id }) {
+            self.listings[idx] = updated
         }
     }
 
@@ -249,8 +336,8 @@ public final class ProviderWorkspaceViewModel {
         return published
     }
 
-    /// Advances a confirmed order to the next kitchen KDS stage and triggers a local ready-at-counter
-    /// alert when the order reaches `.readyAtCounter`.
+    /// Optimistically advances a confirmed order to the next kitchen KDS stage immediately,
+    /// syncing to the backend and automatically rolling back on failure.
     @discardableResult
     public func advanceKDSStage(
         for reservation: Reservation,
@@ -259,22 +346,31 @@ public final class ProviderWorkspaceViewModel {
     ) async -> FoodPreparationStage {
         let resolvedSimStore = simStore ?? .shared
         let resolvedNotifications = notificationManager ?? .shared
+        let previousStage = resolvedSimStore.stage(for: reservation)
         let next = resolvedSimStore.advanceStage(for: reservation)
-        let repo = self.reservationRepository
-        Task {
-            try? await repo.updateReservationPrepStage(
+        guard next != previousStage else { return previousStage }
+
+        do {
+            try await reservationRepository.updateReservationPrepStage(
                 reservationId: reservation.id,
                 stageKey: next.backendStageKey,
                 note: nil
             )
+            if next == .readyAtCounter {
+                _ = await resolvedNotifications.sendInstantReadyPreviewAlert(for: reservation)
+            }
+            return next
+        } catch {
+            // Rollback optimistic KDS transition on server failure
+            resolvedSimStore.setStage(previousStage, for: reservation.id)
+            FoodLoopHaptics.errorBuzz()
+            errorMessage = FirebaseBootstrap.mapError(error).localizedDescription
+            return previousStage
         }
-        if next == .readyAtCounter {
-            _ = await resolvedNotifications.sendInstantReadyPreviewAlert(for: reservation)
-        }
-        return next
     }
 
-    /// Batch-accepts all newly received incoming orders into the kitchen prep stage.
+    /// Optimistically batch-accepts all newly received incoming orders into the kitchen prep stage
+    /// with automatic per-order rollback on sync failure.
     @discardableResult
     public func acceptAllIncomingKDSOrders(
         simStore: FoodPreparationSimulationStore? = nil
@@ -286,12 +382,18 @@ public final class ProviderWorkspaceViewModel {
             resolvedSimStore.setStage(.preparingInKitchen, for: res.id)
             let repo = self.reservationRepository
             let resId = res.id
-            Task {
-                try? await repo.updateReservationPrepStage(
-                    reservationId: resId,
-                    stageKey: FoodPreparationStage.preparingInKitchen.backendStageKey,
-                    note: "kds_batch_accept"
-                )
+            Task { @MainActor [weak self] in
+                do {
+                    try await repo.updateReservationPrepStage(
+                        reservationId: resId,
+                        stageKey: FoodPreparationStage.preparingInKitchen.backendStageKey,
+                        note: "kds_batch_accept"
+                    )
+                } catch {
+                    resolvedSimStore.setStage(.orderReceived, for: resId)
+                    FoodLoopHaptics.errorBuzz()
+                    self?.errorMessage = FirebaseBootstrap.mapError(error).localizedDescription
+                }
             }
         }
         if !entries.isEmpty {
@@ -300,11 +402,7 @@ public final class ProviderWorkspaceViewModel {
         return entries.count
     }
 
-    /// Peak-hour Batch Advancement: simultaneously updates multiple selected KDS orders either to
-    /// their next kitchen stage (`targetStage == nil`) or directly to a specified target stage
-    /// (capped at `.readyAtCounter` so final QR handover is never bypassed).
-    /// Automatically dispatches ready-for-pickup notifications & Live Activity updates, and
-    /// captures an Undo snapshot in `lastBatchSnapshot`.
+    /// Peak-hour Batch Advancement with Optimistic UI & automatic per-order rollback on failure.
     @discardableResult
     public func batchAdvanceKDSOrders(
         reservationIds: Set<String>,
@@ -340,12 +438,19 @@ public final class ProviderWorkspaceViewModel {
             let repo = self.reservationRepository
             let resId = res.id
             let stageKey = destination.backendStageKey
-            Task {
-                try? await repo.updateReservationPrepStage(
-                    reservationId: resId,
-                    stageKey: stageKey,
-                    note: "kds_batch_advance"
-                )
+            let previous = current
+            Task { @MainActor [weak self] in
+                do {
+                    try await repo.updateReservationPrepStage(
+                        reservationId: resId,
+                        stageKey: stageKey,
+                        note: "kds_batch_advance"
+                    )
+                } catch {
+                    resolvedSimStore.setStage(previous, for: resId)
+                    FoodLoopHaptics.errorBuzz()
+                    self?.errorMessage = FirebaseBootstrap.mapError(error).localizedDescription
+                }
             }
 
             if destination == .readyAtCounter {

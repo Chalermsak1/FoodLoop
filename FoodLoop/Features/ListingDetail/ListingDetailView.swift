@@ -24,6 +24,9 @@ public struct ListingDetailView: View {
     @State private var engagement = DinerEngagementStore.shared
     @State private var automationStore = MerchantAutomationStore.shared
     @State private var couponStore = FoodLoopCouponStore.shared
+    @State private var basket = SameStoreBasketStore.shared
+    @State private var showBasketSheet: Bool = false
+    @State private var showBasketStoreSwitchAlert: Bool = false
     @State private var bringOwnContainer: Bool = DinerEngagementStore.shared.defaultBYOCEnabled
     @State private var storeProvider: ProviderProfile?
     @State private var storeMenuListings: [FoodListing] = []
@@ -403,6 +406,28 @@ public struct ListingDetailView: View {
         }
         .sheet(isPresented: $showAuthSheet) {
             AuthSheetView(session: session)
+        }
+        .sheet(isPresented: $showBasketSheet) {
+            SameStoreBasketCheckoutSheet(session: session) { primaryPass in
+                createdPass = primaryPass
+            }
+        }
+        .alert(FL.t("เปลี่ยนตะกร้าเป็นร้านนี้หรือไม่?", "Switch Store Basket?"), isPresented: $showBasketStoreSwitchAlert) {
+            Button(FL.t("ยกเลิก", "Keep Current"), role: .cancel) {}
+            Button(FL.t("เริ่มตะกร้าร้านนี้", "Switch Store"), role: .destructive) {
+                FoodLoopHaptics.mediumTap()
+                withAnimation(FoodLoopSpring.snappy) {
+                    basket.replaceBasket(with: listing, quantity: quantity)
+                }
+                showBasketSheet = true
+            }
+        } message: {
+            Text(
+                FL.t(
+                    "ตะกร้าของคุณมีอาหารจากร้าน \"\(basket.activeProviderName ?? "")\" อยู่แล้ว ต้องการเปลี่ยนมาสั่งรวมหลายเมนูจากร้าน \"\(listing.providerName)\" แทนไหม?",
+                    "Your basket already has dishes from \"\(FL.providerName(basket.activeProviderName ?? ""))\". Replace it to bundle meals from \"\(FL.providerName(listing.providerName))\"?"
+                )
+            )
         }
         .sheet(isPresented: $showReportSheet) {
             ReportIssueSheet(
@@ -1235,62 +1260,120 @@ public struct ListingDetailView: View {
                     return FL.t("ชำระผ่านพร้อมเพย์ · \(total)", "Pay with PromptPay · \(total)")
                 }()
 
-                Button {
-                    guard session.isSignedIn else {
-                        FoodLoopHaptics.lightTap()
-                        showAuthSheet = true
-                        return
-                    }
-                    if allergenAssessment.isDirectConflict {
-                        FoodLoopHaptics.warningBuzz()
-                        showAllergenConflictConfirm = true
-                    } else {
-                        proceedWithBookingFlow()
-                    }
-                } label: {
-                    HStack(spacing: 8) {
-                        if justSucceeded {
-                            Image(systemName: "checkmark.circle.fill")
-                                .font(.headline)
-                                .transition(.scale.combined(with: .opacity))
-                            Text(FL.t("จองสำเร็จ! กำลังเปิด QR...", "Booked! Opening QR Pass..."))
-                                .font(.headline.weight(.bold))
-                        } else if isReserving {
-                            ProgressView().tint(.white)
-                            Text(FL.t("กำลังยืนยันกับระบบ...", "Confirming reservation..."))
-                                .font(.headline.weight(.bold))
-                        } else {
-                            Image(systemName: listing.priceMode == .discounted ? "qrcode.viewfinder" : "bag.badge.plus")
-                                .font(.headline)
-                            Text(buttonTitle)
-                                .font(.headline.weight(.bold))
+                HStack(spacing: 10) {
+                    if listing.isBookable() {
+                        let storeBasketCount = basket.containsStore(listing.providerId) ? basket.totalItemCount : 0
+                        Button {
+                            FoodLoopHaptics.mediumTap()
+                            if storeBasketCount > 0 && basket.quantity(for: listing.id) > 0 {
+                                showBasketSheet = true
+                            } else {
+                                let outcome = basket.add(listing: listing, quantity: quantity)
+                                switch outcome {
+                                case .added, .updatedQuantity:
+                                    FoodLoopHaptics.successBurst()
+                                    showBasketSheet = true
+                                case .requiresStoreSwitch:
+                                    showBasketStoreSwitchAlert = true
+                                case .maxQuantityReached:
+                                    showBasketSheet = true
+                                case .unavailable:
+                                    FoodLoopHaptics.warningBuzz()
+                                }
+                            }
+                        } label: {
+                            ZStack(alignment: .topTrailing) {
+                                VStack(spacing: 1.5) {
+                                    Image(systemName: storeBasketCount > 0 ? "basket.fill" : "cart.badge.plus")
+                                        .font(.system(size: 16, weight: .bold))
+                                    Text(FL.t("ตะกร้า", "Basket"))
+                                        .font(.system(size: 9.5, weight: .bold))
+                                }
+                                .foregroundStyle(FoodLoopColors.forest)
+                                .frame(width: 62, height: 54)
+                                .background(FoodLoopColors.mint)
+                                .clipShape(Capsule())
+                                .overlay(Capsule().stroke(FoodLoopColors.forest.opacity(0.28), lineWidth: 1))
+
+                                if storeBasketCount > 0 {
+                                    Text("\(storeBasketCount)")
+                                        .font(.system(size: 10, weight: .black, design: .rounded))
+                                        .foregroundStyle(.white)
+                                        .padding(.horizontal, 5.5)
+                                        .padding(.vertical, 2)
+                                        .background(FoodLoopColors.coralFlash)
+                                        .clipShape(Capsule())
+                                        .offset(x: 2, y: -3)
+                                }
+                            }
                         }
-                    }
-                    .animation(FoodLoopSpring.snappy, value: justSucceeded)
-                    .animation(FoodLoopSpring.snappy, value: isReserving)
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 54)
-                    .background(
-                        LinearGradient(
-                            colors: (!listing.isBookable() || session.isOfflineRestricted)
-                                ? [FoodLoopColors.leaf.opacity(0.45), FoodLoopColors.forest.opacity(0.45)]
-                                : [FoodLoopColors.leaf, FoodLoopColors.forest],
-                            startPoint: .leading,
-                            endPoint: .trailing
+                        .buttonStyle(TactilePressButtonStyle(pressedScale: 0.94, enableHaptic: false))
+                        .accessibilityLabel(
+                            storeBasketCount > 0
+                                ? FL.t("เปิดตะกร้าร้านนี้ (\(storeBasketCount) ชุด)", "Open store basket (\(storeBasketCount) items)")
+                                : FL.t("เพิ่มลงตะกร้าเพื่อสั่งรวมหลายเมนูจากร้านนี้", "Add to store basket to combine multiple dishes")
                         )
-                    )
-                    .clipShape(Capsule())
-                    .shimmerSweep()
-                    .shadow(color: FoodLoopColors.forest.opacity(0.28), radius: 10, y: 5)
+                    }
+
+                    Button {
+                        guard session.isSignedIn else {
+                            FoodLoopHaptics.lightTap()
+                            showAuthSheet = true
+                            return
+                        }
+                        if allergenAssessment.isDirectConflict {
+                            FoodLoopHaptics.warningBuzz()
+                            showAllergenConflictConfirm = true
+                        } else {
+                            proceedWithBookingFlow()
+                        }
+                    } label: {
+                        HStack(spacing: 8) {
+                            if justSucceeded {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .font(.headline)
+                                    .transition(.scale.combined(with: .opacity))
+                                Text(FL.t("จองสำเร็จ! กำลังเปิด QR...", "Booked! Opening QR Pass..."))
+                                    .font(.headline.weight(.bold))
+                            } else if isReserving {
+                                ProgressView().tint(.white)
+                                Text(FL.t("กำลังยืนยันกับระบบ...", "Confirming reservation..."))
+                                    .font(.headline.weight(.bold))
+                            } else {
+                                Image(systemName: listing.priceMode == .discounted ? "qrcode.viewfinder" : "bag.badge.plus")
+                                    .font(.headline)
+                                Text(buttonTitle)
+                                    .font(.headline.weight(.bold))
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.80)
+                            }
+                        }
+                        .animation(FoodLoopSpring.snappy, value: justSucceeded)
+                        .animation(FoodLoopSpring.snappy, value: isReserving)
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 54)
+                        .background(
+                            LinearGradient(
+                                colors: (!listing.isBookable() || session.isOfflineRestricted)
+                                    ? [FoodLoopColors.leaf.opacity(0.45), FoodLoopColors.forest.opacity(0.45)]
+                                    : [FoodLoopColors.leaf, FoodLoopColors.forest],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            )
+                        )
+                        .clipShape(Capsule())
+                        .shimmerSweep()
+                        .shadow(color: FoodLoopColors.forest.opacity(0.28), radius: 10, y: 5)
+                    }
+                    .buttonStyle(TactilePressButtonStyle(pressedScale: 0.96, enableHaptic: false))
+                    .disabled(!listing.isBookable() || isReserving || session.isOfflineRestricted)
                 }
-                .buttonStyle(TactilePressButtonStyle(pressedScale: 0.96, enableHaptic: false))
-                .disabled(!listing.isBookable() || isReserving || session.isOfflineRestricted)
             }
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 12)
-        .background(FoodLoopColors.surface.opacity(0.97))
+        .background(FoodLoopColors.surface)
         .overlay(alignment: .top) { Divider() }
     }
 

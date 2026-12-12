@@ -704,6 +704,7 @@ public struct PilotCity: Identifiable, Hashable, Codable, Sendable {
 public enum PilotPolicy {
     public static let maxUnitsPerListing = 50
     public static let maxUnitsPerReservation = 3
+    public static let maxPickupHorizonHours = 24
     public static let pickupGraceMinutes = 15
     public static let consentVersion = "2026.11.v1"
     public static let commonAllergens: [String] = [

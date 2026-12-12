@@ -90,9 +90,28 @@ public protocol ListingRepository: Sendable {
     func uploadListingPhoto(ownerUid: String, jpegData: Data) async throws -> String
     func publishListing(_ input: CreateListingInput) async throws -> FoodListing
     func updateListing(id: String, totalQuantity: Int?, status: ListingStatus?, reason: String?) async throws -> FoodListing
+    func updateListing(
+        id: String,
+        totalQuantity: Int?,
+        status: ListingStatus?,
+        offerPriceSatang: Int?,
+        pickupEndAt: Date?,
+        reason: String?
+    ) async throws -> FoodListing
 }
 
 public extension ListingRepository {
+    func updateListing(
+        id: String,
+        totalQuantity: Int?,
+        status: ListingStatus?,
+        offerPriceSatang: Int?,
+        pickupEndAt: Date?,
+        reason: String?
+    ) async throws -> FoodListing {
+        try await updateListing(id: id, totalQuantity: totalQuantity, status: status, reason: reason)
+    }
+
     func observeListing(id: String) -> AsyncThrowingStream<FoodListing, Error> {
         AsyncThrowingStream { continuation in
             let task = Task {

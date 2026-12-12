@@ -2085,11 +2085,60 @@ public actor InMemoryFoodLoopEngine:
         status: ListingStatus?,
         reason: String?
     ) async throws -> FoodListing {
+        try await updateListing(
+            id: id,
+            totalQuantity: totalQuantity,
+            status: status,
+            offerPriceSatang: nil,
+            pickupEndAt: nil,
+            reason: reason
+        )
+    }
+
+    public func updateListing(
+        id: String,
+        totalQuantity: Int?,
+        status: ListingStatus?,
+        offerPriceSatang: Int?,
+        pickupEndAt: Date?,
+        reason: String?
+    ) async throws -> FoodListing {
         guard let uid = activeUserId else { throw FoodLoopError.unauthenticated }
         guard var listing = listings[id] else { throw FoodLoopError.notFound("ไม่พบรายการอาหาร") }
         let isAdmin = users[uid]?.role == .admin
         guard listing.providerOwnerUid == uid || isAdmin else {
             throw FoodLoopError.permissionDenied("ไม่มีสิทธิ์แก้ไขรายการนี้")
+        }
+        let now = currentTime()
+
+        if let newOffer = offerPriceSatang {
+            if listing.priceMode == .free {
+                guard newOffer == 0 else {
+                    throw FoodLoopError.invalidInput("อาหารแจกฟรีต้องมีราคา ฿0")
+                }
+            } else {
+                guard newOffer > 0 else {
+                    throw FoodLoopError.invalidInput("ราคาพิเศษต้องมากกว่า ฿0")
+                }
+                if let orig = listing.originalPriceSatang, newOffer >= orig {
+                    throw FoodLoopError.invalidInput("ราคาพิเศษต้องต่ำกว่าราคาปกติ")
+                }
+            }
+            listing.offerPriceSatang = newOffer
+        }
+
+        if let newPickupEnd = pickupEndAt {
+            guard newPickupEnd > now else {
+                throw FoodLoopError.invalidInput("เวลาปิดรับอาหารต้องเป็นเวลาในอนาคต")
+            }
+            guard newPickupEnd > listing.pickupStartAt else {
+                throw FoodLoopError.invalidInput("เวลาปิดรับต้องหลังเวลาเริ่มรับอาหาร")
+            }
+            let maxSafeEnd = listing.preparedAt.addingTimeInterval(Double(PilotPolicy.maxPickupHorizonHours) * 3600.0)
+            guard newPickupEnd <= maxSafeEnd else {
+                throw FoodLoopError.invalidInput("เวลาปิดรับต้องไม่เกิน \(PilotPolicy.maxPickupHorizonHours) ชม. หลังปรุงเสร็จเพื่อความปลอดภัย")
+            }
+            listing.pickupEndAt = newPickupEnd
         }
 
         if let newTotal = totalQuantity {
@@ -2110,7 +2159,7 @@ public actor InMemoryFoodLoopEngine:
         }
 
         listings[id] = listing
-        auditLog.append(("update_listing", id, currentTime()))
+        auditLog.append(("update_listing", id, now))
         broadcastListings()
         return listing
     }

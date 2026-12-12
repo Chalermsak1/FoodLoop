@@ -116,6 +116,10 @@ public struct PartnerRestaurantMenuContent: View {
     @State private var pushedListing: FoodListing?
     @State private var engagement = DinerEngagementStore.shared
     @State private var automationStore = MerchantAutomationStore.shared
+    @State private var basket = SameStoreBasketStore.shared
+    @State private var showBasketSheet: Bool = false
+    @State private var pendingStoreSwitchListing: FoodListing?
+    @State private var completedBasketPass: PickupPass?
 
     public init(
         provider: ProviderProfile,
@@ -274,8 +278,72 @@ public struct PartnerRestaurantMenuContent: View {
         .background(FoodLoopColors.canvas)
         .navigationTitle(FL.providerName(provider.name))
         .navigationBarTitleDisplayMode(.inline)
+        .safeAreaInset(edge: .bottom) {
+            if basket.containsStore(provider.id) {
+                FloatingStoreBasketBar(basket: basket) {
+                    showBasketSheet = true
+                }
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(FoodLoopSpring.snappy, value: basket.totalItemCount)
         .navigationDestination(item: $pushedListing) { listing in
             ListingDetailView(listing: listing, session: session)
+        }
+        .navigationDestination(item: $completedBasketPass) { pass in
+            PickupPassView(pass: pass, session: session)
+        }
+        .sheet(isPresented: $showBasketSheet) {
+            SameStoreBasketCheckoutSheet(session: session) { primaryPass in
+                completedBasketPass = primaryPass
+            }
+        }
+        .alert(
+            FL.t("เปลี่ยนตะกร้าเป็นร้านนี้หรือไม่?", "Switch Store Basket?"),
+            isPresented: Binding(
+                get: { pendingStoreSwitchListing != nil },
+                set: { if !$0 { pendingStoreSwitchListing = nil } }
+            )
+        ) {
+            Button(FL.t("ยกเลิก", "Keep Current"), role: .cancel) {
+                pendingStoreSwitchListing = nil
+            }
+            Button(FL.t("เริ่มตะกร้าร้านนี้", "Switch Store"), role: .destructive) {
+                if let item = pendingStoreSwitchListing {
+                    FoodLoopHaptics.mediumTap()
+                    withAnimation(FoodLoopSpring.snappy) {
+                        basket.replaceBasket(with: item, quantity: 1)
+                    }
+                    pendingStoreSwitchListing = nil
+                }
+            }
+        } message: {
+            Text(
+                FL.t(
+                    "ตะกร้าของคุณมีอาหารจากร้าน \"\(basket.activeProviderName ?? "")\" อยู่แล้ว ต้องการล้างตะกร้าเดิมเพื่อสั่งหลายเมนูจากร้าน \"\(provider.name)\" แทนไหม?",
+                    "Your basket already has items from \"\(FL.providerName(basket.activeProviderName ?? ""))\". Replace it to bundle dishes from \"\(FL.providerName(provider.name))\"?"
+                )
+            )
+        }
+        .onAppear {
+            basket.syncLiveListings(listings)
+            #if DEBUG
+            let args = ProcessInfo.processInfo.arguments
+            if args.contains("--preview-restaurant-basket") || args.contains("--preview-basket-sheet") {
+                let bookables = listings.filter { $0.isBookable() }
+                if let first = bookables.first {
+                    basket.replaceBasket(with: first, quantity: 1)
+                    if bookables.count > 1 {
+                        _ = basket.add(listing: bookables[1], quantity: 1)
+                    }
+                }
+                if args.contains("--preview-basket-sheet") && !showBasketSheet {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                        showBasketSheet = true
+                    }
+                }
+            }
+            #endif
         }
     }
 
@@ -496,9 +564,65 @@ public struct PartnerRestaurantMenuContent: View {
                 }
 
                 if isBookable {
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(FoodLoopColors.mutedInk)
+                    let inBasketQty = basket.quantity(for: item.id)
+                    let maxAllowed = max(1, min(item.availableQuantity, PilotPolicy.maxUnitsPerReservation))
+                    if inBasketQty > 0 {
+                        HStack(spacing: 2) {
+                            Button {
+                                FoodLoopHaptics.selectionTick()
+                                withAnimation(FoodLoopSpring.snappy) {
+                                    basket.setQuantity(inBasketQty - 1, for: item.id)
+                                }
+                            } label: {
+                                Image(systemName: "minus")
+                                    .font(.system(size: 10, weight: .bold))
+                                    .foregroundStyle(.white)
+                                    .frame(width: 24, height: 24)
+                            }
+                            Text("\(inBasketQty)")
+                                .font(.caption.weight(.heavy).monospacedDigit())
+                                .foregroundStyle(.white)
+                                .contentTransition(.numericText())
+                                .frame(minWidth: 16)
+                            Button {
+                                FoodLoopHaptics.selectionTick()
+                                withAnimation(FoodLoopSpring.snappy) {
+                                    basket.setQuantity(inBasketQty + 1, for: item.id)
+                                }
+                            } label: {
+                                Image(systemName: "plus")
+                                    .font(.system(size: 10, weight: .bold))
+                                    .foregroundStyle(inBasketQty < maxAllowed ? .white : Color.white.opacity(0.45))
+                                    .frame(width: 24, height: 24)
+                            }
+                            .disabled(inBasketQty >= maxAllowed)
+                        }
+                        .padding(.horizontal, 4)
+                        .padding(.vertical, 2)
+                        .background(FoodLoopColors.forest)
+                        .clipShape(Capsule())
+                        .fixedSize()
+                    } else {
+                        Button {
+                            FoodLoopHaptics.mediumTap()
+                            withAnimation(FoodLoopSpring.snappy) {
+                                let outcome = basket.add(listing: item, quantity: 1)
+                                if case .requiresStoreSwitch = outcome {
+                                    pendingStoreSwitchListing = item
+                                }
+                            }
+                        } label: {
+                            Image(systemName: "plus")
+                                .font(.system(size: 13, weight: .heavy))
+                                .foregroundStyle(.white)
+                                .frame(width: 30, height: 30)
+                                .background(FoodLoopColors.forest)
+                                .clipShape(Circle())
+                                .shadow(color: FoodLoopColors.forest.opacity(0.24), radius: 4, y: 2)
+                        }
+                        .buttonStyle(TactilePressButtonStyle(pressedScale: 0.90, enableHaptic: false))
+                        .accessibilityLabel(FL.t("เพิ่ม \(item.title) ลงตะกร้าร้าน", "Add \(FL.listingTitle(item.title)) to store basket"))
+                    }
                 } else {
                     Button {
                         FoodLoopHaptics.mediumTap()
@@ -553,17 +677,16 @@ public struct PartnerRestaurantMenuContent: View {
         .foodLoopCard()
 
         if isBookable {
-            Button {
-                FoodLoopHaptics.lightTap()
-                if let onSelectListing {
-                    onSelectListing(item)
-                } else {
-                    pushedListing = item
+            cardBody
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    FoodLoopHaptics.lightTap()
+                    if let onSelectListing {
+                        onSelectListing(item)
+                    } else {
+                        pushedListing = item
+                    }
                 }
-            } label: {
-                cardBody
-            }
-            .buttonStyle(TactilePressButtonStyle(pressedScale: 0.98, enableHaptic: false))
         } else {
             cardBody
         }

@@ -363,6 +363,10 @@ public struct MerchantDashboardView: View {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
                         showListingEditor = true
                     }
+                } else if args.contains("--preview-merchant-manage") && editingListing == nil {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                        editingListing = workspaceVM.listings.first(where: { $0.priceMode == .discounted }) ?? workspaceVM.listings.first
+                    }
                 }
                 #endif
                 guard !reduceMotion else { return }
@@ -1209,12 +1213,43 @@ public struct ManageListingQuickSheet: View {
     @Bindable var workspaceVM: ProviderWorkspaceViewModel
 
     @State private var adjustedTotal: Int
+    @State private var adjustedOfferBaht: Int
+    @State private var adjustedPickupEndAt: Date
     @State private var isUpdating = false
 
     public init(listing: FoodListing, workspaceVM: ProviderWorkspaceViewModel) {
         self.listing = listing
         self.workspaceVM = workspaceVM
         _adjustedTotal = State(initialValue: listing.totalQuantity)
+        _adjustedOfferBaht = State(initialValue: max(0, listing.offerPriceSatang / 100))
+        _adjustedPickupEndAt = State(initialValue: listing.pickupEndAt)
+    }
+
+    private var maxAllowedOfferBaht: Int {
+        guard listing.priceMode == .discounted, let orig = listing.originalPriceSatang else { return 0 }
+        return max(1, (orig / 100) - 1)
+    }
+
+    private var adjustedOfferSatang: Int {
+        listing.priceMode == .free ? 0 : adjustedOfferBaht * 100
+    }
+
+    private var projectedDiscountPercent: Int? {
+        guard listing.priceMode == .discounted,
+              let orig = listing.originalPriceSatang, orig > 0,
+              adjustedOfferSatang < orig
+        else { return nil }
+        return Int((Double(orig - adjustedOfferSatang) / Double(orig) * 100.0).rounded())
+    }
+
+    private var maxSafePickupEndAt: Date {
+        listing.preparedAt.addingTimeInterval(Double(PilotPolicy.maxPickupHorizonHours) * 3600.0)
+    }
+
+    private var hasAnyModification: Bool {
+        adjustedTotal != listing.totalQuantity
+            || adjustedOfferSatang != listing.offerPriceSatang
+            || abs(adjustedPickupEndAt.timeIntervalSince(listing.pickupEndAt)) >= 60
     }
 
     private var alreadyReservedCount: Int {
@@ -1358,15 +1393,139 @@ public struct ManageListingQuickSheet: View {
                                 .buttonStyle(TactilePressButtonStyle(pressedScale: 0.94, enableHaptic: false))
                             }
                         }
+                    }
+                    .padding(16)
+                    .foodLoopCard()
 
-                        FoodLoopPrimaryButton(FL.t("บันทึกจำนวนใหม่", "Save Quantity"), icon: "checkmark.circle.fill", tone: FoodLoopColors.forest, isLoading: isUpdating) {
-                            isUpdating = true
-                            Task {
-                                await workspaceVM.updateListingQuantity(listing, newTotal: adjustedTotal)
-                                FoodLoopHaptics.successBurst()
-                                isUpdating = false
-                                dismiss()
+                    // Real-Time Price Adjustment Card (for Discounted Listings)
+                    if listing.priceMode == .discounted, let origSatang = listing.originalPriceSatang {
+                        VStack(alignment: .leading, spacing: 12) {
+                            HStack {
+                                Label(FL.t("ปรับราคาขายแบบเรียลไทม์", "Live Price Adjustment"), systemImage: "tag.fill")
+                                    .font(.subheadline.bold())
+                                    .foregroundStyle(FoodLoopColors.inkPrimary)
+                                Spacer()
+                                if let pct = projectedDiscountPercent {
+                                    Text("-\(pct)%")
+                                        .font(.caption.weight(.heavy))
+                                        .foregroundStyle(.white)
+                                        .padding(.horizontal, 9)
+                                        .padding(.vertical, 3.5)
+                                        .background(FoodLoopColors.flashDealGradient)
+                                        .clipShape(Capsule())
+                                }
                             }
+
+                            HStack(spacing: 16) {
+                                Button {
+                                    if adjustedOfferBaht > 5 {
+                                        FoodLoopHaptics.selectionTick()
+                                        adjustedOfferBaht = max(5, adjustedOfferBaht - 5)
+                                    }
+                                } label: {
+                                    Image(systemName: "minus.circle.fill")
+                                        .font(.title)
+                                        .foregroundStyle(adjustedOfferBaht > 5 ? FoodLoopColors.coralFlash : FoodLoopColors.border)
+                                }
+
+                                VStack(spacing: 2) {
+                                    Text(THBFormatter.format(satang: adjustedOfferSatang))
+                                        .font(.system(.title2, design: .rounded, weight: .heavy).monospacedDigit())
+                                        .foregroundStyle(FoodLoopColors.inkPrimary)
+                                        .contentTransition(.numericText())
+                                    Text(FL.t("จากราคาปกติ \(THBFormatter.format(satang: origSatang))", "Regular \(THBFormatter.format(satang: origSatang))"))
+                                        .font(.caption2.weight(.medium))
+                                        .foregroundStyle(FoodLoopColors.inkSecondary)
+                                }
+                                .frame(maxWidth: .infinity)
+
+                                Button {
+                                    if adjustedOfferBaht < maxAllowedOfferBaht {
+                                        FoodLoopHaptics.selectionTick()
+                                        adjustedOfferBaht = min(maxAllowedOfferBaht, adjustedOfferBaht + 5)
+                                    }
+                                } label: {
+                                    Image(systemName: "plus.circle.fill")
+                                        .font(.title)
+                                        .foregroundStyle(adjustedOfferBaht < maxAllowedOfferBaht ? FoodLoopColors.forest : FoodLoopColors.border)
+                                }
+                            }
+
+                            // 1-Tap Flash Markdown Presets off Regular Price
+                            HStack(spacing: 7) {
+                                ForEach([30, 40, 50, 60], id: \.self) { offPct in
+                                    let targetBaht = max(5, min(maxAllowedOfferBaht, Int((Double(origSatang) / 100.0 * Double(100 - offPct) / 100.0).rounded())))
+                                    let isActive = adjustedOfferBaht == targetBaht
+                                    Button {
+                                        FoodLoopHaptics.selectionTick()
+                                        adjustedOfferBaht = targetBaht
+                                    } label: {
+                                        VStack(spacing: 1) {
+                                            Text("-\(offPct)%")
+                                                .font(.caption2.weight(.heavy))
+                                            Text("฿\(targetBaht)")
+                                                .font(.system(size: 10, weight: .bold).monospacedDigit())
+                                        }
+                                        .foregroundStyle(isActive ? .white : FoodLoopColors.accentDeep)
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, 7)
+                                        .background(isActive ? FoodLoopColors.coralFlash : FoodLoopColors.cream)
+                                        .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+                                    }
+                                    .buttonStyle(TactilePressButtonStyle(pressedScale: 0.94, enableHaptic: false))
+                                }
+                            }
+                        }
+                        .padding(16)
+                        .foodLoopCard()
+                    }
+
+                    // Real-Time Pickup Cutoff Extension Card
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack {
+                            Label(FL.t("ปรับเวลาปิดรับอาหารสด", "Live Pickup Cutoff"), systemImage: "clock.badge.checkmark.fill")
+                                .font(.subheadline.bold())
+                                .foregroundStyle(FoodLoopColors.inkPrimary)
+                            Spacer()
+                            Text(FL.t("\(BangkokDateFormatter.timeString(adjustedPickupEndAt)) น.", FL.timeString(adjustedPickupEndAt)))
+                                .font(.caption.weight(.heavy).monospacedDigit())
+                                .foregroundStyle(FoodLoopColors.forest)
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 3.5)
+                                .background(FoodLoopColors.mint)
+                                .clipShape(Capsule())
+                        }
+
+                        HStack(spacing: 8) {
+                            ForEach([15, 30, 60], id: \.self) { addMin in
+                                Button {
+                                    FoodLoopHaptics.selectionTick()
+                                    let proposed = adjustedPickupEndAt.addingTimeInterval(Double(addMin) * 60.0)
+                                    adjustedPickupEndAt = min(maxSafePickupEndAt, proposed)
+                                } label: {
+                                    Text(FL.t("+\(addMin) นาที", "+\(addMin)m"))
+                                        .font(.caption.bold())
+                                        .foregroundStyle(FoodLoopColors.forest)
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, 8)
+                                        .background(FoodLoopColors.mint)
+                                        .clipShape(Capsule())
+                                }
+                                .buttonStyle(TactilePressButtonStyle(pressedScale: 0.94, enableHaptic: false))
+                            }
+                        }
+
+                        let earliestSelectable = max(Date().addingTimeInterval(300), listing.pickupStartAt.addingTimeInterval(300))
+                        if earliestSelectable < maxSafePickupEndAt {
+                            DatePicker(
+                                FL.t("เลือกเวลาปิดรับเอง", "Custom Cutoff"),
+                                selection: $adjustedPickupEndAt,
+                                in: earliestSelectable...maxSafePickupEndAt,
+                                displayedComponents: [.hourAndMinute]
+                            )
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(FoodLoopColors.inkSecondary)
+                            .tint(FoodLoopColors.forest)
                         }
                     }
                     .padding(16)
@@ -1416,6 +1575,40 @@ public struct ManageListingQuickSheet: View {
                 .padding(16)
             }
             .background(FoodLoopColors.canvas)
+            .safeAreaInset(edge: .bottom) {
+                VStack(spacing: 0) {
+                    Divider()
+                    FoodLoopPrimaryButton(
+                        FL.t("บันทึกและอัปเดตหน้าร้านทันที", "Save & Update Storefront Live"),
+                        icon: "bolt.fill",
+                        tone: FoodLoopColors.forest,
+                        isLoading: isUpdating
+                    ) {
+                        isUpdating = true
+                        Task {
+                            let changedPrice = adjustedOfferSatang != listing.offerPriceSatang ? adjustedOfferSatang : nil
+                            let changedEnd = abs(adjustedPickupEndAt.timeIntervalSince(listing.pickupEndAt)) >= 60 ? adjustedPickupEndAt : nil
+                            let changedQty = adjustedTotal != listing.totalQuantity ? adjustedTotal : nil
+                            let ok = await workspaceVM.updateListingDetails(
+                                listing,
+                                totalQuantity: changedQty ?? adjustedTotal,
+                                offerPriceSatang: changedPrice,
+                                pickupEndAt: changedEnd,
+                                reason: "ร้านค้าปรับจำนวน/ราคา/เวลารับแบบเรียลไทม์"
+                            )
+                            isUpdating = false
+                            if ok {
+                                FoodLoopHaptics.successBurst()
+                                dismiss()
+                            }
+                        }
+                    }
+                    .disabled(!hasAnyModification && adjustedTotal == listing.totalQuantity)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 12)
+                    .background(FoodLoopColors.surface)
+                }
+            }
             .navigationTitle(FL.t("จัดการรายการอาหาร", "Manage Listing"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -1424,7 +1617,8 @@ public struct ManageListingQuickSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
     }
 }
 

@@ -2540,4 +2540,237 @@ final class FoodLoopDomainTests: XCTestCase {
             XCTAssertTrue(error is FoodLoopError)
         }
     }
+
+    @MainActor
+    func testKDSOrderAlertAudioManagerTriggersChimeOnNewOrdersOnlyAndRespectsMute() {
+        final class MockSoundPlayer: KDSAlertSoundPlaying {
+            var chimes = 0
+            var haptics = 0
+            func playNewOrderChime() { chimes += 1 }
+            func playNewOrderHaptic() { haptics += 1 }
+        }
+
+        let mockPlayer = MockSoundPlayer()
+        let manager = KDSOrderAlertAudioManager(soundPlayer: mockPlayer, defaults: nil)
+        XCTAssertTrue(manager.isSoundEnabled)
+
+        func makeOrder(_ id: String) -> Reservation {
+            let now = Date()
+            return Reservation(
+                id: id,
+                referenceCode: "#FL-\(id)",
+                listingId: "lst_1",
+                listingTitle: "Croissant",
+                providerId: "prov_1",
+                providerOwnerUid: "owner_1",
+                providerName: "Store",
+                pickupAddress: "Bangkok",
+                pickupInstructions: "Counter",
+                seekerUid: "seeker_1",
+                quantity: 1,
+                status: .confirmed,
+                priceMode: .discounted,
+                amountDueSatang: 4500,
+                pickupStartAt: now,
+                pickupEndAt: now.addingTimeInterval(3600),
+                requestId: "req_\(id)",
+                cancellationReason: nil,
+                stockReturned: false,
+                createdAt: now,
+                pickedUpAt: nil
+            )
+        }
+
+        // Initial hydration seeds silently (0 chimes)
+        let initialNew = manager.processReservationsSnapshot([makeOrder("1")])
+        XCTAssertTrue(initialNew.isEmpty)
+        XCTAssertEqual(mockPlayer.chimes, 0)
+        XCTAssertEqual(mockPlayer.haptics, 0)
+
+        // New order arrives -> 1 chime + 1 haptic
+        let firstArrival = manager.processReservationsSnapshot([makeOrder("1"), makeOrder("2")])
+        XCTAssertEqual(firstArrival.map(\.id), ["2"])
+        XCTAssertEqual(mockPlayer.chimes, 1)
+        XCTAssertEqual(mockPlayer.haptics, 1)
+
+        // Duplicate snapshot triggers no extra alert
+        _ = manager.processReservationsSnapshot([makeOrder("1"), makeOrder("2")])
+        XCTAssertEqual(mockPlayer.chimes, 1)
+        XCTAssertEqual(mockPlayer.haptics, 1)
+
+        // Muted mode -> haptic still fires, audio chime stays silent
+        manager.isSoundEnabled = false
+        let mutedArrival = manager.processReservationsSnapshot([makeOrder("1"), makeOrder("2"), makeOrder("3")])
+        XCTAssertEqual(mutedArrival.map(\.id), ["3"])
+        XCTAssertEqual(mockPlayer.chimes, 1, "Audio chime must stay muted when isSoundEnabled == false")
+        XCTAssertEqual(mockPlayer.haptics, 2, "Haptic cue should still alert staff silently")
+    }
+
+    @MainActor
+    func testOptimisticListingAndKDSStageUpdatesWithRollbackOnFailure() async throws {
+        struct FailingListingRepo: ListingRepository {
+            let base: InMemoryFoodLoopEngine
+            func observeListings(filter: ListingFilter) -> AsyncThrowingStream<[FoodListing], Error> { base.observeListings(filter: filter) }
+            func fetchListingsPage(filter: ListingFilter, limit: Int, cursor: String?) async throws -> ListingPage { try await base.fetchListingsPage(filter: filter, limit: limit, cursor: cursor) }
+            func fetchNearbyListings(center: GeoCoordinate, radiusMeters: Double, limit: Int) async throws -> [FoodListing] { try await base.fetchNearbyListings(center: center, radiusMeters: radiusMeters, limit: limit) }
+            func observeProviderListings(ownerUid: String) -> AsyncThrowingStream<[FoodListing], Error> { base.observeProviderListings(ownerUid: ownerUid) }
+            func fetchListing(id: String) async throws -> FoodListing { try await base.fetchListing(id: id) }
+            func uploadListingPhoto(ownerUid: String, jpegData: Data) async throws -> String { try await base.uploadListingPhoto(ownerUid: ownerUid, jpegData: jpegData) }
+            func publishListing(_ input: CreateListingInput) async throws -> FoodListing { try await base.publishListing(input) }
+            func updateListing(id: String, totalQuantity: Int?, status: ListingStatus?, reason: String?) async throws -> FoodListing {
+                throw FoodLoopError.unexpected("Simulated kitchen Wi-Fi drop")
+            }
+            func updateListing(id: String, totalQuantity: Int?, status: ListingStatus?, offerPriceSatang: Int?, pickupEndAt: Date?, reason: String?) async throws -> FoodListing {
+                throw FoodLoopError.unexpected("Simulated kitchen Wi-Fi drop")
+            }
+        }
+
+        struct FailingPrepStageResRepo: ReservationRepository {
+            let base: InMemoryFoodLoopEngine
+            func createReservation(listingId: String, quantity: Int, requestId: String) async throws -> PickupPass { try await base.createReservation(listingId: listingId, quantity: quantity, requestId: requestId) }
+            func cancelReservation(id: String, reason: String, requestId: String) async throws -> Reservation { try await base.cancelReservation(id: id, reason: reason, requestId: requestId) }
+            func observeMyReservations(seekerUid: String) -> AsyncThrowingStream<[Reservation], Error> { base.observeMyReservations(seekerUid: seekerUid) }
+            func observeProviderReservations(ownerUid: String) -> AsyncThrowingStream<[Reservation], Error> { base.observeProviderReservations(ownerUid: ownerUid) }
+            func completePickup(rawToken: String?, referenceCode: String?) async throws -> PickupVerificationResult { try await base.completePickup(rawToken: rawToken, referenceCode: referenceCode) }
+            func cachedPickupToken(for reservationId: String) async -> String? { await base.cachedPickupToken(for: reservationId) }
+            func updateReservationPrepStage(reservationId: String, stageKey: String, note: String?) async throws {
+                throw FoodLoopError.unexpected("Simulated KDS sync timeout")
+            }
+        }
+
+        let engine = InMemoryFoodLoopEngine(seedBangkokPilotData: true, persistence: nil)
+        let merchant = try await engine.signIn(email: "merchant@foodloop.app", password: "foodloop123")
+        let fetchedProvider = try await engine.fetchMyProvider(ownerUid: merchant.id)
+        let provider = try XCTUnwrap(fetchedProvider)
+
+        let failingDeps = FoodLoopDependencies(
+            authRepository: engine,
+            providerRepository: engine,
+            listingRepository: FailingListingRepo(base: engine),
+            reservationRepository: FailingPrepStageResRepo(base: engine),
+            impactRepository: engine,
+            reportRepository: engine,
+            isUsingLocalPilotEngine: true
+        )
+        let vm = ProviderWorkspaceViewModel(dependencies: failingDeps)
+        await vm.refreshWorkspace(ownerUid: merchant.id, providerId: provider.id)
+
+        let target = try XCTUnwrap(vm.listings.first)
+        let originalQty = target.totalQuantity
+        let ok = await vm.updateListingDetails(target, totalQuantity: originalQty + 3, offerPriceSatang: nil, pickupEndAt: nil)
+        XCTAssertFalse(ok, "Update must fail on simulated network drop")
+        XCTAssertEqual(vm.listings.first(where: { $0.id == target.id })?.totalQuantity, originalQty, "Optimistic quantity update must roll back on error")
+        XCTAssertNotNil(vm.errorMessage)
+
+        let simStore = FoodPreparationSimulationStore()
+        if let pendingRes = vm.pendingReservations.first {
+            simStore.setStage(.orderReceived, for: pendingRes.id)
+            let resultingStage = await vm.advanceKDSStage(for: pendingRes, simStore: simStore)
+            XCTAssertEqual(resultingStage, .orderReceived, "Optimistic KDS stage advance must roll back when backend call fails")
+            XCTAssertEqual(simStore.stage(for: pendingRes), .orderReceived)
+        }
+    }
+
+    @MainActor
+    func testRealTimePriceAndPickupCutoffUpdatePropagatesToLiveListingStream() async throws {
+        let engine = InMemoryFoodLoopEngine(seedBangkokPilotData: true, persistence: nil)
+        let merchant = try await engine.signIn(email: "merchant@foodloop.app", password: "foodloop123")
+        var merchantListings: [FoodListing] = []
+        for try await batch in engine.observeProviderListings(ownerUid: merchant.id) {
+            merchantListings = batch
+            break
+        }
+        let target = try XCTUnwrap(merchantListings.first { $0.priceMode == .discounted && ($0.originalPriceSatang ?? 0) > 3000 })
+        let loweredPrice = max(500, target.offerPriceSatang - 1000)
+        let extendedEnd = target.pickupEndAt.addingTimeInterval(30 * 60)
+
+        let streamTask = Task<[Int], Error> {
+            var prices: [Int] = []
+            for try await updated in engine.observeListing(id: target.id) {
+                prices.append(updated.offerPriceSatang)
+                if updated.offerPriceSatang == loweredPrice { break }
+            }
+            return prices
+        }
+
+        try? await Task.sleep(for: .milliseconds(60))
+        let updated = try await engine.updateListing(
+            id: target.id,
+            totalQuantity: nil,
+            status: nil,
+            offerPriceSatang: loweredPrice,
+            pickupEndAt: extendedEnd,
+            reason: "Evening markdown"
+        )
+        XCTAssertEqual(updated.offerPriceSatang, loweredPrice)
+        XCTAssertEqual(updated.pickupEndAt.timeIntervalSince1970, extendedEnd.timeIntervalSince1970, accuracy: 1.0)
+
+        let streamedPrices = try await streamTask.value
+        XCTAssertEqual(streamedPrices.last, loweredPrice)
+
+        // Rejects offer price >= original price (T-03 invariant)
+        if let orig = target.originalPriceSatang {
+            do {
+                _ = try await engine.updateListing(
+                    id: target.id,
+                    totalQuantity: nil,
+                    status: nil,
+                    offerPriceSatang: orig,
+                    pickupEndAt: nil,
+                    reason: nil
+                )
+                XCTFail("Expected T-03 violation when offerPriceSatang >= originalPriceSatang")
+            } catch {
+                XCTAssertTrue(error is FoodLoopError)
+            }
+        }
+    }
+
+    @MainActor
+    func testSameStoreMultiItemBasketRulesAndAtomicCheckout() async throws {
+        let engine = InMemoryFoodLoopEngine(seedBangkokPilotData: true, persistence: nil)
+        _ = try await engine.signIn(email: "seeker@foodloop.app", password: "foodloop123")
+
+        var filter = ListingFilter()
+        filter.cityId = PilotCity.bangkok.id
+        var allListings: [FoodListing] = []
+        for try await batch in engine.observeListings(filter: filter) {
+            allListings = batch
+            break
+        }
+
+        // Find a store with >= 2 bookable dishes + a dish from another store
+        let grouped = Dictionary(grouping: allListings.filter { $0.isBookable() && $0.availableQuantity >= 2 }, by: \.providerId)
+        let multiPair = try XCTUnwrap(grouped.first { $0.value.count >= 2 })
+        let dishA = multiPair.value[0]
+        let dishB = multiPair.value[1]
+        let otherStoreDish = try XCTUnwrap(allListings.first { $0.providerId != multiPair.key && $0.isBookable() })
+
+        let basket = SameStoreBasketStore()
+        XCTAssertEqual(basket.add(listing: dishA, quantity: 1), .added(newQuantity: 1))
+        XCTAssertEqual(basket.add(listing: dishB, quantity: 2), .added(newQuantity: 2))
+        XCTAssertEqual(basket.distinctDishCount, 2)
+        XCTAssertEqual(basket.totalItemCount, 3)
+
+        // Adding a dish from a different store triggers store-switch prompt without mutating current basket
+        let switchOutcome = basket.add(listing: otherStoreDish, quantity: 1)
+        if case .requiresStoreSwitch(let existingName, let newName) = switchOutcome {
+            XCTAssertEqual(existingName, dishA.providerName)
+            XCTAssertEqual(newName, otherStoreDish.providerName)
+        } else {
+            XCTFail("Expected .requiresStoreSwitch when adding dish from another store")
+        }
+        XCTAssertEqual(basket.distinctDishCount, 2)
+
+        // Atomic checkout reserves both dishes and clears basket
+        let reserveUseCase = ReserveFoodUseCase(reservationRepository: engine)
+        let passes = try await basket.checkoutAll(using: reserveUseCase)
+        XCTAssertEqual(passes.count, 2)
+        XCTAssertTrue(basket.isEmpty, "Basket must be cleared after all lines succeed")
+
+        let updatedDishA = try await engine.fetchListing(id: dishA.id)
+        let updatedDishB = try await engine.fetchListing(id: dishB.id)
+        XCTAssertEqual(updatedDishA.availableQuantity, dishA.availableQuantity - 1)
+        XCTAssertEqual(updatedDishB.availableQuantity, dishB.availableQuantity - 2)
+    }
 }

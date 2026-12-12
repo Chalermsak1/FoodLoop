@@ -46,6 +46,7 @@ export const PILOT_CONFIG = {
   maxUnitsPerReservation: 3,
   minPickupWindowMinutes: 15,
   maxPickupWindowMinutes: 360, // configurable pilot upper bound (6h)
+  maxPickupHorizonHours: 24, // max food-safety cutoff horizon from preparedAt
   pickupGraceMinutes: 15,
   supportedCities: {
     bangkok: {
@@ -293,6 +294,8 @@ export interface UpdateListingInput {
   listingId: string;
   totalQuantity?: number;
   status?: "published" | "paused" | "removed";
+  offerPriceSatang?: number;
+  pickupEndAt?: number;
   reason?: string;
 }
 

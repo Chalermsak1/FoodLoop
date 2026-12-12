@@ -663,9 +663,29 @@ public final class FirebaseRepositoryContainer:
         status: ListingStatus?,
         reason: String?
     ) async throws -> FoodListing {
+        try await updateListing(
+            id: id,
+            totalQuantity: totalQuantity,
+            status: status,
+            offerPriceSatang: nil,
+            pickupEndAt: nil,
+            reason: reason
+        )
+    }
+
+    public func updateListing(
+        id: String,
+        totalQuantity: Int?,
+        status: ListingStatus?,
+        offerPriceSatang: Int?,
+        pickupEndAt: Date?,
+        reason: String?
+    ) async throws -> FoodListing {
         var payload: [String: Any] = ["listingId": id]
         if let totalQuantity { payload["totalQuantity"] = totalQuantity }
         if let status { payload["status"] = status.rawValue }
+        if let offerPriceSatang { payload["offerPriceSatang"] = offerPriceSatang }
+        if let pickupEndAt { payload["pickupEndAt"] = Int64(pickupEndAt.timeIntervalSince1970 * 1000) }
         if let reason { payload["reason"] = reason }
         do {
             _ = try await functions.httpsCallable("updateListing").call(payload)

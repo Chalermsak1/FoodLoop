@@ -97,6 +97,12 @@ public struct MerchantLiveKDSBoardView: View {
                     // Minimalist KDS Header Summary Bar
                     kdsSummaryHeader
 
+                    // Live Incoming Order Audio/Haptic Alert Banner
+                    if let incoming = workspaceVM.latestIncomingOrderAlert {
+                        incomingNewOrderAlertBanner(incoming)
+                            .transition(.move(edge: .top).combined(with: .opacity))
+                    }
+
                     // Filter Pills (`ทั้งหมด` / `เข้าใหม่` / `กำลังเตรียม` / `พร้อมรับ`)
                     kdsFilterStrip
 
@@ -268,6 +274,32 @@ public struct MerchantLiveKDSBoardView: View {
                         .foregroundStyle(.white)
                 }
                 Spacer()
+
+                // 1-Tap Kitchen Bell Audio Chime Toggle
+                Button {
+                    FoodLoopHaptics.selectionTick()
+                    workspaceVM.kdsAlertManager.isSoundEnabled.toggle()
+                    if workspaceVM.kdsAlertManager.isSoundEnabled {
+                        workspaceVM.kdsAlertManager.triggerAlertCue()
+                        showToast(FL.t("เปิดเสียงแจ้งเตือนออเดอร์ใหม่แล้ว", "New-order chime enabled"))
+                    } else {
+                        showToast(FL.t("ปิดเสียงกระดิ่งครัวชั่วคราว (ยังสั่นเตือน)", "Kitchen chime muted (haptics active)"))
+                    }
+                } label: {
+                    Image(systemName: workspaceVM.kdsAlertManager.isSoundEnabled ? "speaker.wave.2.fill" : "speaker.slash.fill")
+                        .font(.system(size: 11.5, weight: .bold))
+                        .foregroundStyle(workspaceVM.kdsAlertManager.isSoundEnabled ? Color(hex: 0x0B3D22) : Color.white.opacity(0.9))
+                        .frame(width: 28, height: 28)
+                        .background(workspaceVM.kdsAlertManager.isSoundEnabled ? Color(hex: 0x7CFF9E) : Color.white.opacity(0.18))
+                        .clipShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(
+                    workspaceVM.kdsAlertManager.isSoundEnabled
+                        ? FL.t("ปิดเสียงแจ้งเตือนออเดอร์เข้าครัว", "Mute kitchen new-order chime")
+                        : FL.t("เปิดเสียงแจ้งเตือนออเดอร์เข้าครัว", "Enable kitchen new-order chime")
+                )
+
                 Text(FL.t("ส่งมอบแล้ว \(Int((completionRatio * 100).rounded()))%", "\(Int((completionRatio * 100).rounded()))% Handed Over"))
                     .font(.caption2.weight(.heavy).monospacedDigit())
                     .foregroundStyle(FoodLoopColors.forestDeep)
@@ -331,6 +363,59 @@ public struct MerchantLiveKDSBoardView: View {
         )
         .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         .shadow(color: FoodLoopColors.forestDeep.opacity(0.22), radius: 14, y: 6)
+    }
+
+    private func incomingNewOrderAlertBanner(_ res: Reservation) -> some View {
+        HStack(spacing: 10) {
+            ZStack {
+                Circle()
+                    .fill(Color.white.opacity(0.22))
+                    .frame(width: 34, height: 34)
+                Image(systemName: "bell.and.waves.left.and.right.fill")
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(Color(hex: 0xFFE57A))
+            }
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(FL.t("ออเดอร์ใหม่เข้าครัว! · \(res.referenceCode)", "New Kitchen Order! · \(res.referenceCode)"))
+                    .font(.caption.weight(.heavy))
+                    .foregroundStyle(.white)
+                Text(FL.t("\(res.listingTitle) ×\(res.quantity) ชุด", "\(FL.listingTitle(res.listingTitle)) ×\(res.quantity)"))
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(Color.white.opacity(0.9))
+                    .lineLimit(1)
+            }
+
+            Spacer(minLength: 4)
+
+            Button {
+                FoodLoopHaptics.lightTap()
+                withAnimation(FoodLoopSpring.snappy) {
+                    selectedFilter = .incoming
+                    workspaceVM.dismissIncomingOrderAlert()
+                }
+            } label: {
+                Text(FL.t("รับทราบ", "Got it"))
+                    .font(.caption2.weight(.heavy))
+                    .foregroundStyle(Color(hex: 0x0B3D22))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(Color(hex: 0xFFE57A))
+                    .clipShape(Capsule())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 13)
+        .padding(.vertical, 10)
+        .background(
+            LinearGradient(
+                colors: [Color(hex: 0xC64D0B), FoodLoopColors.coralFlash],
+                startPoint: .leading,
+                endPoint: .trailing
+            )
+        )
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .shadow(color: FoodLoopColors.coralFlash.opacity(0.28), radius: 10, y: 4)
     }
 
     private func kdsGlassPod(count: Int, label: String, valueColor: Color) -> some View {
