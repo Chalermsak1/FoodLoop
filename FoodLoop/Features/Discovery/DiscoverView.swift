@@ -1613,6 +1613,13 @@ public struct DiscoverView: View {
             onSelectListing: { listing in
                 selectedListing = listing
             },
+            onSelectStore: { providerId in
+                if let matched = viewModel.approvedProviders.first(where: { $0.id == providerId }) {
+                    selectedProvider = matched
+                } else {
+                    showAllStoresSheet = true
+                }
+            },
             onOpenAllStores: {
                 showAllStoresSheet = true
             }

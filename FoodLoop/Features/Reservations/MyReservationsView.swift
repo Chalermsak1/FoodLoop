@@ -415,6 +415,21 @@ public struct MyReservationsView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
                     Spacer()
+
+                    if isActivePickup, let arrival = res.dinerArrivalStatus {
+                        HStack(spacing: 3.5) {
+                            Image(systemName: arrival.systemImage)
+                                .flScaledFont(size: 9.5, weight: .bold)
+                            Text(arrival.shortChipTitle)
+                                .flScaledFont(size: 10, weight: .bold)
+                        }
+                        .foregroundStyle(arrival.isRunningLate ? FoodLoopColors.accentDeep : FoodLoopColors.forest)
+                        .padding(.horizontal, 7.5)
+                        .padding(.vertical, 3)
+                        .background(arrival.isRunningLate ? FoodLoopColors.cream : FoodLoopColors.mint)
+                        .clipShape(Capsule())
+                        .fixedSize()
+                    }
                 }
             }
             .padding(.horizontal, 14)

@@ -13,6 +13,7 @@ import {
   PauseTargetInput,
   PublishListingInput,
   ReportInput,
+  SendDinerArrivalPingInput,
   SubmitPickupRatingInput,
   SubmitProviderApplicationInput,
   SubmitSeekerIdentityVerificationInput,
@@ -198,6 +199,17 @@ export const updateReservationPrepStage = onCall(
   async (request: CallableRequest<UpdateReservationPrepStageInput>) => {
     try {
       return await service.updateReservationPrepStage(extractCaller(request), request.data);
+    } catch (err) {
+      handleError(err);
+    }
+  }
+);
+
+export const sendDinerArrivalPing = onCall(
+  { region: REGION },
+  async (request: CallableRequest<SendDinerArrivalPingInput>) => {
+    try {
+      return await service.sendDinerArrivalPing(extractCaller(request), request.data);
     } catch (err) {
       handleError(err);
     }

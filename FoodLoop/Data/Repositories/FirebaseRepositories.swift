@@ -752,6 +752,26 @@ public final class FirebaseRepositoryContainer:
         }
     }
 
+    public func sendDinerArrivalPing(
+        reservationId: String,
+        status: DinerArrivalStatus
+    ) async throws -> Reservation {
+        do {
+            _ = try await functions.httpsCallable("sendDinerArrivalPing").call([
+                "reservationId": reservationId,
+                "status": status.rawValue
+            ])
+            let doc = try await db.collection("reservations").document(reservationId).getDocument()
+            let dto = try doc.data(as: ReservationDTO.self)
+            guard let reservation = DomainMappers.toDomain(dto) else {
+                throw FoodLoopError.notFound(repoBilingual("ไม่พบข้อมูลการจอง", "Reservation could not be found."))
+            }
+            return reservation
+        } catch {
+            throw FirebaseBootstrap.mapError(error)
+        }
+    }
+
     public func submitPickupRating(
         reservationId: String,
         stars: Int,

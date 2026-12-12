@@ -765,10 +765,10 @@ public struct MerchantLiveKDSBoardView: View {
                 if let paidTx, paidTx.status == .paid {
                     Text(FL.t("พร้อมเพย์ ✓", "PromptPay ✓"))
                         .flScaledFont(size: 10, weight: .bold)
-                        .foregroundStyle(Color(hex: 0x16427A))
+                        .foregroundStyle(Color.adaptive(lightHex: 0x16427A, darkHex: 0x7CC5FF))
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3.5)
-                        .background(Color(hex: 0xEEF4FB))
+                        .background(Color.adaptive(lightHex: 0xEEF4FB, darkHex: 0x16293D))
                         .clipShape(Capsule())
                 } else {
                     Text(res.priceMode == .free ? FL.t("แจกฟรี", "Free") : THBFormatter.format(satang: res.amountDueSatang))
@@ -779,6 +779,30 @@ public struct MerchantLiveKDSBoardView: View {
                         .background(res.priceMode == .free ? FoodLoopColors.mint.opacity(0.65) : FoodLoopColors.cream)
                         .clipShape(Capsule())
                 }
+            }
+
+            // Live Diner Arrival / Running-Late Ping Banner (helps staff prioritize counter handover & prevent false No-Shows)
+            if let arrival = res.dinerArrivalStatus {
+                HStack(spacing: 7) {
+                    Image(systemName: arrival.systemImage)
+                        .flScaledFont(size: 11.5, weight: .bold)
+                    Text(arrival.merchantBannerTitle)
+                        .flSingleLineMeta(size: 11.5, weight: .bold, minScale: 0.78)
+                    Spacer(minLength: 4)
+                }
+                .foregroundStyle(
+                    arrival.isRunningLate
+                        ? FoodLoopColors.accentDeep
+                        : (arrival == .arrivedAtCounter ? FoodLoopColors.forest : Color.adaptive(lightHex: 0x113566, darkHex: 0x7CC5FF))
+                )
+                .padding(.horizontal, 11)
+                .padding(.vertical, 7)
+                .background(
+                    arrival.isRunningLate
+                        ? FoodLoopColors.cream
+                        : (arrival == .arrivedAtCounter ? FoodLoopColors.mint : Color.adaptive(lightHex: 0xEBF3FC, darkHex: 0x16293D))
+                )
+                .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
             }
 
             // Dish Photo + Title + Quantity + Kitchen SOP Food-Safety Chips

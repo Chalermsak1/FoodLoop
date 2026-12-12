@@ -1,4 +1,5 @@
 @testable import FoodLoop
+import MapKit
 import UIKit
 import XCTest
 
@@ -2363,5 +2364,180 @@ final class FoodLoopDomainTests: XCTestCase {
         let firstIds = Set(firstPage.items.map { $0.id })
         let secondIds = Set(secondPage.items.map { $0.id })
         XCTAssertTrue(firstIds.intersection(secondIds).isEmpty, "Cursor pagination pages must never duplicate items")
+    }
+
+    @MainActor
+    func testPromptPayQRPhotoExporterRendersHighResThaiSlipImage() throws {
+        let mgr = PromptPayPaymentManager(seedPilotTransactions: false, defaults: nil)
+        let now = Date()
+        let listing = FoodListing(
+            id: "list_qr_export_1",
+            providerId: "prov_samyan_bake",
+            providerOwnerUid: "owner_1",
+            providerName: "สามย่าน บัตเตอร์เบค",
+            cityId: PilotCity.bangkok.id,
+            zoneId: "pathumwan",
+            pickupAddress: "สามย่าน มิตรทาวน์",
+            pickupInstructions: "รับที่เคาน์เตอร์หน้าประตู",
+            coordinate: GeoCoordinate(latitude: 13.7335, longitude: 100.5285),
+            title: "ชอร์ตเค้กสตรอว์เบอร์รีครีมสดญี่ปุ่น",
+            description: "สดใหม่วันนี้",
+            category: .bakery,
+            imagePaths: ["demo/cake.jpg"],
+            priceMode: .discounted,
+            originalPriceSatang: 14000,
+            offerPriceSatang: 6500,
+            totalQuantity: 4,
+            availableQuantity: 2,
+            pickedUpQuantity: 0,
+            preparedAt: now.addingTimeInterval(-3600),
+            pickupStartAt: now,
+            pickupEndAt: now.addingTimeInterval(7200),
+            storageMethod: .chilledBelow5C,
+            storageAttestation: true,
+            allergenDisclosure: ["นมวัว", "กลูเตน"],
+            allergenUnknown: false,
+            status: .published,
+            createdAt: now
+        )
+        let tx = mgr.createPendingCheckout(listing: listing, quantity: 1, seekerUid: "seeker_1")
+        let rendered = try XCTUnwrap(PromptPayQRPhotoExporter.renderSlipImage(for: tx, scale: 2.0))
+        let pixelWidth = rendered.size.width * rendered.scale
+        let pixelHeight = rendered.size.height * rendered.scale
+        XCTAssertGreaterThanOrEqual(pixelWidth, 700, "Rendered Thai PromptPay slip must be high-res for banking app scan")
+        XCTAssertGreaterThanOrEqual(pixelHeight, 900)
+    }
+
+    @MainActor
+    func testPickupQRBrightnessControllerBoostsZoomsAndRestoresSafely() {
+        final class MockBrightnessAdapter: ScreenBrightnessAdjusting {
+            var brightness: CGFloat
+            init(_ initial: CGFloat) { self.brightness = initial }
+        }
+
+        // Standard dimmed device: boost -> zoom -> restore back to exact saved original
+        let mock = MockBrightnessAdapter(0.35)
+        let controller = PickupQRBrightnessController(adapter: mock)
+
+        controller.boostForQR(targetLevel: 0.92)
+        XCTAssertTrue(controller.isBoosted)
+        XCTAssertEqual(controller.savedOriginalBrightness ?? -1, 0.35, accuracy: 0.001)
+        XCTAssertEqual(mock.brightness, 0.92, accuracy: 0.001)
+
+        controller.boostForZoomedQR()
+        XCTAssertEqual(controller.savedOriginalBrightness ?? -1, 0.35, accuracy: 0.001, "Subsequent zoom boost must not overwrite saved original brightness")
+        XCTAssertEqual(mock.brightness, 1.0, accuracy: 0.001)
+
+        controller.restoreIfNeeded()
+        XCTAssertFalse(controller.isBoosted)
+        XCTAssertNil(controller.savedOriginalBrightness)
+        XCTAssertEqual(mock.brightness, 0.35, accuracy: 0.001)
+
+        // Already bright device (0.98): must never dim down to 0.92
+        let brightMock = MockBrightnessAdapter(0.98)
+        let brightController = PickupQRBrightnessController(adapter: brightMock)
+        brightController.boostForQR(targetLevel: 0.92)
+        XCTAssertEqual(brightMock.brightness, 0.98, accuracy: 0.001)
+        brightController.restoreIfNeeded()
+        XCTAssertEqual(brightMock.brightness, 0.98, accuracy: 0.001)
+    }
+
+    @MainActor
+    func testMapPinGroupingByStoreAndSearchThisAreaFiltering() async throws {
+        let engine = InMemoryFoodLoopEngine(seedBangkokPilotData: true, persistence: nil)
+        var filter = ListingFilter()
+        filter.cityId = PilotCity.bangkok.id
+        var allListings: [FoodListing] = []
+        for try await batch in engine.observeListings(filter: filter) {
+            allListings = batch
+            break
+        }
+        XCTAssertGreaterThan(allListings.count, 10)
+
+        // 1. Multiple dishes from the same merchant collapse cleanly into 1 store pin
+        let grouped = MapPinGroupingEngine.groupByStore(allListings)
+        let uniqueProviderIds = Set(allListings.map(\.providerId))
+        XCTAssertEqual(grouped.count, uniqueProviderIds.count)
+        let multiDishStore = try XCTUnwrap(grouped.first { $0.dishCount > 1 })
+        XCTAssertEqual(multiDishStore.totalAvailableUnits, multiDishStore.listings.reduce(0) { $0 + $1.availableQuantity })
+
+        // 2. "Search This Area" filters strictly to the visible viewport bounding box
+        let focusRegion = MKCoordinateRegion(
+            center: multiDishStore.coordinate.clCoordinate,
+            span: MKCoordinateSpan(latitudeDelta: 0.012, longitudeDelta: 0.012)
+        )
+        let scopedGroups = MapPinGroupingEngine.groupByStore(allListings, within: focusRegion)
+        XCTAssertTrue(scopedGroups.contains { $0.providerId == multiDishStore.providerId })
+        XCTAssertLessThan(scopedGroups.count, grouped.count, "Tight viewport search must exclude distant Bangkok stores")
+
+        // 3. Significant pan detection ignores micro-jitter and triggers on real pan
+        let tinyJitter = MKCoordinateRegion(
+            center: CLLocationCoordinate2D(
+                latitude: focusRegion.center.latitude + 0.0002,
+                longitude: focusRegion.center.longitude + 0.0002
+            ),
+            span: focusRegion.span
+        )
+        XCTAssertFalse(MapPinGroupingEngine.hasRegionSignificantlyChanged(from: focusRegion, to: tinyJitter))
+
+        let pannedRegion = MKCoordinateRegion(
+            center: CLLocationCoordinate2D(
+                latitude: focusRegion.center.latitude + 0.025,
+                longitude: focusRegion.center.longitude + 0.025
+            ),
+            span: focusRegion.span
+        )
+        XCTAssertTrue(MapPinGroupingEngine.hasRegionSignificantlyChanged(from: focusRegion, to: pannedRegion))
+    }
+
+    @MainActor
+    func testDinerArrivalPingEndToEndRepositoryAndRealTimeStream() async throws {
+        let engine = InMemoryFoodLoopEngine(seedBangkokPilotData: true, persistence: nil)
+        _ = try await engine.signIn(email: "seeker@foodloop.app", password: "foodloop123")
+
+        var filter = ListingFilter()
+        filter.cityId = PilotCity.bangkok.id
+        var allListings: [FoodListing] = []
+        for try await batch in engine.observeListings(filter: filter) {
+            allListings = batch
+            break
+        }
+        let target = try XCTUnwrap(allListings.first { $0.isBookable() })
+        let pass = try await engine.createReservation(
+            listingId: target.id,
+            quantity: 1,
+            requestId: "arrival-stream-\(UUID().uuidString)"
+        )
+
+        let streamTask = Task<[DinerArrivalStatus?], Error> {
+            var statuses: [DinerArrivalStatus?] = []
+            for try await updated in engine.observeReservation(id: pass.reservation.id) {
+                statuses.append(updated.dinerArrivalStatus)
+                if updated.dinerArrivalStatus == .runningLate10Min { break }
+            }
+            return statuses
+        }
+
+        try? await Task.sleep(for: .milliseconds(60))
+        let firstPing = try await engine.sendDinerArrivalPing(reservationId: pass.reservation.id, status: .onMyWay5Min)
+        XCTAssertEqual(firstPing.dinerArrivalStatus, .onMyWay5Min)
+        XCTAssertNotNil(firstPing.dinerArrivalUpdatedAt)
+
+        try? await Task.sleep(for: .milliseconds(40))
+        let latePing = try await engine.sendDinerArrivalPing(reservationId: pass.reservation.id, status: .runningLate10Min)
+        XCTAssertEqual(latePing.dinerArrivalStatus, .runningLate10Min)
+
+        let received = try await streamTask.value
+        XCTAssertTrue(received.contains(.onMyWay5Min))
+        XCTAssertEqual(received.last ?? nil, .runningLate10Min)
+
+        // Switching to merchant account cannot spoof diner arrival ping
+        _ = try await engine.signIn(email: "merchant@foodloop.app", password: "foodloop123")
+        do {
+            _ = try await engine.sendDinerArrivalPing(reservationId: pass.reservation.id, status: .arrivedAtCounter)
+            XCTFail("Expected non-owner diner arrival ping to throw permissionDenied")
+        } catch {
+            XCTAssertTrue(error is FoodLoopError)
+        }
     }
 }

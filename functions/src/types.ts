@@ -147,6 +147,12 @@ export interface FoodListingDoc {
   updatedAt: number;
 }
 
+export type DinerArrivalStatus =
+  | "on_my_way_5m"
+  | "on_my_way_15m"
+  | "running_late_10m"
+  | "arrived_at_counter";
+
 export interface ReservationDoc {
   id: string;
   referenceCode: string; // e.g. #FL20261123-4821
@@ -174,6 +180,8 @@ export interface ReservationDoc {
   discountSatang?: number;
   paymentIntentId?: string | null;
   preparationStage?: PreparationStage;
+  dinerArrivalStatus?: DinerArrivalStatus | null;
+  dinerArrivalUpdatedAt?: number | null;
   createdAt: number;
   updatedAt: number;
   pickedUpAt?: number | null;
@@ -467,4 +475,17 @@ export interface PushNotificationPayload {
   title: string;
   body: string;
   data?: Record<string, string>;
+}
+
+export interface SendDinerArrivalPingInput {
+  reservationId: string;
+  status: DinerArrivalStatus;
+  note?: string;
+}
+
+export interface SendDinerArrivalPingResult {
+  reservationId: string;
+  dinerArrivalStatus: DinerArrivalStatus;
+  dinerArrivalUpdatedAt: number;
+  notifiedMerchant: boolean;
 }

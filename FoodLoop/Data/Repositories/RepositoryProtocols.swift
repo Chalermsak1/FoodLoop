@@ -150,6 +150,7 @@ public protocol ReservationRepository: Sendable {
     func completePickup(rawToken: String?, referenceCode: String?) async throws -> PickupVerificationResult
     func cachedPickupToken(for reservationId: String) async -> String?
     func updateReservationPrepStage(reservationId: String, stageKey: String, note: String?) async throws
+    func sendDinerArrivalPing(reservationId: String, status: DinerArrivalStatus) async throws -> Reservation
     func submitPickupRating(reservationId: String, stars: Int, tags: [String]) async throws
     func createPromptPayCheckoutIntent(listingId: String, quantity: Int, couponCode: String?) async throws -> ServerPromptPayIntent?
 }
@@ -167,6 +168,10 @@ public extension ReservationRepository {
 
     func updateReservationPrepStage(reservationId: String, stageKey: String, note: String?) async throws {
         // Default no-op for local pilot / mock repositories
+    }
+
+    func sendDinerArrivalPing(reservationId: String, status: DinerArrivalStatus) async throws -> Reservation {
+        throw FoodLoopError.notFound("Reservation not found")
     }
 
     func submitPickupRating(reservationId: String, stars: Int, tags: [String]) async throws {

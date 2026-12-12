@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// 04 · Redesigned Pickup Pass screen — calm, Apple-Wallet boarding-pass hierarchy.
 /// Puts the single-use Offline Zero-PII QR pass immediately above the fold, pairs it with a single
@@ -31,6 +32,8 @@ public struct PickupPassView: View {
     @State private var transientToast: String?
     @State private var showCelebrationSheet = false
     @State private var reminderScheduled = false
+    @State private var brightnessController = PickupQRBrightnessController()
+    @State private var sendingArrivalPing: DinerArrivalStatus?
 
     private var speechId: String { "pass-\(reservation.id)" }
 
@@ -109,9 +112,10 @@ public struct PickupPassView: View {
                             .scaleEffect(cardAppeared ? 1.0 : 0.96)
                             .opacity(cardAppeared ? 1.0 : 0)
 
-                        // 2b. Quick 1-Tap Utility Strip (Pickup Alert + Directions, or Post-Pickup Celebration)
+                        // 2b. Quick 1-Tap Utility Strip + 1-Tap Bangkok Arrival Ping Card (On My Way / Running Late)
                         if reservation.status == .confirmed {
                             quickPassUtilityRow
+                            dinerArrivalPingCard
                         } else if reservation.status == .pickedUp {
                             Button {
                                 FoodLoopHaptics.lightTap()
@@ -223,6 +227,7 @@ public struct PickupPassView: View {
             }
             if let token = resolvedPickupToken, reservation.status == .confirmed {
                 offlineCache.save(reservation: reservation, rawPickupToken: token, coordinate: listingCoordinate)
+                brightnessController.boostForQR()
             }
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("--preview-dynamic-island-studio") {
@@ -240,7 +245,28 @@ public struct PickupPassView: View {
             }
         }
         .onDisappear {
+            brightnessController.restoreIfNeeded()
             FoodLoopSpeechAccessibilityManager.shared.stop()
+        }
+        .onChange(of: isQRZoomed) { _, zoomed in
+            guard reservation.status == .confirmed else { return }
+            if zoomed {
+                brightnessController.boostForZoomedQR()
+            } else {
+                brightnessController.boostForQR()
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in
+            brightnessController.restoreIfNeeded()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            if reservation.status == .confirmed, resolvedPickupToken != nil {
+                if isQRZoomed {
+                    brightnessController.boostForZoomedQR()
+                } else {
+                    brightnessController.boostForQR()
+                }
+            }
         }
         .task(id: reservation.id) {
             simStore.syncFromServer(reservation)
@@ -343,6 +369,9 @@ public struct PickupPassView: View {
             }
         }
         .onChange(of: reservation.status) { oldStatus, newStatus in
+            if newStatus != .confirmed {
+                brightnessController.restoreIfNeeded()
+            }
             if oldStatus != .pickedUp && newStatus == .pickedUp {
                 showCelebrationSheet = true
             }
@@ -365,6 +394,110 @@ public struct PickupPassView: View {
                     )
             )
         }
+    }
+
+    private var dinerArrivalPingCard: some View {
+        let activeStatus = reservation.dinerArrivalStatus
+        return VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 6) {
+                Image(systemName: activeStatus?.systemImage ?? "paperplane.fill")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(activeStatus?.isRunningLate == true ? FoodLoopColors.accentDeep : FoodLoopColors.forest)
+                Text(FL.t("แจ้งร้านล่วงหน้า (แตะครั้งเดียว)", "1-Tap Arrival Ping"))
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(FoodLoopColors.inkPrimary)
+                Spacer()
+                if let activeStatus {
+                    Text(activeStatus.shortChipTitle)
+                        .flScaledFont(size: 10, weight: .heavy)
+                        .foregroundStyle(activeStatus.isRunningLate ? FoodLoopColors.accentDeep : FoodLoopColors.forest)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(activeStatus.isRunningLate ? FoodLoopColors.cream : FoodLoopColors.mint)
+                        .clipShape(Capsule())
+                }
+            }
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 7) {
+                    ForEach(DinerArrivalStatus.allCases) { choice in
+                        let isSelected = activeStatus == choice
+                        let isSending = sendingArrivalPing == choice
+                        Button {
+                            guard sendingArrivalPing == nil else { return }
+                            Task { await sendArrivalPing(choice) }
+                        } label: {
+                            HStack(spacing: 5) {
+                                if isSending {
+                                    ProgressView()
+                                        .controlSize(.mini)
+                                        .tint(isSelected ? .white : FoodLoopColors.forest)
+                                } else {
+                                    Image(systemName: choice.systemImage)
+                                        .flScaledFont(size: 10.5, weight: .bold)
+                                }
+                                Text(choice.shortChipTitle)
+                                    .flSingleLineMeta(size: 11.5, weight: .bold)
+                            }
+                            .foregroundStyle(
+                                isSelected
+                                    ? Color.white
+                                    : (choice.isRunningLate ? FoodLoopColors.accentDeep : FoodLoopColors.inkPrimary)
+                            )
+                            .padding(.horizontal, 11)
+                            .padding(.vertical, 7.5)
+                            .background {
+                                if isSelected {
+                                    choice.isRunningLate ? FoodLoopColors.accentDeep : FoodLoopColors.forest
+                                } else {
+                                    choice.isRunningLate ? FoodLoopColors.cream.opacity(0.85) : Color.adaptive(lightHex: 0xF4F7F5, darkHex: 0x16261D)
+                                }
+                            }
+                            .clipShape(Capsule())
+                            .overlay(
+                                Capsule().stroke(
+                                    isSelected
+                                        ? Color.clear
+                                        : (choice.isRunningLate ? FoodLoopColors.accent.opacity(0.32) : FoodLoopColors.border),
+                                    lineWidth: 1
+                                )
+                            )
+                        }
+                        .disabled(sendingArrivalPing != nil)
+                        .buttonStyle(TactilePressButtonStyle(pressedScale: 0.94, enableHaptic: false))
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .foodLoopCard()
+    }
+
+    private func sendArrivalPing(_ status: DinerArrivalStatus) async {
+        FoodLoopHaptics.mediumTap()
+        sendingArrivalPing = status
+        errorMessage = nil
+        do {
+            let updated = try await session.dependencies.reservationRepository.sendDinerArrivalPing(
+                reservationId: reservation.id,
+                status: status
+            )
+            withAnimation(FoodLoopSpring.snappy) {
+                reservation = updated
+            }
+            FoodLoopHaptics.successBurst()
+            showToast(
+                FL.t(
+                    "แจ้งร้าน \(reservation.providerName) แล้ว: \(status.confirmationToastTitle)",
+                    "Notified \(FL.providerName(reservation.providerName)): \(status.confirmationToastTitle)"
+                )
+            )
+        } catch {
+            FoodLoopHaptics.errorBuzz()
+            errorMessage = FirebaseBootstrap.mapError(error).localizedDescription
+        }
+        sendingArrivalPing = nil
     }
 
     // MARK: - 1. Compact Status Header
@@ -568,6 +701,16 @@ public struct PickupPassView: View {
                         .padding(.vertical, 3)
                         .background(FoodLoopColors.mint)
                         .clipShape(Capsule())
+
+                        if brightnessController.isBoosted {
+                            Image(systemName: "sun.max.fill")
+                                .flScaledFont(size: 10, weight: .bold)
+                                .foregroundStyle(FoodLoopColors.accentDeep)
+                                .padding(5)
+                                .background(FoodLoopColors.cream)
+                                .clipShape(Circle())
+                                .accessibilityLabel(FL.t("ปรับความสว่างหน้าจออัตโนมัติเพื่อให้สแกนง่าย", "Screen brightness automatically boosted for QR scanning"))
+                        }
                     }
                 }
 
@@ -855,7 +998,7 @@ public struct PickupPassView: View {
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 10)
-                .background(paymentTx.status == .refunded ? FoodLoopColors.cream : Color(hex: 0xEDF4FC))
+                .background(paymentTx.status == .refunded ? FoodLoopColors.cream : Color.adaptive(lightHex: 0xEDF4FC, darkHex: 0x16293D))
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
             .buttonStyle(.plain)

@@ -18,6 +18,7 @@ import {
   CreateReservationInput,
   DeleteAccountInput,
   DeleteAccountResult,
+  DinerArrivalStatus,
   FoodCategory,
   FoodListingDoc,
   IdempotencyDoc,
@@ -34,6 +35,8 @@ import {
   ReportDoc,
   ReportInput,
   ReservationDoc,
+  SendDinerArrivalPingInput,
+  SendDinerArrivalPingResult,
   StoreRatingDoc,
   StoreRatingTag,
   SubmitPickupRatingInput,
@@ -1943,6 +1946,141 @@ export class FoodLoopService {
     return {
       ...updated,
       notifiedDiner
+    };
+  }
+
+  // =========================================================================
+  // 15. One-Tap Diner "On My Way / Running Late" Arrival Ping + Merchant Push
+  // =========================================================================
+
+  async sendDinerArrivalPing(
+    caller: CallerContext | null,
+    input: SendDinerArrivalPingInput
+  ): Promise<SendDinerArrivalPingResult> {
+    const auth = this.assertAuthenticated(caller);
+    const reservationId = (input.reservationId ?? "").trim();
+    const allowedStatuses: DinerArrivalStatus[] = [
+      "on_my_way_5m",
+      "on_my_way_15m",
+      "running_late_10m",
+      "arrived_at_counter"
+    ];
+    if (!reservationId) {
+      throw new DomainError("invalid-argument", "reservationId is required.");
+    }
+    if (!allowedStatuses.includes(input.status)) {
+      throw new DomainError("invalid-argument", "Invalid diner arrival status.");
+    }
+
+    let merchantToNotify: {
+      ownerUid: string;
+      title: string;
+      ref: string;
+      status: DinerArrivalStatus;
+    } | null = null;
+
+    const updated = await this.store.runTransaction(async (tx) => {
+      const serverNow = this.store.now();
+      const reservation = await tx.get<ReservationDoc>("reservations", reservationId);
+      if (!reservation) {
+        throw new DomainError("not-found", "Reservation not found.");
+      }
+      if (reservation.seekerUid !== auth.uid && auth.role !== "admin") {
+        throw new DomainError(
+          "permission-denied",
+          "Only the booking diner can send an arrival update."
+        );
+      }
+      if (reservation.status !== "confirmed") {
+        throw new DomainError(
+          "failed-precondition",
+          `Cannot send arrival ping while reservation is '${reservation.status}'.`
+        );
+      }
+
+      tx.update<ReservationDoc>("reservations", reservation.id, {
+        dinerArrivalStatus: input.status,
+        dinerArrivalUpdatedAt: serverNow,
+        updatedAt: serverNow
+      });
+
+      this.writeAudit(
+        tx,
+        auth,
+        "diner_arrival_ping",
+        "reservation",
+        reservation.id,
+        { status: input.status, note: input.note?.trim() ?? null },
+        serverNow
+      );
+
+      merchantToNotify = {
+        ownerUid: reservation.providerOwnerUid,
+        title: reservation.listingTitle,
+        ref: reservation.referenceCode,
+        status: input.status
+      };
+
+      return {
+        reservationId: reservation.id,
+        dinerArrivalStatus: input.status,
+        dinerArrivalUpdatedAt: serverNow
+      };
+    });
+
+    let notifiedMerchant = false;
+    if (
+      merchantToNotify &&
+      this.store.listUserDeviceFcmTokens &&
+      this.store.sendMulticastPush
+    ) {
+      const target = merchantToNotify as {
+        ownerUid: string;
+        title: string;
+        ref: string;
+        status: DinerArrivalStatus;
+      };
+      const statusCopyMap: Record<DinerArrivalStatus, { title: string; detail: string }> = {
+        on_my_way_5m: {
+          title: "ลูกค้ากำลังมาถึง (~5 นาที)",
+          detail: "เตรียมส่งมอบหน้าร้านได้เลย"
+        },
+        on_my_way_15m: {
+          title: "ลูกค้ากำลังเดินทาง (~15 นาที)",
+          detail: "กำลังมุ่งหน้ามารับอาหาร"
+        },
+        running_late_10m: {
+          title: "ลูกค้าแจ้งรถติด ช้า ~10 นาที",
+          detail: "รบกวนเก็บอาหารไว้ให้สักครู่"
+        },
+        arrived_at_counter: {
+          title: "ลูกค้าถึงหน้าร้านแล้ว!",
+          detail: "พร้อมสแกน QR รับอาหารที่เคาน์เตอร์"
+        }
+      };
+      const copy = statusCopyMap[target.status];
+      const tokens = await this.store
+        .listUserDeviceFcmTokens([target.ownerUid])
+        .catch(() => []);
+      if (tokens.length > 0) {
+        const res = await this.store
+          .sendMulticastPush(tokens, {
+            title: copy.title,
+            body: `${target.ref} · ${target.title} — ${copy.detail}`,
+            data: {
+              type: "diner_arrival_ping",
+              reservationId: updated.reservationId,
+              arrivalStatus: target.status
+            }
+          })
+          .catch(() => ({ successCount: 0, failureCount: 0 }));
+        notifiedMerchant = res.successCount > 0;
+      }
+    }
+
+    return {
+      ...updated,
+      notifiedMerchant
     };
   }
 }

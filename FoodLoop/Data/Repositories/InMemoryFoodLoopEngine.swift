@@ -2307,6 +2307,28 @@ public actor InMemoryFoodLoopEngine:
         persistAccountStateIfNeeded()
     }
 
+    public func sendDinerArrivalPing(reservationId: String, status: DinerArrivalStatus) async throws -> Reservation {
+        guard let uid = activeUserId else { throw FoodLoopError.unauthenticated }
+        guard var reservation = reservations[reservationId] else {
+            throw FoodLoopError.notFound("ไม่พบรายการจอง")
+        }
+        let isAdmin = users[uid]?.role == .admin
+        guard reservation.seekerUid == uid || isAdmin else {
+            throw FoodLoopError.permissionDenied("ไม่มีสิทธิ์ส่งสถานะการเดินทางสำหรับรายการนี้")
+        }
+        guard reservation.status == .confirmed else {
+            throw FoodLoopError.preconditionFailed("สามารถแจ้งสถานะการเดินทางได้เฉพาะรายการที่ยืนยันแล้วเท่านั้น")
+        }
+        let now = currentTime()
+        reservation.dinerArrivalStatus = status
+        reservation.dinerArrivalUpdatedAt = now
+        reservations[reservationId] = reservation
+        auditLog.append(("diner_arrival_ping", reservationId, now))
+        broadcastReservations()
+        persistAccountStateIfNeeded()
+        return reservation
+    }
+
     private func addSingleResSubscriber(
         id: UUID,
         reservationId: String,

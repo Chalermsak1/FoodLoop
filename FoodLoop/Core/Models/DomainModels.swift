@@ -476,6 +476,59 @@ public enum FoodPreparationStage: Int, CaseIterable, Identifiable, Codable, Send
     }
 }
 
+/// One-tap Bangkok pickup arrival/delay ping sent from a diner's Pickup Pass to the merchant KDS.
+public enum DinerArrivalStatus: String, CaseIterable, Identifiable, Codable, Sendable, Hashable {
+    case onMyWay5Min = "on_my_way_5m"
+    case onMyWay15Min = "on_my_way_15m"
+    case runningLate10Min = "running_late_10m"
+    case arrivedAtCounter = "arrived_at_counter"
+
+    public var id: String { rawValue }
+
+    public var isRunningLate: Bool {
+        self == .runningLate10Min
+    }
+
+    public var systemImage: String {
+        switch self {
+        case .onMyWay5Min: return "figure.walk"
+        case .onMyWay15Min: return "scooter"
+        case .runningLate10Min: return "clock.badge.exclamationmark"
+        case .arrivedAtCounter: return "mappin.and.ellipse"
+        }
+    }
+
+    @MainActor
+    public var shortChipTitle: String {
+        switch self {
+        case .onMyWay5Min: return FL.t("กำลังไป ~5 น.", "On way ~5m")
+        case .onMyWay15Min: return FL.t("กำลังไป ~15 น.", "On way ~15m")
+        case .runningLate10Min: return FL.t("รถติด ช้า ~10 น.", "Late ~10m")
+        case .arrivedAtCounter: return FL.t("ถึงหน้าร้านแล้ว", "At counter")
+        }
+    }
+
+    @MainActor
+    public var confirmationToastTitle: String {
+        switch self {
+        case .onMyWay5Min: return FL.t("กำลังไปถึง (~5 นาที)", "on your way (~5 min)")
+        case .onMyWay15Min: return FL.t("กำลังเดินทาง (~15 นาที)", "on your way (~15 min)")
+        case .runningLate10Min: return FL.t("รถติด ขอรับช้า ~10 นาที", "running ~10 min late")
+        case .arrivedAtCounter: return FL.t("ถึงหน้าร้านแล้ว", "arrived at the counter")
+        }
+    }
+
+    @MainActor
+    public var merchantBannerTitle: String {
+        switch self {
+        case .onMyWay5Min: return FL.t("ลูกค้าแจ้งกำลังมาถึง (~5 นาที) · เตรียมส่งมอบ", "Diner ~5 min away · Prep for handover")
+        case .onMyWay15Min: return FL.t("ลูกค้ากำลังเดินทางมา (~15 นาที)", "Diner on the way (~15 min)")
+        case .runningLate10Min: return FL.t("ลูกค้าแจ้งรถติด ช้า ~10 นาที · ช่วยเก็บไว้ก่อน", "Diner stuck in traffic (~10m late) · Please hold")
+        case .arrivedAtCounter: return FL.t("ลูกค้าถึงหน้าร้านแล้ว · พร้อมสแกน QR", "Diner at counter · Ready to scan QR")
+        }
+    }
+}
+
 // MARK: - Bangkok 50-District Geography Config (BMA 6 District Groups)
 
 public enum BangkokDistrictGroup: String, CaseIterable, Identifiable, Codable, Sendable, Hashable {
@@ -1127,6 +1180,8 @@ public struct Reservation: Identifiable, Codable, Hashable, Sendable {
     public let createdAt: Date
     public var pickedUpAt: Date?
     public var preparationStage: FoodPreparationStage?
+    public var dinerArrivalStatus: DinerArrivalStatus?
+    public var dinerArrivalUpdatedAt: Date?
 
     public init(
         id: String,
@@ -1150,7 +1205,9 @@ public struct Reservation: Identifiable, Codable, Hashable, Sendable {
         stockReturned: Bool,
         createdAt: Date,
         pickedUpAt: Date?,
-        preparationStage: FoodPreparationStage? = nil
+        preparationStage: FoodPreparationStage? = nil,
+        dinerArrivalStatus: DinerArrivalStatus? = nil,
+        dinerArrivalUpdatedAt: Date? = nil
     ) {
         self.id = id
         self.referenceCode = referenceCode
@@ -1174,6 +1231,8 @@ public struct Reservation: Identifiable, Codable, Hashable, Sendable {
         self.createdAt = createdAt
         self.pickedUpAt = pickedUpAt
         self.preparationStage = preparationStage
+        self.dinerArrivalStatus = dinerArrivalStatus
+        self.dinerArrivalUpdatedAt = dinerArrivalUpdatedAt
     }
 
     public func canSeekerCancelWithStockReturn(at referenceDate: Date = Date()) -> Bool {

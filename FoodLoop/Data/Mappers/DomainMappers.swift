@@ -121,7 +121,9 @@ public enum DomainMappers {
             stockReturned: dto.stockReturned ?? false,
             createdAt: dto.createdAt?.dateValue() ?? Date(),
             pickedUpAt: dto.pickedUpAt?.dateValue(),
-            preparationStage: dto.preparationStage.flatMap(FoodPreparationStage.init(backendStageKey:))
+            preparationStage: dto.preparationStage.flatMap(FoodPreparationStage.init(backendStageKey:)),
+            dinerArrivalStatus: dto.dinerArrivalStatus.flatMap(DinerArrivalStatus.init(rawValue:)),
+            dinerArrivalUpdatedAt: dto.dinerArrivalUpdatedAt?.dateValue()
         )
     }
 

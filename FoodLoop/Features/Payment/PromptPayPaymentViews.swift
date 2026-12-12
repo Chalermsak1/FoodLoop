@@ -56,6 +56,7 @@ public struct PromptPayCheckoutSheet: View {
     @State private var isQRExpired: Bool = false
     @State private var phase: VerificationPhase = .awaitingScan
     @State private var scanLaserY: CGFloat = -78
+    @State private var isSavingQRToPhotos: Bool = false
     @State private var toastText: String?
     @State private var errorMessage: String?
 
@@ -618,20 +619,42 @@ public struct PromptPayCheckoutSheet: View {
                         .foregroundStyle(PromptPayColors.thaiQRInk)
                 }
 
-                // Utility Buttons: Save QR + Copy Ref
+                // Utility Buttons: Save QR to Photos (ImageRenderer + PHPhotoLibrary) + Copy Ref
                 HStack(spacing: 10) {
                     Button {
+                        guard !isSavingQRToPhotos else { return }
                         FoodLoopHaptics.lightTap()
-                        showToast(FL.t("บันทึกภาพ QR พร้อมเพย์เรียบร้อย (โหมดจำลอง)", "PromptPay QR saved (Simulation Mode)"))
+                        Task {
+                            isSavingQRToPhotos = true
+                            let outcome = await PromptPayQRPhotoExporter.saveToPhotoLibrary(transaction: tx)
+                            isSavingQRToPhotos = false
+                            switch outcome {
+                            case .saved:
+                                FoodLoopHaptics.successBurst()
+                            case .permissionDenied, .renderFailed, .saveFailed:
+                                FoodLoopHaptics.errorBuzz()
+                            }
+                            showToast(outcome.localizedMessage)
+                        }
                     } label: {
-                        Label(FL.t("บันทึกภาพ QR", "Save QR"), systemImage: "square.and.arrow.down")
-                            .font(.caption.bold())
-                            .foregroundStyle(PromptPayColors.thaiQRInk)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 9)
-                            .background(PromptPayColors.thaiQRBlueTint)
-                            .clipShape(Capsule())
+                        HStack(spacing: 6) {
+                            if isSavingQRToPhotos {
+                                ProgressView()
+                                    .controlSize(.mini)
+                                    .tint(PromptPayColors.thaiQRInk)
+                            } else {
+                                Image(systemName: "square.and.arrow.down")
+                            }
+                            Text(isSavingQRToPhotos ? FL.t("กำลังบันทึก...", "Saving...") : FL.t("บันทึกภาพ QR", "Save QR"))
+                        }
+                        .font(.caption.bold())
+                        .foregroundStyle(PromptPayColors.thaiQRInk)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 9)
+                        .background(PromptPayColors.thaiQRBlueTint)
+                        .clipShape(Capsule())
                     }
+                    .disabled(isSavingQRToPhotos)
                     .buttonStyle(TactilePressButtonStyle(pressedScale: 0.96, enableHaptic: false))
 
                     Button {

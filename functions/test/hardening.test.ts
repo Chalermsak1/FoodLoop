@@ -335,4 +335,59 @@ describe("FoodLoop Production Hardening: Server Coupons, Verified Ratings & Prom
       "Expected listing_restock topic push when sold-out listing returns to stock"
     );
   });
+
+  it("delivers one-tap diner arrival/running-late pings to merchant KDS with ownership guards", async () => {
+    const store = new InMemoryTransactionalStore();
+    setupApprovedBakery(store);
+    store.userDevices.set("owner_bake_1", ["fcm_token_merchant_owner_arrival_1"]);
+    const service = new FoodLoopService(store);
+    const seeker = { uid: "seeker_arrival_1", role: "seeker" as const };
+    const intruder = { uid: "seeker_intruder_9", role: "seeker" as const };
+    const merchant = { uid: "owner_bake_1", role: "provider" as const, providerId: "prov_samyan_bake" };
+
+    const pass = await service.createReservation(seeker, {
+      listingId: "lst_shortcake_1",
+      quantity: 1,
+      requestId: "req_arrival_ping_1"
+    });
+
+    // Unauthorized caller cannot send arrival pings for another user's reservation
+    await assert.rejects(
+      () =>
+        service.sendDinerArrivalPing(intruder, {
+          reservationId: pass.reservation.id,
+          status: "on_my_way_5m"
+        }),
+      /Only the booking diner/i
+    );
+
+    // Owner sends "running_late_10m" -> updates reservation doc & pushes zero-PII alert to merchant
+    const pingRes = await service.sendDinerArrivalPing(seeker, {
+      reservationId: pass.reservation.id,
+      status: "running_late_10m"
+    });
+    assert.equal(pingRes.dinerArrivalStatus, "running_late_10m");
+    assert.equal(pingRes.notifiedMerchant, true);
+    assert.ok(pingRes.dinerArrivalUpdatedAt > 0);
+    assert.ok(
+      store.sentPushes.some(
+        (p) =>
+          p.tokens.includes("fcm_token_merchant_owner_arrival_1") &&
+          p.payload.data?.type === "diner_arrival_ping" &&
+          p.payload.data?.arrivalStatus === "running_late_10m"
+      ),
+      "Expected merchant FCM push for diner running-late ping"
+    );
+
+    // After pickup completion, further arrival pings are rejected
+    await service.completePickup(merchant, { rawToken: pass.rawPickupToken });
+    await assert.rejects(
+      () =>
+        service.sendDinerArrivalPing(seeker, {
+          reservationId: pass.reservation.id,
+          status: "arrived_at_counter"
+        }),
+      /Cannot send arrival ping/i
+    );
+  });
 });
