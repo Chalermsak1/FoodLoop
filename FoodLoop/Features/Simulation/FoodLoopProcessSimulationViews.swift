@@ -300,7 +300,7 @@ public struct LivePreparationTrackerCard: View {
             .buttonStyle(TactilePressButtonStyle(pressedScale: 0.97, enableHaptic: false))
         }
         .padding(16)
-        .background(Color.white.opacity(0.96))
+        .background(FoodLoopColors.surface)
         .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(FoodLoopColors.border, lineWidth: 1))
         .shadow(color: FoodLoopColors.forest.opacity(0.06), radius: 10, y: 4)
@@ -940,7 +940,7 @@ public struct FoodHandoverSimulationSheet: View {
             }
         }
         .padding(18)
-        .background(Color.white)
+        .background(FoodLoopColors.surface)
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 22, style: .continuous)
@@ -1118,7 +1118,7 @@ public struct FoodHandoverSimulationSheet: View {
                     .foregroundStyle(FoodLoopColors.forest)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 10)
-                    .background(Color.white)
+                    .background(FoodLoopColors.surface)
                     .clipShape(Capsule())
                     .overlay(Capsule().stroke(FoodLoopColors.forest.opacity(0.28), lineWidth: 1))
                 }
@@ -1285,7 +1285,7 @@ public struct FoodHandoverSimulationSheet: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.white)
+        .background(FoodLoopColors.surface)
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 18, style: .continuous)
@@ -1710,7 +1710,7 @@ public struct FoodHandoverSimulationSheet: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.white)
+        .background(FoodLoopColors.surface)
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(FoodLoopColors.border.opacity(0.9), lineWidth: 1))
         .shadow(color: FoodLoopColors.forest.opacity(0.05), radius: 8, y: 3)
@@ -1746,8 +1746,7 @@ public struct FoodHandoverSimulationSheet: View {
             .padding(.horizontal, 18)
             .padding(.top, 12)
             .padding(.bottom, 12)
-            .background(Color.white.opacity(0.96))
-            .background(.ultraThinMaterial)
+            .background(FoodLoopColors.surface.opacity(0.97))
         }
     }
 

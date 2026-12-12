@@ -74,17 +74,35 @@ public struct ReserveFoodUseCase: Sendable {
     }
 
     /// Executes idempotent reservation with stable `requestId` so retries never double-decrement (T-05, T-14).
-    public func execute(listing: FoodListing, quantity: Int, requestId: String) async throws -> PickupPass {
+    public func execute(
+        listing: FoodListing,
+        quantity: Int,
+        requestId: String,
+        couponCode: String? = nil,
+        paymentIntentId: String? = nil
+    ) async throws -> PickupPass {
+        let isEn = FoodLoopLanguageManager.currentLanguageThreadSafe == .english
         guard listing.isBookable() else {
-            throw FoodLoopError.preconditionFailed("รายการอาหารนี้ไม่สามารถจองได้ในขณะนี้")
+            throw FoodLoopError.preconditionFailed(
+                isEn
+                    ? "This dish is currently unavailable for reservation."
+                    : "รายการอาหารนี้ไม่สามารถจองได้ในขณะนี้"
+            )
         }
-        guard (1...min(listing.availableQuantity, PilotPolicy.maxUnitsPerReservation)).contains(quantity) else {
-            throw FoodLoopError.invalidInput("กรุณาเลือกจำนวนระหว่าง 1 – \(min(listing.availableQuantity, PilotPolicy.maxUnitsPerReservation)) ชุด")
+        let maxAllowed = min(listing.availableQuantity, PilotPolicy.maxUnitsPerReservation)
+        guard (1...maxAllowed).contains(quantity) else {
+            throw FoodLoopError.invalidInput(
+                isEn
+                    ? "Please select between 1 and \(maxAllowed) portions."
+                    : "กรุณาเลือกจำนวนระหว่าง 1 – \(maxAllowed) ชุด"
+            )
         }
         return try await reservationRepository.createReservation(
             listingId: listing.id,
             quantity: quantity,
-            requestId: requestId
+            requestId: requestId,
+            couponCode: couponCode,
+            paymentIntentId: paymentIntentId
         )
     }
 }

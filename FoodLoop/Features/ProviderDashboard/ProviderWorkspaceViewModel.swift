@@ -224,6 +224,14 @@ public final class ProviderWorkspaceViewModel {
         let resolvedSimStore = simStore ?? .shared
         let resolvedNotifications = notificationManager ?? .shared
         let next = resolvedSimStore.advanceStage(for: reservation)
+        let repo = self.reservationRepository
+        Task {
+            try? await repo.updateReservationPrepStage(
+                reservationId: reservation.id,
+                stageKey: next.backendStageKey,
+                note: nil
+            )
+        }
         if next == .readyAtCounter {
             _ = await resolvedNotifications.sendInstantReadyPreviewAlert(for: reservation)
         }
@@ -240,6 +248,15 @@ public final class ProviderWorkspaceViewModel {
         for res in pendingReservations where resolvedSimStore.stage(for: res) == .orderReceived {
             entries.append(.init(reservationId: res.id, previousStage: .orderReceived))
             resolvedSimStore.setStage(.preparingInKitchen, for: res.id)
+            let repo = self.reservationRepository
+            let resId = res.id
+            Task {
+                try? await repo.updateReservationPrepStage(
+                    reservationId: resId,
+                    stageKey: FoodPreparationStage.preparingInKitchen.backendStageKey,
+                    note: "kds_batch_accept"
+                )
+            }
         }
         if !entries.isEmpty {
             lastBatchSnapshot = .init(entries: entries)
@@ -284,6 +301,16 @@ public final class ProviderWorkspaceViewModel {
 
             entries.append(.init(reservationId: res.id, previousStage: current))
             resolvedSimStore.setStage(destination, for: res.id)
+            let repo = self.reservationRepository
+            let resId = res.id
+            let stageKey = destination.backendStageKey
+            Task {
+                try? await repo.updateReservationPrepStage(
+                    reservationId: resId,
+                    stageKey: stageKey,
+                    note: "kds_batch_advance"
+                )
+            }
 
             if destination == .readyAtCounter {
                 _ = await resolvedNotifications.sendInstantReadyPreviewAlert(for: res)

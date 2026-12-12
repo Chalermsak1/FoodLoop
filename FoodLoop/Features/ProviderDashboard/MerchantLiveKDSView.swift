@@ -896,6 +896,8 @@ public struct MerchantLiveKDSBoardView: View {
                             .clipShape(Capsule())
                         }
                         .buttonStyle(TactilePressButtonStyle(pressedScale: 0.97, enableHaptic: false))
+                        .accessibilityLabel("\(FL.prepStageAction(stage)) \(res.referenceCode)")
+                        .accessibilityHint(FL.t("แตะเพื่อเลื่อนสถานะออร์เดอร์ไปยังขั้นถัดไป", "Double tap to advance this kitchen order to the next stage"))
 
                         // 1-Tap Vision OCR Temp & Seal Scan button during Steps 2–3
                         if stage == .preparingInKitchen || stage == .safetyCheckedAndPacked {
@@ -965,6 +967,8 @@ public struct MerchantLiveKDSBoardView: View {
                             .clipShape(Capsule())
                         }
                         .buttonStyle(TactilePressButtonStyle(pressedScale: 0.97, enableHaptic: false))
+                        .accessibilityLabel(FL.t("สแกน QR ส่งมอบ \(res.referenceCode)", "Scan QR handover for \(res.referenceCode)"))
+                        .accessibilityHint(FL.t("แตะเพื่อเปิดกล้องสแกนส่งมอบอาหาร", "Double tap to open the pickup QR scanner"))
                     }
 
                     Menu {

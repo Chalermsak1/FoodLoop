@@ -393,6 +393,17 @@ public enum FoodPreparationStage: Int, CaseIterable, Identifiable, Codable, Send
 
     public var id: Int { rawValue }
 
+    /// Canonical snake_case stage key matching the backend Cloud Function `updateReservationPrepStage`.
+    public var backendStageKey: String {
+        switch self {
+        case .orderReceived: return "order_received"
+        case .preparingInKitchen: return "preparing_in_kitchen"
+        case .safetyCheckedAndPacked: return "safety_checked_and_packed"
+        case .readyAtCounter: return "ready_at_counter"
+        case .handedOver: return "handed_over"
+        }
+    }
+
     public var titleTh: String {
         switch self {
         case .orderReceived: return "ร้านรับคำสั่งจองแล้ว"

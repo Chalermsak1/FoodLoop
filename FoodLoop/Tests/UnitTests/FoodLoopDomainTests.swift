@@ -2005,4 +2005,225 @@ final class FoodLoopDomainTests: XCTestCase {
         XCTAssertEqual(merged.totalCo2Grams, 6_400)
         XCTAssertEqual(merged.updatedAtMs, 2_000)
     }
+
+    @MainActor
+    func testOfflinePickupPassCacheStoresTokenInKeychainNotUserDefaults() throws {
+        let suiteName = "com.foodloop.test.keychain.cache.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let keyStore = PickupTokenKeychainStore(service: "com.foodloop.test.\(UUID().uuidString)", useKeychain: false)
+        let cache = OfflinePickupPassCache(defaults: defaults, activeUserId: "uid_sec_1", tokenStore: keyStore)
+
+        let res = Reservation(
+            id: "res_sec_001",
+            referenceCode: "#FL20261212-0077",
+            listingId: "lst_sec_001",
+            listingTitle: "ข้าวผัดกะเพราไก่ไข่ดาว",
+            providerId: "prov_kruajaidee",
+            providerOwnerUid: "owner_01",
+            providerName: "ครัวใจดี",
+            pickupAddress: "ปทุมวัน กรุงเทพฯ",
+            pickupInstructions: "แสดง QR",
+            seekerUid: "uid_sec_1",
+            quantity: 1,
+            status: .confirmed,
+            priceMode: .discounted,
+            amountDueSatang: 4500,
+            pickupStartAt: Date().addingTimeInterval(600),
+            pickupEndAt: Date().addingTimeInterval(3600),
+            requestId: "req_sec_1",
+            cancellationReason: nil,
+            stockReturned: false,
+            createdAt: Date(),
+            pickedUpAt: nil
+        )
+        let secretToken = "fl_live_256bit_secret_token_99887766"
+        cache.save(reservation: res, rawPickupToken: secretToken)
+
+        // Plaintext UserDefaults payload must NEVER contain the raw 256-bit pickup token
+        let rawDefaultsData = try XCTUnwrap(defaults.data(forKey: cache.activeStorageKey))
+        let rawDefaultsText = String(decoding: rawDefaultsData, as: UTF8.self)
+        XCTAssertFalse(rawDefaultsText.contains(secretToken))
+
+        // Rehydrating from disk + tokenStore restores the secret token seamlessly
+        let reloaded = OfflinePickupPassCache(defaults: defaults, activeUserId: "uid_sec_1", tokenStore: keyStore)
+        XCTAssertEqual(reloaded.cachedPass(forReservationId: res.id)?.rawPickupToken, secretToken)
+
+        // Removing the pass wipes the token from the secure store as well
+        reloaded.remove(reservationId: res.id)
+        XCTAssertNil(keyStore.token(for: res.id, userId: "uid_sec_1"))
+    }
+
+    @MainActor
+    func testPromptPayRefreshUsesDynamicDateAndPerMerchantProxies() {
+        let manager = PromptPayPaymentManager(seedPilotTransactions: false, defaults: nil)
+        let listingA = FoodListing(
+            id: "lst_pp_a",
+            providerId: "prov_samyan_bake",
+            providerOwnerUid: "owner_a",
+            providerName: "Samyan Butterbake",
+            cityId: "bangkok",
+            zoneId: "pathumwan",
+            pickupAddress: "Samyan",
+            pickupInstructions: "Counter",
+            coordinate: GeoCoordinate(latitude: 13.733, longitude: 100.528),
+            title: "Shortcake",
+            description: "Fresh",
+            category: .bakery,
+            imagePaths: [],
+            priceMode: .discounted,
+            originalPriceSatang: 12000,
+            offerPriceSatang: 6000,
+            totalQuantity: 5,
+            availableQuantity: 5,
+            pickedUpQuantity: 0,
+            preparedAt: Date().addingTimeInterval(-1800),
+            pickupStartAt: Date().addingTimeInterval(600),
+            pickupEndAt: Date().addingTimeInterval(7200),
+            storageMethod: .chilledBelow5C,
+            storageAttestation: true,
+            allergenDisclosure: ["dairy"],
+            allergenUnknown: false,
+            status: .published,
+            createdAt: Date()
+        )
+        let listingB = FoodListing(
+            id: "lst_pp_b",
+            providerId: "prov_thonglor_bistro",
+            providerOwnerUid: "owner_b",
+            providerName: "Thonglor Bistro",
+            cityId: "bangkok",
+            zoneId: "watthana",
+            pickupAddress: "Thonglor",
+            pickupInstructions: "Front",
+            coordinate: GeoCoordinate(latitude: 13.731, longitude: 100.581),
+            title: "Bento",
+            description: "Hot",
+            category: .cookedMeal,
+            imagePaths: [],
+            priceMode: .discounted,
+            originalPriceSatang: 14000,
+            offerPriceSatang: 7000,
+            totalQuantity: 5,
+            availableQuantity: 5,
+            pickedUpQuantity: 0,
+            preparedAt: Date().addingTimeInterval(-1800),
+            pickupStartAt: Date().addingTimeInterval(600),
+            pickupEndAt: Date().addingTimeInterval(7200),
+            storageMethod: .hotAbove63C,
+            storageAttestation: true,
+            allergenDisclosure: ["soy"],
+            allergenUnknown: false,
+            status: .published,
+            createdAt: Date()
+        )
+
+        // Distinct merchants resolve distinct PromptPay proxy IDs
+        XCTAssertNotEqual(manager.proxyId(for: listingA.providerId), manager.proxyId(for: listingB.providerId))
+        manager.registerMerchantPromptPayProxy(providerId: "prov_thonglor_bistro", proxyId: "0105599887766")
+        XCTAssertEqual(manager.proxyId(for: "prov_thonglor_bistro"), "0105599887766")
+
+        // Refreshing a pending QR generates a live Bangkok-date reference (never hardcoded PP20261124)
+        var comps = DateComponents()
+        comps.calendar = Calendar(identifier: .gregorian)
+        comps.timeZone = TimeZone(identifier: "Asia/Bangkok")
+        comps.year = 2026
+        comps.month = 12
+        comps.day = 12
+        comps.hour = 16
+        let dec12 = comps.date!
+
+        let tx = manager.createPendingCheckout(listing: listingA, quantity: 1, seekerUid: "u1", now: dec12)
+        let refreshed = manager.refreshPendingCheckout(tx.id, now: dec12)
+        XCTAssertNotNil(refreshed)
+        XCTAssertTrue(refreshed!.referenceCode.hasPrefix("PP20261212-"))
+        XCTAssertFalse(refreshed!.referenceCode.contains("20261124"))
+    }
+
+    func testFoodPreparationStageBackendKeysMatchCloudFunctionContract() {
+        XCTAssertEqual(FoodPreparationStage.orderReceived.backendStageKey, "order_received")
+        XCTAssertEqual(FoodPreparationStage.preparingInKitchen.backendStageKey, "preparing_in_kitchen")
+        XCTAssertEqual(FoodPreparationStage.safetyCheckedAndPacked.backendStageKey, "safety_checked_and_packed")
+        XCTAssertEqual(FoodPreparationStage.readyAtCounter.backendStageKey, "ready_at_counter")
+        XCTAssertEqual(FoodPreparationStage.handedOver.backendStageKey, "handed_over")
+    }
+
+    @MainActor
+    func testEndToEndCouponCheckoutKDSHandoverAndRatingFlow() async throws {
+        let engine = InMemoryFoodLoopEngine()
+        let deps = FoodLoopDependencies(
+            authRepository: engine,
+            providerRepository: engine,
+            listingRepository: engine,
+            reservationRepository: engine,
+            impactRepository: engine,
+            reportRepository: engine,
+            isUsingLocalPilotEngine: true
+        )
+        let suiteName = "com.foodloop.e2e.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        // 1. Sign in as pilot seeker, collect RESCUE20 & find an eligible discounted listing
+        _ = try await engine.signIn(email: "seeker@foodloop.app", password: "foodloop123")
+        let couponStore = FoodLoopCouponStore(defaults: defaults)
+        _ = couponStore.claimByCode("RESCUE20")
+        let listings = try await engine.fetchListingsPage(filter: ListingFilter(cityId: "bangkok"), limit: 80, cursor: nil).items
+        let targetListing = try XCTUnwrap(
+            listings.first { $0.providerId == "prov_kruajaidee" && $0.priceMode == .discounted && $0.offerPriceSatang >= 6000 && $0.isBookable() }
+                ?? listings.first { $0.priceMode == .discounted && $0.offerPriceSatang >= 6000 && $0.isBookable() }
+        )
+        let rescue20 = try XCTUnwrap(couponStore.allCoupons.first { $0.code == "RESCUE20" })
+        let discount = couponStore.discountSatang(for: rescue20, listing: targetListing, quantity: 1)
+        XCTAssertEqual(discount, 2000)
+
+        // 2. Reserve + Confirm PromptPay checkout
+        let pass = try await deps.reserveFoodUseCase.execute(
+            listing: targetListing,
+            quantity: 1,
+            requestId: "e2e-req-\(UUID().uuidString)",
+            couponCode: rescue20.code,
+            paymentIntentId: nil
+        )
+        let paymentMgr = PromptPayPaymentManager(seedPilotTransactions: false, defaults: nil)
+        let pendingTx = paymentMgr.createPendingCheckout(
+            listing: targetListing,
+            quantity: 1,
+            seekerUid: pass.reservation.seekerUid,
+            discountSatang: discount
+        )
+        let paidTx = paymentMgr.confirmSimulatedPayment(transactionId: pendingTx.id, bank: .kPlus, reservation: pass.reservation)
+        XCTAssertEqual(paidTx?.status, .paid)
+        XCTAssertEqual(paidTx?.amountSatang, targetListing.offerPriceSatang - 2000)
+
+        // 3. Advance Merchant KDS stages up to readyAtCounter
+        let simStore = FoodPreparationSimulationStore()
+        simStore.setStage(.orderReceived, for: pass.reservation.id)
+        XCTAssertEqual(simStore.advanceStage(for: pass.reservation), .preparingInKitchen)
+        XCTAssertEqual(simStore.advanceStage(for: pass.reservation), .safetyCheckedAndPacked)
+        XCTAssertEqual(simStore.advanceStage(for: pass.reservation), .readyAtCounter)
+
+        // 4. Merchant completes single-use QR handover (replay must return ALREADY_USED)
+        _ = try await engine.signIn(email: "merchant@foodloop.app", password: "foodloop123")
+        let firstScan = try await deps.verifyPickupUseCase.verifyScannedPayload(pass.rawPickupToken)
+        if pass.reservation.providerId == "prov_kruajaidee" {
+            XCTAssertEqual(firstScan.outcome, .valid)
+            let replayScan = try await deps.verifyPickupUseCase.verifyScannedPayload(pass.rawPickupToken)
+            XCTAssertEqual(replayScan.outcome, .alreadyUsed)
+        } else {
+            XCTAssertEqual(firstScan.outcome, .invalid)
+        }
+
+        // 5. Submit post-pickup store rating & verify impact math
+        let engagement = DinerEngagementStore(defaults: defaults, activeUserId: pass.reservation.seekerUid)
+        let rating = engagement.submitRating(
+            reservationId: pass.reservation.id,
+            providerId: pass.reservation.providerId,
+            stars: 5,
+            tags: [.fresh, .friendly]
+        )
+        XCTAssertEqual(rating.stars, 5)
+        XCTAssertEqual(FoodLoopImpactMath.estimatedKgCO2e(forMeals: pass.reservation.quantity), 0.8, accuracy: 0.0001)
+    }
 }

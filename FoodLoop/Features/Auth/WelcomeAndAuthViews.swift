@@ -18,6 +18,7 @@ public struct WelcomeView: View {
     }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Namespace private var portalNamespace
     @Bindable var session: AppSessionViewModel
@@ -44,6 +45,20 @@ public struct WelcomeView: View {
             // Seamless full-screen morning sky with golden sunrise glow, sunbeams & floating breeze leaves
             FoodLoopWelcomeSkyBackdrop()
                 .accessibilityHidden(true)
+
+            if colorScheme == .dark {
+                VStack(spacing: 0) {
+                    LinearGradient(
+                        colors: [Color(hex: 0x07170F).opacity(0.58), Color(hex: 0x07170F).opacity(0.14), .clear],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .frame(height: 68)
+                    Spacer()
+                }
+                .ignoresSafeArea(edges: .top)
+                .allowsHitTesting(false)
+            }
 
             VStack(spacing: 0) {
                 // 1. Top Editorial Pilot Eyebrow Ribbon (`Bangkok · 50 Districts` · `TH | EN` · Safety Shield)
@@ -85,21 +100,34 @@ public struct WelcomeView: View {
                 #endif
                 didInitializePortal = true
             }
-        }
-        .task {
             if reduceMotion {
                 heroAppeared = true
                 dockAppeared = true
-                return
+            } else {
+                if !heroAppeared {
+                    withAnimation(FoodLoopSpring.gentle) {
+                        heroAppeared = true
+                    }
+                }
+                if !crestSheenSpin {
+                    withAnimation(.linear(duration: 18).repeatForever(autoreverses: false)) {
+                        crestSheenSpin = true
+                    }
+                }
+                if !dockAppeared {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
+                        withAnimation(FoodLoopSpring.bouncy) {
+                            dockAppeared = true
+                        }
+                    }
+                }
             }
-            withAnimation(FoodLoopSpring.gentle) {
+        }
+        .task {
+            if !heroAppeared {
                 heroAppeared = true
             }
-            withAnimation(.linear(duration: 18).repeatForever(autoreverses: false)) {
-                crestSheenSpin = true
-            }
-            try? await Task.sleep(for: .milliseconds(80))
-            withAnimation(FoodLoopSpring.bouncy) {
+            if !dockAppeared {
                 dockAppeared = true
             }
             #if DEBUG
@@ -152,11 +180,10 @@ public struct WelcomeView: View {
             }
             .padding(.horizontal, 12)
             .frame(height: 29)
-            .background(.ultraThinMaterial)
-            .background(Color.white.opacity(0.72))
+            .background(Color.white.opacity(0.90))
             .clipShape(Capsule())
-            .overlay(Capsule().stroke(Color(hex: 0x14522E).opacity(0.10), lineWidth: 1))
-            .shadow(color: Color(hex: 0x0D3820).opacity(0.05), radius: 8, y: 2)
+            .overlay(Capsule().stroke(Color(hex: 0x14522E).opacity(0.12), lineWidth: 1))
+            .shadow(color: Color(hex: 0x0D3820).opacity(0.06), radius: 8, y: 2)
 
             Spacer(minLength: 8)
 
@@ -232,6 +259,7 @@ public struct WelcomeView: View {
                 }
 
                 FoodLoopVectorLogo(size: 50, animateEntrance: true, continuousLoopMotion: true)
+                    .environment(\.colorScheme, .light)
             }
             .frame(height: 84)
             .accessibilityHidden(true)
@@ -286,11 +314,10 @@ public struct WelcomeView: View {
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 5.5)
-                .background(.ultraThinMaterial)
-                .background(Color.white.opacity(0.62))
+                .background(Color.white.opacity(0.88))
                 .clipShape(Capsule())
-                .overlay(Capsule().stroke(Color(hex: 0x14522E).opacity(0.10), lineWidth: 0.9))
-                .shadow(color: Color(hex: 0x0E3D23).opacity(0.05), radius: 8, y: 2)
+                .overlay(Capsule().stroke(Color(hex: 0x14522E).opacity(0.12), lineWidth: 0.9))
+                .shadow(color: Color(hex: 0x0E3D23).opacity(0.06), radius: 8, y: 2)
                 .padding(.top, 3)
                 .id("trust_\(selectedPortal.rawValue)_\(FL.language.rawValue)")
                 .transition(.opacity)
@@ -332,7 +359,7 @@ public struct WelcomeView: View {
                 .popoverTip(WelcomeQuickStartTip(language: FL.language), arrowEdge: .bottom)
 
                 Rectangle()
-                    .fill(Color(hex: 0xEAE7E1))
+                    .fill(FoodLoopColors.border)
                     .frame(height: 1)
             }
             .padding(.top, 16)
@@ -361,11 +388,12 @@ public struct WelcomeView: View {
                          ? FL.t("สมัครสมาชิกฟรี", "Create Free Account")
                          : FL.t("สมัครร้านค้าใหม่", "Join as Partner"))
                         .flSingleLineCardTitle(size: 14.5, weight: .semibold)
-                        .foregroundStyle(Color(hex: 0x1A241E))
+                        .foregroundStyle(FoodLoopColors.inkPrimary)
                         .frame(maxWidth: .infinity)
                         .frame(height: 48)
-                        .background(Color(hex: 0xF1EFEA))
+                        .background(FoodLoopColors.canvas)
                         .clipShape(Capsule())
+                        .overlay(Capsule().stroke(FoodLoopColors.border, lineWidth: 1))
                 }
                 .buttonStyle(TactilePressButtonStyle(pressedScale: 0.98, enableHaptic: false))
                 .id("signup_\(selectedPortal.rawValue)_\(FL.language.rawValue)")
@@ -376,19 +404,22 @@ public struct WelcomeView: View {
             VStack(spacing: 10) {
                 HStack(spacing: 10) {
                     Rectangle()
-                        .fill(Color(hex: 0xE7E4DD))
+                        .fill(FoodLoopColors.border)
                         .frame(height: 1)
                     Text(FL.t("หรือเข้าสู่ระบบด้วย", "or continue with"))
                         .flSingleLineMeta(size: 11.5, weight: .medium)
-                        .foregroundStyle(Color(hex: 0x8A918C))
+                        .foregroundStyle(FoodLoopColors.mutedInk)
                         .fixedSize()
                     Rectangle()
-                        .fill(Color(hex: 0xE7E4DD))
+                        .fill(FoodLoopColors.border)
                         .frame(height: 1)
                 }
                 .padding(.top, 14)
 
-                SocialAuthButtonRow { provider in
+                SocialAuthButtonRow(
+                    includeLine: session.dependencies.isUsingLocalPilotEngine
+                        || (Bundle.main.object(forInfoDictionaryKey: "FOODLOOP_LINE_OIDC_ENABLED") as? Bool == true)
+                ) { provider in
                     FoodLoopHaptics.mediumTap()
                     WelcomeQuickStartTip(language: FL.language).invalidate(reason: .actionPerformed)
                     if !session.dependencies.isUsingLocalPilotEngine && (provider == .apple || provider == .google) {
@@ -481,12 +512,12 @@ public struct WelcomeView: View {
                 topTrailingRadius: 32
             )
             sheetShape
-                .fill(Color(hex: 0xFCFBFA))
+                .fill(FoodLoopColors.surface)
                 .overlay(
                     sheetShape
-                        .stroke(Color.white.opacity(0.90), lineWidth: 1)
+                        .stroke(FoodLoopColors.border, lineWidth: 1)
                 )
-                .shadow(color: Color(hex: 0x0A2917).opacity(0.14), radius: 22, y: -5)
+                .shadow(color: Color(hex: 0x0A2917).opacity(0.18), radius: 22, y: -5)
                 .ignoresSafeArea(edges: .bottom)
         }
     }
@@ -505,14 +536,14 @@ public struct WelcomeView: View {
             VStack(spacing: 11) {
                 Text(title)
                     .font(.subheadline.weight(isSelected ? .bold : .medium))
-                    .foregroundStyle(isSelected ? Color(hex: 0x10281B) : Color(hex: 0x7A847D))
+                    .foregroundStyle(isSelected ? FoodLoopColors.inkPrimary : FoodLoopColors.mutedInk)
                     .lineLimit(1)
 
                 ZStack {
                     Color.clear.frame(height: 2.5)
                     if isSelected {
                         Capsule()
-                            .fill(Color(hex: 0x0F4C29))
+                            .fill(FoodLoopColors.forest)
                             .frame(width: 64, height: 2.5)
                             .matchedGeometryEffect(id: "welcomePortalUnderline", in: portalNamespace)
                     }
@@ -695,11 +726,16 @@ private struct WelcomeEditorialAtmosphereOverlay: View {
 // MARK: - Precision Vector Social Login Buttons (Apple · Google · LINE)
 
 private struct SocialAuthButtonRow: View {
+    var includeLine: Bool = true
     let onSelect: (SocialAuthProvider) -> Void
+
+    private var visibleProviders: [SocialAuthProvider] {
+        includeLine ? SocialAuthProvider.allCases : SocialAuthProvider.allCases.filter { $0 != .line }
+    }
 
     var body: some View {
         HStack(spacing: 10) {
-            ForEach(Array(SocialAuthProvider.allCases.enumerated()), id: \.element.id) { index, provider in
+            ForEach(Array(visibleProviders.enumerated()), id: \.element.id) { index, provider in
                 Button {
                     onSelect(provider)
                 } label: {
@@ -707,17 +743,17 @@ private struct SocialAuthButtonRow: View {
                         SocialProviderBrandMark(provider: provider, size: 17)
                         Text(provider.displayName)
                             .flSingleLineMeta(size: 13, weight: .semibold)
-                            .foregroundStyle(Color(hex: 0x1A241E))
+                            .foregroundStyle(FoodLoopColors.inkPrimary)
                     }
                     .frame(maxWidth: .infinity)
                     .frame(height: 44)
-                    .background(Color.white)
+                    .background(FoodLoopColors.surface)
                     .clipShape(Capsule())
                     .overlay(
                         Capsule()
-                            .stroke(Color(hex: 0xE5E1D9), lineWidth: 1)
+                            .stroke(FoodLoopColors.border, lineWidth: 1)
                     )
-                    .shadow(color: Color.black.opacity(0.03), radius: 5, y: 2)
+                    .shadow(color: Color.black.opacity(0.05), radius: 5, y: 2)
                 }
                 .buttonStyle(TactilePressButtonStyle(pressedScale: 0.95, enableHaptic: false))
                 .staggeredEntrance(index: index, offsetY: 10)
@@ -736,7 +772,7 @@ private struct SocialProviderBrandMark: View {
         case .apple:
             Image(systemName: "apple.logo")
                 .font(.system(size: size * 0.96, weight: .semibold))
-                .foregroundStyle(Color(hex: 0x141414))
+                .foregroundStyle(FoodLoopColors.inkPrimary)
                 .frame(width: size, height: size)
 
         case .google:
@@ -941,7 +977,7 @@ private struct SocialSignInConfirmSheet: View {
             }
             .padding(.horizontal, 22)
             .padding(.bottom, 20)
-            .background(Color(hex: 0xFAFBF9).ignoresSafeArea())
+            .background(FoodLoopColors.canvas.ignoresSafeArea())
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(FL.t("ยกเลิก", "Cancel")) { dismiss() }
@@ -1469,7 +1505,10 @@ public struct AuthSheetView: View {
                                     .frame(height: 1)
                             }
 
-                            SocialAuthButtonRow { provider in
+                            SocialAuthButtonRow(
+                                includeLine: session.dependencies.isUsingLocalPilotEngine
+                                    || (Bundle.main.object(forInfoDictionaryKey: "FOODLOOP_LINE_OIDC_ENABLED") as? Bool == true)
+                            ) { provider in
                                 FoodLoopHaptics.mediumTap()
                                 focusedField = nil
                                 socialAuthTarget = provider

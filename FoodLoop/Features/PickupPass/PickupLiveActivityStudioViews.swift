@@ -97,7 +97,7 @@ public struct DynamicIslandShowcaseSheet: View {
                         iPhoneDynamicIslandCanvas
                     }
                     .padding(16)
-                    .background(Color.white)
+                    .background(FoodLoopColors.surface)
                     .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                     .overlay(
                         RoundedRectangle(cornerRadius: 22, style: .continuous)
@@ -135,7 +135,7 @@ public struct DynamicIslandShowcaseSheet: View {
                         .shadow(color: FoodLoopLiveActivityPalette.deepForest.opacity(0.20), radius: 14, y: 6)
                     }
                     .padding(16)
-                    .background(Color.white)
+                    .background(FoodLoopColors.surface)
                     .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                     .overlay(
                         RoundedRectangle(cornerRadius: 22, style: .continuous)
@@ -195,7 +195,7 @@ public struct DynamicIslandShowcaseSheet: View {
                         }
                     }
                     .padding(16)
-                    .background(Color.white)
+                    .background(FoodLoopColors.surface)
                     .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                     .overlay(
                         RoundedRectangle(cornerRadius: 22, style: .continuous)
@@ -228,7 +228,7 @@ public struct DynamicIslandShowcaseSheet: View {
                         }
                     }
                     .padding(14)
-                    .background(Color.white)
+                    .background(FoodLoopColors.surface)
                     .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                     .overlay(
                         RoundedRectangle(cornerRadius: 18, style: .continuous)

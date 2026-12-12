@@ -72,6 +72,7 @@ public final class OfflinePickupPassCache {
     public private(set) var cachedPasses: [String: CachedOfflinePickupPass] = [:]
 
     private let defaults: UserDefaults
+    private let tokenStore: PickupTokenKeychainStore
     private let keyPrefix = "foodloop.offline.pickup.passes.v2."
 
     public var activeStorageKey: String {
@@ -82,9 +83,14 @@ public final class OfflinePickupPassCache {
         activeStorageKey
     }
 
-    public init(defaults: UserDefaults = .standard, activeUserId: String? = nil) {
+    public init(
+        defaults: UserDefaults = .standard,
+        activeUserId: String? = nil,
+        tokenStore: PickupTokenKeychainStore = .shared
+    ) {
         self.defaults = defaults
         self.activeUserId = activeUserId
+        self.tokenStore = tokenStore
         loadFromDisk()
         pruneExpired()
     }
@@ -136,6 +142,7 @@ public final class OfflinePickupPassCache {
             cachedAt: Date()
         )
         cachedPasses[reservation.id] = record
+        tokenStore.save(token: rawPickupToken, for: reservation.id, userId: activeUserId ?? reservation.seekerUid)
         persistToDisk()
     }
 
@@ -150,20 +157,26 @@ public final class OfflinePickupPassCache {
     }
 
     public func remove(reservationId id: String) {
-        guard cachedPasses.removeValue(forKey: id) != nil else { return }
+        let removed = cachedPasses.removeValue(forKey: id)
+        tokenStore.remove(for: id, userId: activeUserId ?? removed?.seekerUid)
+        guard removed != nil else { return }
         persistToDisk()
     }
 
     public func pruneExpired(now: Date = Date()) {
-        let expiredKeys = cachedPasses.values.filter { !$0.isStillRelevant(at: now) }.map(\.reservationId)
-        guard !expiredKeys.isEmpty else { return }
-        for key in expiredKeys {
-            cachedPasses.removeValue(forKey: key)
+        let expired = cachedPasses.values.filter { !$0.isStillRelevant(at: now) }
+        guard !expired.isEmpty else { return }
+        for item in expired {
+            cachedPasses.removeValue(forKey: item.reservationId)
+            tokenStore.remove(for: item.reservationId, userId: activeUserId ?? item.seekerUid)
         }
         persistToDisk()
     }
 
     public func clearAll() {
+        for item in cachedPasses.values {
+            tokenStore.remove(for: item.reservationId, userId: activeUserId ?? item.seekerUid)
+        }
         cachedPasses.removeAll()
         defaults.removeObject(forKey: storageKey)
     }
@@ -172,11 +185,71 @@ public final class OfflinePickupPassCache {
         guard let data = defaults.data(forKey: storageKey),
               let decoded = try? JSONDecoder().decode([String: CachedOfflinePickupPass].self, from: data)
         else { return }
-        cachedPasses = decoded
+
+        var hydrated: [String: CachedOfflinePickupPass] = [:]
+        var migratedPlaintext = false
+
+        for (id, item) in decoded {
+            let scopeUid = activeUserId ?? item.seekerUid
+            // Migrate any legacy plaintext UserDefaults token securely into Keychain on first read
+            if !item.rawPickupToken.isEmpty {
+                tokenStore.save(token: item.rawPickupToken, for: id, userId: scopeUid)
+                migratedPlaintext = true
+            }
+            let secureToken = tokenStore.token(for: id, userId: scopeUid) ?? item.rawPickupToken
+            guard !secureToken.isEmpty else { continue }
+            hydrated[id] = CachedOfflinePickupPass(
+                reservationId: item.reservationId,
+                seekerUid: item.seekerUid,
+                referenceCode: item.referenceCode,
+                listingId: item.listingId,
+                listingTitle: item.listingTitle,
+                providerName: item.providerName,
+                pickupAddress: item.pickupAddress,
+                pickupInstructions: item.pickupInstructions,
+                quantity: item.quantity,
+                priceMode: item.priceMode,
+                amountDueSatang: item.amountDueSatang,
+                pickupStartAt: item.pickupStartAt,
+                pickupEndAt: item.pickupEndAt,
+                latitude: item.latitude,
+                longitude: item.longitude,
+                rawPickupToken: secureToken,
+                cachedAt: item.cachedAt
+            )
+        }
+
+        cachedPasses = hydrated
+        if migratedPlaintext {
+            persistToDisk()
+        }
     }
 
     private func persistToDisk() {
-        guard let data = try? JSONEncoder().encode(cachedPasses) else { return }
+        // Persist zero-token metadata to UserDefaults while raw single-use tokens live exclusively in Keychain
+        var sanitized: [String: CachedOfflinePickupPass] = [:]
+        for (id, item) in cachedPasses {
+            sanitized[id] = CachedOfflinePickupPass(
+                reservationId: item.reservationId,
+                seekerUid: item.seekerUid,
+                referenceCode: item.referenceCode,
+                listingId: item.listingId,
+                listingTitle: item.listingTitle,
+                providerName: item.providerName,
+                pickupAddress: item.pickupAddress,
+                pickupInstructions: item.pickupInstructions,
+                quantity: item.quantity,
+                priceMode: item.priceMode,
+                amountDueSatang: item.amountDueSatang,
+                pickupStartAt: item.pickupStartAt,
+                pickupEndAt: item.pickupEndAt,
+                latitude: item.latitude,
+                longitude: item.longitude,
+                rawPickupToken: "",
+                cachedAt: item.cachedAt
+            )
+        }
+        guard let data = try? JSONEncoder().encode(sanitized) else { return }
         defaults.set(data, forKey: storageKey)
     }
 }

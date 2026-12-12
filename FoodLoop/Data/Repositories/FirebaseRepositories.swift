@@ -4,24 +4,40 @@ import FirebaseFunctions
 import FirebaseStorage
 import Foundation
 
-/// Secure in-memory / local vault for raw single-use pickup tokens returned by `createReservation`.
-/// Tokens are NEVER stored in plaintext in Firestore (Spec Section 10.2).
+/// Keychain-backed vault for raw single-use pickup tokens returned by `createReservation`.
+/// Tokens are NEVER stored in plaintext in Firestore or UserDefaults (Spec Section 10.2).
 public actor LocalPickupTokenVault {
+    private let keychain: PickupTokenKeychainStore
     private var tokens: [String: String] = [:]
 
-    public init() {}
-
-    public func store(token: String, for reservationId: String) {
-        tokens[reservationId] = token
+    public init(keychain: PickupTokenKeychainStore = .shared) {
+        self.keychain = keychain
     }
 
-    public func token(for reservationId: String) -> String? {
-        tokens[reservationId]
+    public func store(token: String, for reservationId: String, userId: String? = nil) {
+        tokens[reservationId] = token
+        keychain.save(token: token, for: reservationId, userId: userId)
+    }
+
+    public func token(for reservationId: String, userId: String? = nil) -> String? {
+        if let cached = tokens[reservationId], !cached.isEmpty {
+            return cached
+        }
+        if let persisted = keychain.token(for: reservationId, userId: userId) {
+            tokens[reservationId] = persisted
+            return persisted
+        }
+        return nil
     }
 
     public func clearAll() {
         tokens.removeAll()
+        keychain.clearAll()
     }
+}
+
+private func repoBilingual(_ th: String, _ en: String) -> String {
+    FoodLoopLanguageManager.currentLanguageThreadSafe == .english ? en : th
 }
 
 /// Production Firebase Repository Suite.
@@ -154,7 +170,7 @@ public final class FirebaseRepositoryContainer:
             throw FoodLoopError.unauthenticated
         }
         guard newPassword.count >= 6 else {
-            throw FoodLoopError.invalidInput("รหัสผ่านใหม่ต้องมีอย่างน้อย 6 ตัวอักษร")
+            throw FoodLoopError.invalidInput(repoBilingual("รหัสผ่านใหม่ต้องมีอย่างน้อย 6 ตัวอักษร", "New password must be at least 6 characters."))
         }
         do {
             let credential = EmailAuthProvider.credential(withEmail: email, password: currentPassword)
@@ -210,7 +226,7 @@ public final class FirebaseRepositoryContainer:
         guard let fbUser = auth.currentUser else { throw FoodLoopError.unauthenticated }
         let trimmedName = input.displayName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmedName.count >= 2, trimmedName.count <= 100 else {
-            throw FoodLoopError.invalidInput("กรุณากรอกชื่อแสดงผลระหว่าง 2 – 100 ตัวอักษร")
+            throw FoodLoopError.invalidInput(repoBilingual("กรุณากรอกชื่อแสดงผลระหว่าง 2 – 100 ตัวอักษร", "Display name must be between 2 and 100 characters."))
         }
         do {
             let trimmedPhone = input.phoneNumber?.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -236,7 +252,7 @@ public final class FirebaseRepositoryContainer:
         guard let fbUser = auth.currentUser else { throw FoodLoopError.unauthenticated }
         let lastFour = String(input.documentLastFourDigits.filter(\.isNumber).suffix(4))
         guard lastFour.count == 4, input.phoneOTPVerified, input.acceptedPDPAConsent else {
-            throw FoodLoopError.invalidInput("กรุณากรอกข้อมูลยืนยันตัวตนให้ครบถ้วน")
+            throw FoodLoopError.invalidInput(repoBilingual("กรุณากรอกข้อมูลยืนยันตัวตนให้ครบถ้วน", "Please complete all identity verification fields."))
         }
         do {
             var payload: [String: Any] = [
@@ -563,7 +579,7 @@ public final class FirebaseRepositoryContainer:
             let doc = try await db.collection("foodListings").document(id).getDocument()
             let dto = try doc.data(as: FoodListingDTO.self)
             guard let listing = DomainMappers.toDomain(dto) else {
-                throw FoodLoopError.notFound("ไม่พบรายการอาหารนี้")
+                throw FoodLoopError.notFound(repoBilingual("ไม่พบรายการอาหารนี้", "This food listing could not be found."))
             }
             return listing
         } catch {
@@ -613,7 +629,7 @@ public final class FirebaseRepositoryContainer:
         do {
             let result = try await functions.httpsCallable("publishListing").call(payload)
             guard let dict = result.data as? [String: Any], let id = dict["id"] as? String else {
-                throw FoodLoopError.unexpected("ไม่สามารถสร้างรายการอาหารได้")
+                throw FoodLoopError.unexpected(repoBilingual("ไม่สามารถสร้างรายการอาหารได้", "Unable to publish the food listing."))
             }
             return try await fetchListing(id: id)
         } catch {
@@ -646,28 +662,124 @@ public final class FirebaseRepositoryContainer:
         quantity: Int,
         requestId: String
     ) async throws -> PickupPass {
+        try await createReservation(
+            listingId: listingId,
+            quantity: quantity,
+            requestId: requestId,
+            couponCode: nil,
+            paymentIntentId: nil
+        )
+    }
+
+    public func createReservation(
+        listingId: String,
+        quantity: Int,
+        requestId: String,
+        couponCode: String?,
+        paymentIntentId: String?
+    ) async throws -> PickupPass {
         do {
-            let result = try await functions.httpsCallable("createReservation").call([
+            var payload: [String: Any] = [
                 "listingId": listingId,
                 "quantity": quantity,
                 "requestId": requestId
-            ])
+            ]
+            if let code = couponCode?.trimmingCharacters(in: .whitespacesAndNewlines), !code.isEmpty {
+                payload["couponCode"] = code.uppercased()
+            }
+            if let intentId = paymentIntentId?.trimmingCharacters(in: .whitespacesAndNewlines), !intentId.isEmpty {
+                payload["paymentIntentId"] = intentId
+            }
+
+            let result = try await functions.httpsCallable("createReservation").call(payload)
             guard let dict = result.data as? [String: Any],
                   let resDict = dict["reservation"] as? [String: Any],
                   let rawToken = dict["rawPickupToken"] as? String,
                   let resId = resDict["id"] as? String
             else {
-                throw FoodLoopError.unexpected("ไม่สามารถสร้างรายการจองได้")
+                throw FoodLoopError.unexpected(repoBilingual("ไม่สามารถสร้างรายการจองได้", "Unable to create your reservation."))
             }
 
             let isReplay = (dict["idempotentReplay"] as? Bool) ?? false
             let doc = try await db.collection("reservations").document(resId).getDocument()
             let dto = try doc.data(as: ReservationDTO.self)
             guard let reservation = DomainMappers.toDomain(dto) else {
-                throw FoodLoopError.unexpected("ข้อมูลการจองไม่สมบูรณ์")
+                throw FoodLoopError.unexpected(repoBilingual("ข้อมูลการจองไม่สมบูรณ์", "Reservation record is incomplete."))
             }
-            await tokenVault.store(token: rawToken, for: reservation.id)
+            await tokenVault.store(token: rawToken, for: reservation.id, userId: auth.currentUser?.uid)
             return PickupPass(reservation: reservation, rawPickupToken: rawToken, isIdempotentReplay: isReplay)
+        } catch {
+            throw FirebaseBootstrap.mapError(error)
+        }
+    }
+
+    public func updateReservationPrepStage(
+        reservationId: String,
+        stageKey: String,
+        note: String?
+    ) async throws {
+        var payload: [String: Any] = [
+            "reservationId": reservationId,
+            "stage": stageKey
+        ]
+        if let note, !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            payload["note"] = note
+        }
+        do {
+            _ = try await functions.httpsCallable("updateReservationPrepStage").call(payload)
+        } catch {
+            throw FirebaseBootstrap.mapError(error)
+        }
+    }
+
+    public func submitPickupRating(
+        reservationId: String,
+        stars: Int,
+        tags: [String]
+    ) async throws {
+        do {
+            _ = try await functions.httpsCallable("submitPickupRating").call([
+                "reservationId": reservationId,
+                "stars": stars,
+                "tags": tags
+            ])
+        } catch {
+            throw FirebaseBootstrap.mapError(error)
+        }
+    }
+
+    public func createPromptPayCheckoutIntent(
+        listingId: String,
+        quantity: Int,
+        couponCode: String?
+    ) async throws -> ServerPromptPayIntent? {
+        var payload: [String: Any] = [
+            "listingId": listingId,
+            "quantity": quantity
+        ]
+        if let code = couponCode?.trimmingCharacters(in: .whitespacesAndNewlines), !code.isEmpty {
+            payload["couponCode"] = code.uppercased()
+        }
+        do {
+            let result = try await functions.httpsCallable("createPromptPayCheckoutIntent").call(payload)
+            guard let dict = result.data as? [String: Any],
+                  let id = dict["id"] as? String,
+                  let referenceCode = dict["referenceCode"] as? String,
+                  let payable = dict["payableAmountSatang"] as? Int
+            else {
+                throw FoodLoopError.unexpected(repoBilingual("ไม่สามารถสร้างรายการพร้อมเพย์ได้", "Unable to initialize PromptPay checkout."))
+            }
+            let discount = (dict["discountSatang"] as? Int) ?? 0
+            let appliedCode = dict["appliedCouponCode"] as? String
+            let expiresMs = (dict["expiresAt"] as? Double) ?? (Date().addingTimeInterval(15 * 60).timeIntervalSince1970 * 1000)
+            return ServerPromptPayIntent(
+                id: id,
+                referenceCode: referenceCode,
+                payableAmountSatang: payable,
+                discountSatang: discount,
+                appliedCouponCode: appliedCode,
+                expiresAt: Date(timeIntervalSince1970: expiresMs / 1000.0)
+            )
         } catch {
             throw FirebaseBootstrap.mapError(error)
         }
@@ -683,7 +795,7 @@ public final class FirebaseRepositoryContainer:
             let doc = try await db.collection("reservations").document(id).getDocument()
             let dto = try doc.data(as: ReservationDTO.self)
             guard let reservation = DomainMappers.toDomain(dto) else {
-                throw FoodLoopError.notFound("ไม่พบข้อมูลการจอง")
+                throw FoodLoopError.notFound(repoBilingual("ไม่พบข้อมูลการจอง", "Reservation could not be found."))
             }
             return reservation
         } catch {
@@ -751,7 +863,7 @@ public final class FirebaseRepositoryContainer:
                   let outcome = PickupVerificationOutcome(rawValue: outcomeStr),
                   let message = dict["message"] as? String
             else {
-                throw FoodLoopError.unexpected("ไม่สามารถตรวจสอบผลการสแกน QR ได้")
+                throw FoodLoopError.unexpected(repoBilingual("ไม่สามารถตรวจสอบผลการสแกน QR ได้", "Unable to verify the scanned pickup QR."))
             }
 
             var receipt: PickupReceipt? = nil
@@ -783,7 +895,7 @@ public final class FirebaseRepositoryContainer:
     }
 
     public func cachedPickupToken(for reservationId: String) async -> String? {
-        await tokenVault.token(for: reservationId)
+        await tokenVault.token(for: reservationId, userId: auth.currentUser?.uid)
     }
 
     // MARK: - ImpactRepository
@@ -846,7 +958,7 @@ public final class FirebaseRepositoryContainer:
                 "description": description
             ])
             guard let dict = result.data as? [String: Any], let id = dict["id"] as? String else {
-                throw FoodLoopError.unexpected("ไม่สามารถส่งรายงานปัญหาได้")
+                throw FoodLoopError.unexpected(repoBilingual("ไม่สามารถส่งรายงานปัญหาได้", "Unable to submit your safety report."))
             }
             return SafetyReport(
                 id: id,

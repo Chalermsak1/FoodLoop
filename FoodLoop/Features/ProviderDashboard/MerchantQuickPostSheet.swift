@@ -1,4 +1,6 @@
+import PhotosUI
 import SwiftUI
+import UIKit
 
 // MARK: - 1-Tap "Repeat Yesterday" & Surprise Bag ("ถุงสุ่มอาหารดี") Quick-Post Sheet
 
@@ -32,6 +34,9 @@ public struct MerchantQuickPostSheet: View {
     @State private var storageAttested: Bool = true
     @State private var publishingTemplateId: String?
     @State private var errorMessage: String?
+    @State private var selectedPhotoItem: PhotosPickerItem?
+    @State private var pickedPhotoImage: UIImage?
+    @State private var pickedPhotoJPEGData: Data?
 
     private let durationMinutesChoices: [Int] = [60, 120, 180]
 
@@ -191,6 +196,9 @@ public struct MerchantQuickPostSheet: View {
                     .padding(14)
                     .foodLoopCard()
 
+                    // Optional 1-Tap Fresh Photo Picker (Boosts diner trust & uploads straight to Storage)
+                    quickPhotoUploadCard
+
                     if let errorMessage {
                         HStack(spacing: 8) {
                             Image(systemName: "exclamationmark.triangle.fill")
@@ -234,7 +242,102 @@ public struct MerchantQuickPostSheet: View {
                     Button(FL.t("ปิด", "Close")) { dismiss() }
                 }
             }
+            .onChange(of: selectedPhotoItem) { _, newItem in
+                guard let newItem else { return }
+                Task {
+                    if let rawData = try? await newItem.loadTransferable(type: Data.self),
+                       let uiImage = UIImage(data: rawData)
+                    {
+                        let jpeg = uiImage.jpegData(compressionQuality: 0.78) ?? rawData
+                        await MainActor.run {
+                            withAnimation(FoodLoopSpring.snappy) {
+                                pickedPhotoImage = uiImage
+                                pickedPhotoJPEGData = jpeg
+                            }
+                            FoodLoopHaptics.successBurst()
+                        }
+                    }
+                }
+            }
         }
+    }
+
+    private var quickPhotoUploadCard: some View {
+        HStack(spacing: 12) {
+            if let pickedPhotoImage {
+                Image(uiImage: pickedPhotoImage)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: 56, height: 56)
+                    .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 13, style: .continuous)
+                            .stroke(FoodLoopColors.leaf.opacity(0.65), lineWidth: 1.5)
+                    )
+            } else {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 13, style: .continuous)
+                        .fill(FoodLoopColors.mint)
+                        .frame(width: 56, height: 56)
+                    Image(systemName: "camera.fill")
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(FoodLoopColors.forest)
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 2.5) {
+                Text(
+                    pickedPhotoImage != nil
+                        ? FL.t("แนบรูปอาหารสดวันนี้แล้ว ✓", "Today's Fresh Dish Photo Attached ✓")
+                        : FL.t("แนบรูปอาหารจริง (ไม่บังคับ)", "Attach Real Dish Photo (Optional)")
+                )
+                .font(.caption.weight(.bold))
+                .foregroundStyle(FoodLoopColors.inkPrimary)
+
+                Text(
+                    pickedPhotoImage != nil
+                        ? FL.t("รูปนี้จะถูกอัปโหลดทันทีเมื่อกด \"ลงทันที\"", "Uploads automatically when you tap Post Now")
+                        : FL.t("ภาพอาหารจริงช่วยเพิ่มอัตราการจองได้ถึง 2 เท่า", "Real food photos double diner booking conversion")
+                )
+                .font(.caption2)
+                .foregroundStyle(FoodLoopColors.inkSecondary)
+                .lineLimit(2)
+            }
+
+            Spacer(minLength: 4)
+
+            if pickedPhotoImage != nil {
+                Button {
+                    FoodLoopHaptics.lightTap()
+                    withAnimation(FoodLoopSpring.snappy) {
+                        selectedPhotoItem = nil
+                        pickedPhotoImage = nil
+                        pickedPhotoJPEGData = nil
+                    }
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.title3)
+                        .foregroundStyle(FoodLoopColors.mutedInk)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(FL.t("ลบรูปที่แนบ", "Remove attached photo"))
+            } else {
+                let addPhotoLabel = FL.t("เลือกรูป", "Add Photo")
+                PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
+                    Text(addPhotoLabel)
+                        .font(.caption2.weight(.heavy))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 7)
+                        .background(FoodLoopColors.forest)
+                        .clipShape(Capsule())
+                        .fixedSize()
+                }
+                .accessibilityLabel(FL.t("เลือกรูปอาหารจริงจากคลังภาพ", "Choose a real dish photo from library"))
+            }
+        }
+        .padding(12)
+        .foodLoopCard()
     }
 
     private func quantityFor(_ template: MerchantListingTemplate) -> Int {
@@ -376,6 +479,7 @@ public struct MerchantQuickPostSheet: View {
                             .frame(width: 28, height: 28)
                     }
                     .disabled(qty <= 1)
+                    .accessibilityLabel(FL.t("ลดจำนวนชุด", "Decrease quantity"))
 
                     Text(FL.t("\(qty) ชุด", qty == 1 ? "1 set" : "\(qty) sets"))
                         .font(.caption.weight(.bold).monospacedDigit())
@@ -394,6 +498,7 @@ public struct MerchantQuickPostSheet: View {
                             .frame(width: 28, height: 28)
                     }
                     .disabled(qty >= PilotPolicy.maxUnitsPerListing)
+                    .accessibilityLabel(FL.t("เพิ่มจำนวนชุด", "Increase quantity"))
                 }
                 .padding(.horizontal, 6)
                 .padding(.vertical, 4)
@@ -442,6 +547,7 @@ public struct MerchantQuickPostSheet: View {
                 }
                 .buttonStyle(TactilePressButtonStyle(pressedScale: 0.96, enableHaptic: false))
                 .disabled(!storageAttested || publishingTemplateId != nil)
+                .accessibilityLabel(FL.t("ลงรายการ \(localizedTemplateTitle(template)) จำนวน \(qty) ชุดทันที", "Post \(qty) sets of \(localizedTemplateTitle(template)) now"))
             }
         }
         .padding(14)
@@ -461,8 +567,16 @@ public struct MerchantQuickPostSheet: View {
         defer { publishingTemplateId = nil }
 
         do {
+            var templateToPublish = template
+            if let jpegData = pickedPhotoJPEGData {
+                let uploadedURL = try await session.dependencies.listingRepository.uploadListingPhoto(
+                    ownerUid: provider.ownerUid,
+                    jpegData: jpegData
+                )
+                templateToPublish.imagePath = uploadedURL
+            }
             let published = try await workspaceVM.quickPublishFromTemplate(
-                template,
+                templateToPublish,
                 providerId: provider.id,
                 quantity: quantity,
                 pickupWindowMinutes: pickupWindowMinutes,

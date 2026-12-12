@@ -195,6 +195,21 @@ public struct SeekerListingCard: View {
             x: 0,
             y: 6
         )
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(accessibleCardSummary)
+        .accessibilityHint(FL.t("แตะเพื่อดูรายละเอียดและจองอาหาร", "Double tap to view details and reserve"))
+    }
+
+    private var accessibleCardSummary: String {
+        let title = FL.listingTitle(listing.title)
+        let store = FL.providerName(listing.providerName)
+        let price = listing.priceMode == .free
+            ? FL.t("แจกฟรี", "Free")
+            : THBFormatter.format(satang: listing.offerPriceSatang)
+        return FL.t(
+            "\(title) จาก \(store), \(price), เหลือ \(listing.availableQuantity) ชุด",
+            "\(title) from \(store), \(price), \(listing.availableQuantity) remaining"
+        )
     }
 
     @ViewBuilder

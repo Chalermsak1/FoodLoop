@@ -486,14 +486,14 @@ public struct DiscoverCouponAndPromoStrip: View {
                 }
 
                 Text(coupon.valueLabel)
-                    .font(.system(size: 15.5, weight: .black, design: .rounded))
+                    .flScaledFont(size: 15.5, weight: .black, design: .rounded, maxSize: 19)
                     .foregroundStyle(.white)
                     .lineLimit(1)
                     .minimumScaleFactor(0.72)
                     .shadow(color: Color.black.opacity(0.18), radius: 2, y: 1)
 
                 Text(coupon.code)
-                    .font(.system(size: 8.5, weight: .heavy, design: .monospaced))
+                    .flScaledFont(size: 8.5, weight: .heavy, design: .monospaced, maxSize: 11)
                     .foregroundStyle(.white)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
@@ -564,13 +564,13 @@ public struct DiscoverCouponAndPromoStrip: View {
                 }
 
                 Text(coupon.title)
-                    .font(.system(size: 12, weight: .heavy))
+                    .flScaledFont(size: 12, weight: .heavy, maxSize: 15)
                     .foregroundStyle(FoodLoopColors.inkPrimary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.84)
 
                 Text(coupon.condition)
-                    .font(.system(size: 10, weight: .semibold))
+                    .flScaledFont(size: 10, weight: .semibold, maxSize: 13)
                     .foregroundStyle(FoodLoopColors.inkSecondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.84)
@@ -701,6 +701,13 @@ public struct DiscoverCouponAndPromoStrip: View {
             )
         )
         .shadow(color: accent.opacity(0.14), radius: 8, y: 3)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(
+            FL.t(
+                "คูปอง \(coupon.valueLabel) รหัส \(coupon.code) \(coupon.title) \(coupon.condition)",
+                "Voucher \(coupon.valueLabel), code \(coupon.code), \(coupon.title), \(coupon.condition)"
+            )
+        )
     }
 
     private func quickPromoChip(
@@ -744,6 +751,8 @@ public struct DiscoverCouponAndPromoStrip: View {
             .shadow(color: gradTop.opacity(0.08), radius: 4, y: 1.5)
         }
         .buttonStyle(TactilePressButtonStyle(pressedScale: 0.94, enableHaptic: false))
+        .accessibilityLabel(title)
+        .accessibilityHint(FL.t("แตะเพื่อกรองโปรโมชันหมวดนี้", "Double tap to filter offers"))
     }
 
     private func showInlineFeedback(_ text: String) {
@@ -1187,7 +1196,7 @@ public struct FoodLoopCouponVaultContentView: View {
                 }
 
                 Text(coupon.valueLabel)
-                    .font(.system(size: 16.5, weight: .black, design: .rounded))
+                    .flScaledFont(size: 16.5, weight: .black, design: .rounded, maxSize: 20)
                     .foregroundStyle(.white)
                     .lineLimit(1)
                     .minimumScaleFactor(0.74)
@@ -1223,6 +1232,7 @@ public struct FoodLoopCouponVaultContentView: View {
                     .minimumScaleFactor(0.72)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(FL.t("คัดลอกโค้ดส่วนลด \(coupon.code)", "Copy voucher code \(coupon.code)"))
             }
             .padding(.horizontal, 6)
             .frame(width: stubWidth)
@@ -1404,6 +1414,13 @@ public struct FoodLoopCouponVaultContentView: View {
             )
         )
         .shadow(color: accent.opacity(0.13), radius: 8, y: 3)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(
+            FL.t(
+                "คูปอง \(coupon.valueLabel) รหัส \(coupon.code) \(coupon.title) \(coupon.condition)",
+                "Voucher \(coupon.valueLabel), code \(coupon.code), \(coupon.title), \(coupon.condition)"
+            )
+        )
     }
 
     private func redeemTypedCode() {

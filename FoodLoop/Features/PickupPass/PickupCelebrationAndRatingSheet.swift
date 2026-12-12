@@ -8,6 +8,7 @@ public struct PickupCelebrationAndRatingSheet: View {
 
     let reservation: Reservation
     let seekerName: String
+    let reservationRepository: (any ReservationRepository)?
     var onRated: ((StorePickupRating) -> Void)? = nil
 
     @State private var engagement = DinerEngagementStore.shared
@@ -21,10 +22,12 @@ public struct PickupCelebrationAndRatingSheet: View {
     public init(
         reservation: Reservation,
         seekerName: String = "FoodLoop Member",
+        reservationRepository: (any ReservationRepository)? = nil,
         onRated: ((StorePickupRating) -> Void)? = nil
     ) {
         self.reservation = reservation
         self.seekerName = seekerName
+        self.reservationRepository = reservationRepository
         self.onRated = onRated
         if let existing = DinerEngagementStore.shared.rating(forReservationId: reservation.id) {
             _selectedStars = State(initialValue: existing.stars)
@@ -311,6 +314,18 @@ public struct PickupCelebrationAndRatingSheet: View {
                     stars: selectedStars,
                     tags: Array(selectedTags)
                 )
+                if let repo = reservationRepository {
+                    let resId = reservation.id
+                    let stars = selectedStars
+                    let tagKeys = selectedTags.map(\.rawValue)
+                    Task {
+                        try? await repo.submitPickupRating(
+                            reservationId: resId,
+                            stars: stars,
+                            tags: tagKeys
+                        )
+                    }
+                }
                 if firstSubmission {
                     rewards.recordRescueImpact(
                         savedSatang: max(0, reservation.amountDueSatang),

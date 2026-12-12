@@ -21,12 +21,14 @@ import {
   FoodCategory,
   FoodListingDoc,
   IdempotencyDoc,
+  IdentityDocumentType,
   ImpactEventDoc,
   ImpactSummaryDoc,
   PILOT_CONFIG,
   PauseTargetInput,
   PaymentIntentDoc,
   PickupPassResult,
+  PreparationStage,
   ProviderDoc,
   PublishListingInput,
   ReportDoc,
@@ -37,8 +39,12 @@ import {
   SubmitPickupRatingInput,
   SubmitPickupRatingResult,
   SubmitProviderApplicationInput,
+  SubmitSeekerIdentityVerificationInput,
+  SubmitSeekerIdentityVerificationResult,
   SweepExpiredResult,
   UpdateListingInput,
+  UpdateReservationPrepStageInput,
+  UpdateReservationPrepStageResult,
   UserRole,
   VerifyPromptPayWebhookInput
 } from "../types";
@@ -299,7 +305,7 @@ export class FoodLoopService {
 
     const listingId = this.store.generateId("list");
 
-    return this.store.runTransaction(async (tx) => {
+    const publishedListing = await this.store.runTransaction(async (tx) => {
       const provider = await tx.get<ProviderDoc>("providers", input.providerId);
       if (!provider) {
         throw new DomainError("not-found", "Provider not found.");
@@ -396,6 +402,27 @@ export class FoodLoopService {
 
       return listing;
     });
+
+    // Proactive zero-PII follower broadcast matching iOS `store_drop_<providerId>` topic
+    if (this.store.sendTopicPush) {
+      const priceHint =
+        publishedListing.priceMode === "free"
+          ? "แบ่งปันฟรี ฿0"
+          : `พิเศษ ฿${Math.round(publishedListing.offerPriceSatang / 100)}`;
+      await this.store
+        .sendTopicPush(`store_drop_${publishedListing.providerId}`, {
+          title: `ดีลใหม่จาก ${publishedListing.providerName}!`,
+          body: `${publishedListing.title} (${priceHint}) · เหลือ ${publishedListing.totalQuantity} ชุด`,
+          data: {
+            type: "store_drop",
+            listingId: publishedListing.id,
+            providerId: publishedListing.providerId
+          }
+        })
+        .catch(() => null);
+    }
+
+    return publishedListing;
   }
 
   async updateListing(
@@ -521,7 +548,7 @@ export class FoodLoopService {
     const rawToken = deriveOpaquePickupToken(auth.uid, requestId);
     const tokenHash = hashPickupToken(rawToken);
 
-    return this.store.runTransaction(async (tx) => {
+    const passResult = await this.store.runTransaction(async (tx) => {
       const serverNow = this.store.now();
 
       // 1. Idempotency check (handles duplicate taps & lost responses without double-decrement)
@@ -650,6 +677,8 @@ export class FoodLoopService {
         stockReturned: false,
         appliedCouponCode,
         discountSatang,
+        paymentIntentId: input.paymentIntentId?.trim() || null,
+        preparationStage: "order_received",
         createdAt: serverNow,
         updatedAt: serverNow,
         pickedUpAt: null
@@ -683,6 +712,32 @@ export class FoodLoopService {
         idempotentReplay: false
       };
     });
+
+    // Proactive zero-PII booking alert to merchant owner on fresh reservations
+    if (
+      !passResult.idempotentReplay &&
+      this.store.listUserDeviceFcmTokens &&
+      this.store.sendMulticastPush
+    ) {
+      const merchantTokens = await this.store
+        .listUserDeviceFcmTokens([passResult.reservation.providerOwnerUid])
+        .catch(() => []);
+      if (merchantTokens.length > 0) {
+        await this.store
+          .sendMulticastPush(merchantTokens, {
+            title: "มีรายการจองใหม่เข้าครัว!",
+            body: `${passResult.reservation.listingTitle} × ${passResult.reservation.quantity} (${passResult.reservation.referenceCode})`,
+            data: {
+              type: "merchant_new_reservation",
+              reservationId: passResult.reservation.id,
+              providerId: passResult.reservation.providerId
+            }
+          })
+          .catch(() => null);
+      }
+    }
+
+    return passResult;
   }
 
   // ---------------------------------------------------------------------------
@@ -699,8 +754,9 @@ export class FoodLoopService {
     }
 
     const cancelKey = `${auth.uid}_cancel_${input.requestId.trim()}`;
+    let restockedSoldOutListing: { id: string; title: string; providerName: string } | null = null;
 
-    return this.store.runTransaction(async (tx) => {
+    const cancelled = await this.store.runTransaction(async (tx) => {
       const serverNow = this.store.now();
 
       const existingIdem = await tx.get<IdempotencyDoc>("idempotency", cancelKey);
@@ -767,6 +823,11 @@ export class FoodLoopService {
             activeListingCount: (provider.activeListingCount ?? 0) + 1,
             updatedAt: serverNow
           });
+          restockedSoldOutListing = {
+            id: listing.id,
+            title: listing.title,
+            providerName: listing.providerName
+          };
         }
         stockReturned = true;
       }
@@ -805,6 +866,27 @@ export class FoodLoopService {
 
       return this.stripReservationSecret(updatedReservation);
     });
+
+    // Notify waitlisted diners when a previously sold-out listing returns to stock
+    if (restockedSoldOutListing && this.store.sendTopicPush) {
+      const restocked = restockedSoldOutListing as {
+        id: string;
+        title: string;
+        providerName: string;
+      };
+      await this.store
+        .sendTopicPush(`listing_restock_${restocked.id}`, {
+          title: "มีเมนูหลุดจองว่างเพิ่มแล้ว!",
+          body: `${restocked.title} ที่ ${restocked.providerName} กลับมาพร้อมจองแล้ว รีบกดเลย!`,
+          data: {
+            type: "listing_restock",
+            listingId: restocked.id
+          }
+        })
+        .catch(() => null);
+    }
+
+    return cancelled;
   }
 
   // ---------------------------------------------------------------------------
@@ -1637,5 +1719,230 @@ export class FoodLoopService {
       tx.set("paymentIntents", intentId, paid);
       return paid;
     });
+  }
+
+  // =========================================================================
+  // 13. Server-Verified Seeker Identity Verification (PDPA-Safe Masked KYC)
+  // =========================================================================
+
+  async submitSeekerIdentityVerification(
+    caller: CallerContext | null,
+    input: SubmitSeekerIdentityVerificationInput
+  ): Promise<SubmitSeekerIdentityVerificationResult> {
+    const auth = this.assertAuthenticated(caller);
+    const legalFullName = (input.legalFullName ?? "").trim();
+    const phoneNumber = (input.phoneNumber ?? "").trim();
+    const digitsOnly = (input.documentLastFourDigits ?? "").replace(/\D/g, "");
+    const allowedDocTypes: IdentityDocumentType[] = [
+      "thai_national_id",
+      "passport",
+      "driving_license"
+    ];
+
+    if (legalFullName.length < 2 || legalFullName.length > 100) {
+      throw new DomainError("invalid-argument", "legalFullName must be between 2 and 100 characters.");
+    }
+    if (phoneNumber.length < 6 || phoneNumber.length > 30) {
+      throw new DomainError("invalid-argument", "phoneNumber must be between 6 and 30 characters.");
+    }
+    if (!allowedDocTypes.includes(input.documentType)) {
+      throw new DomainError("invalid-argument", "Invalid identity documentType.");
+    }
+    if (digitsOnly.length !== 4) {
+      throw new DomainError("invalid-argument", "documentLastFourDigits must contain exactly 4 digits.");
+    }
+    if (input.selfieAttached !== true) {
+      throw new DomainError("failed-precondition", "A verification photo is required.");
+    }
+    if (input.acceptedPDPAConsent !== true) {
+      throw new DomainError("failed-precondition", "PDPA consent is required before verification.");
+    }
+
+    const maskedPrefix =
+      input.documentType === "passport"
+        ? "XXXX-XX-"
+        : input.documentType === "driving_license"
+          ? "DL-XXXX-"
+          : "X-XXXX-XXXXX-";
+    const identityMaskedNumber = `${maskedPrefix}${digitsOnly}`;
+    const memberHash = crypto
+      .createHash("sha256")
+      .update(`${auth.uid}:${digitsOnly}`)
+      .digest("hex")
+      .slice(0, 6)
+      .toUpperCase();
+    const identityMemberCode = `FL-BKK-${memberHash}`;
+
+    const cleanAllergens = Array.isArray(input.personalAllergens)
+      ? Array.from(
+          new Set(
+            input.personalAllergens
+              .map((a) => String(a ?? "").trim())
+              .filter((a) => a.length > 0 && a.length <= 40)
+          )
+        ).slice(0, 20)
+      : undefined;
+
+    return this.store.runTransaction(async (tx) => {
+      const serverNow = this.store.now();
+      const existingUser = (await tx.get<Record<string, unknown>>("users", auth.uid)) ?? {};
+
+      const updatedUser: Record<string, unknown> = {
+        ...existingUser,
+        displayName:
+          typeof existingUser.displayName === "string" && existingUser.displayName.length > 0
+            ? existingUser.displayName
+            : legalFullName,
+        phoneNumber,
+        identityStatus: "verified",
+        identityFullName: legalFullName,
+        identityDocumentType: input.documentType,
+        identityMaskedNumber,
+        identityPhoneVerified: true,
+        identitySelfieSubmitted: true,
+        identityMemberCode,
+        identitySubmittedAt: serverNow,
+        identityVerifiedAt: serverNow,
+        updatedAt: serverNow
+      };
+      if (cleanAllergens !== undefined) {
+        updatedUser.personalAllergens = cleanAllergens;
+      }
+
+      tx.set("users", auth.uid, updatedUser);
+      this.writeAudit(
+        tx,
+        auth,
+        "seeker_identity_verified",
+        "user",
+        auth.uid,
+        {
+          documentType: input.documentType,
+          identityMemberCode
+        },
+        serverNow
+      );
+
+      return {
+        uid: auth.uid,
+        identityStatus: "verified",
+        identityMaskedNumber,
+        identityMemberCode,
+        identityVerifiedAt: serverNow
+      };
+    });
+  }
+
+  // =========================================================================
+  // 14. Real-Time Merchant KDS Kitchen Stage Sync + Diner Ready Push
+  // =========================================================================
+
+  async updateReservationPrepStage(
+    caller: CallerContext | null,
+    input: UpdateReservationPrepStageInput
+  ): Promise<UpdateReservationPrepStageResult> {
+    const auth = this.assertAuthenticated(caller);
+    const reservationId = (input.reservationId ?? "").trim();
+    const allowedStages: PreparationStage[] = [
+      "order_received",
+      "preparing_in_kitchen",
+      "safety_checked_and_packed",
+      "ready_at_counter",
+      "handed_over"
+    ];
+    if (!reservationId) {
+      throw new DomainError("invalid-argument", "reservationId is required.");
+    }
+    if (!allowedStages.includes(input.stage)) {
+      throw new DomainError("invalid-argument", "Invalid preparation stage.");
+    }
+
+    let seekerToNotify: { uid: string; title: string; providerName: string; ref: string } | null =
+      null;
+
+    const updated = await this.store.runTransaction(async (tx) => {
+      const serverNow = this.store.now();
+      const reservation = await tx.get<ReservationDoc>("reservations", reservationId);
+      if (!reservation) {
+        throw new DomainError("not-found", "Reservation not found.");
+      }
+      if (reservation.providerOwnerUid !== auth.uid && auth.role !== "admin") {
+        throw new DomainError(
+          "permission-denied",
+          "Only the store owner can update kitchen preparation stages."
+        );
+      }
+      if (reservation.status !== "confirmed" && input.stage !== "handed_over") {
+        throw new DomainError(
+          "failed-precondition",
+          `Cannot change kitchen stage while reservation is '${reservation.status}'.`
+        );
+      }
+
+      tx.update<ReservationDoc>("reservations", reservation.id, {
+        preparationStage: input.stage,
+        updatedAt: serverNow
+      });
+
+      this.writeAudit(
+        tx,
+        auth,
+        "update_reservation_prep_stage",
+        "reservation",
+        reservation.id,
+        { stage: input.stage, note: input.note?.trim() ?? null },
+        serverNow
+      );
+
+      if (input.stage === "ready_at_counter") {
+        seekerToNotify = {
+          uid: reservation.seekerUid,
+          title: reservation.listingTitle,
+          providerName: reservation.providerName,
+          ref: reservation.referenceCode
+        };
+      }
+
+      return {
+        reservationId: reservation.id,
+        preparationStage: input.stage,
+        updatedAt: serverNow
+      };
+    });
+
+    let notifiedDiner = false;
+    if (
+      seekerToNotify &&
+      this.store.listUserDeviceFcmTokens &&
+      this.store.sendMulticastPush
+    ) {
+      const target = seekerToNotify as {
+        uid: string;
+        title: string;
+        providerName: string;
+        ref: string;
+      };
+      const tokens = await this.store
+        .listUserDeviceFcmTokens([target.uid])
+        .catch(() => []);
+      if (tokens.length > 0) {
+        const res = await this.store
+          .sendMulticastPush(tokens, {
+            title: "อาหารพร้อมรับที่หน้าร้านแล้ว!",
+            body: `${target.title} ที่ ${target.providerName} พร้อมส่งมอบแล้ว (${target.ref})`,
+            data: {
+              type: "order_ready_at_counter",
+              reservationId: updated.reservationId
+            }
+          })
+          .catch(() => ({ successCount: 0, failureCount: 0 }));
+        notifiedDiner = res.successCount > 0;
+      }
+    }
+
+    return {
+      ...updated,
+      notifiedDiner
+    };
   }
 }

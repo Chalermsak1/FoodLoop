@@ -214,4 +214,125 @@ describe("FoodLoop Production Hardening: Server Coupons, Verified Ratings & Prom
     assert.equal(paid.gatewaySlipRef, "SLIP-2026-9988");
     assert.ok(paid.paidAt);
   });
+
+  it("verifies seeker identity with PDPA-masked document digits and rejects incomplete payloads", async () => {
+    const store = new InMemoryTransactionalStore();
+    const service = new FoodLoopService(store);
+    const seeker = { uid: "seeker_kyc_1", role: "seeker" as const };
+
+    await assert.rejects(
+      () =>
+        service.submitSeekerIdentityVerification(seeker, {
+          legalFullName: "Ploy Srisuk",
+          phoneNumber: "0812345678",
+          documentType: "thai_national_id",
+          documentLastFourDigits: "1234",
+          selfieAttached: false,
+          acceptedPDPAConsent: true
+        }),
+      /verification photo/i
+    );
+
+    const verified = await service.submitSeekerIdentityVerification(seeker, {
+      legalFullName: "Ploy Srisuk",
+      phoneNumber: "0812345678",
+      documentType: "thai_national_id",
+      documentLastFourDigits: "9042",
+      selfieAttached: true,
+      acceptedPDPAConsent: true,
+      personalAllergens: ["peanuts", "shellfish"]
+    });
+
+    assert.equal(verified.identityStatus, "verified");
+    assert.equal(verified.identityMaskedNumber, "X-XXXX-XXXXX-9042");
+    assert.match(verified.identityMemberCode, /^FL-BKK-[A-F0-9]{6}$/);
+    assert.ok(verified.identityVerifiedAt > 0);
+  });
+
+  it("syncs KDS kitchen stages with merchant authorization and dispatches proactive FCM pushes", async () => {
+    const store = new InMemoryTransactionalStore();
+    setupApprovedBakery(store);
+    store.userDevices.set("owner_bake_1", ["fcm_token_merchant_owner_123456"]);
+    store.userDevices.set("seeker_kds_1", ["fcm_token_diner_device_987654"]);
+    const service = new FoodLoopService(store);
+    const merchant = { uid: "owner_bake_1", role: "provider" as const, providerId: "prov_samyan_bake" };
+    const seeker = { uid: "seeker_kds_1", role: "seeker" as const };
+
+    // 1. Publishing a new listing broadcasts zero-PII store drop to followers (`store_drop_<providerId>`)
+    const now = store.now();
+    const newListing = await service.publishListing(merchant, {
+      providerId: "prov_samyan_bake",
+      title: "Matcha Croissant Duo",
+      description: "Freshly baked today",
+      category: "bakery",
+      imagePaths: ["listings/owner_bake_1/croissant_1/photo.jpg"],
+      priceMode: "discounted",
+      originalPriceSatang: 14000,
+      offerPriceSatang: 7000,
+      totalQuantity: 1,
+      preparedAt: now - 30 * 60_000,
+      pickupStartAt: now + 30 * 60_000,
+      pickupEndAt: now + 150 * 60_000,
+      storageMethod: "ambient_sealed",
+      storageAttestation: true,
+      allergenDisclosure: ["gluten", "dairy"],
+      allergenUnknown: false
+    });
+    assert.ok(
+      store.sentTopicPushes.some((p) => p.topic === "store_drop_prov_samyan_bake"),
+      "Expected store_drop topic push on publishListing"
+    );
+
+    // 2. Booking the last 1 unit notifies the merchant owner via multicast FCM
+    const pass = await service.createReservation(seeker, {
+      listingId: newListing.id,
+      quantity: 1,
+      requestId: "req_kds_push_1"
+    });
+    assert.ok(
+      store.sentPushes.some(
+        (p) =>
+          p.tokens.includes("fcm_token_merchant_owner_123456") &&
+          p.payload.data?.type === "merchant_new_reservation"
+      ),
+      "Expected merchant new reservation multicast push"
+    );
+
+    // 3. Unauthorized seeker cannot update KDS stage
+    await assert.rejects(
+      () =>
+        service.updateReservationPrepStage(seeker, {
+          reservationId: pass.reservation.id,
+          stage: "ready_at_counter"
+        }),
+      /Only the store owner/i
+    );
+
+    // 4. Merchant marks order ready_at_counter -> updates doc & notifies diner via FCM
+    const stageRes = await service.updateReservationPrepStage(merchant, {
+      reservationId: pass.reservation.id,
+      stage: "ready_at_counter"
+    });
+    assert.equal(stageRes.preparationStage, "ready_at_counter");
+    assert.equal(stageRes.notifiedDiner, true);
+    assert.ok(
+      store.sentPushes.some(
+        (p) =>
+          p.tokens.includes("fcm_token_diner_device_987654") &&
+          p.payload.data?.type === "order_ready_at_counter"
+      ),
+      "Expected diner ready_at_counter multicast push"
+    );
+
+    // 5. Cancelling before pickupStartAt returns sold-out stock & broadcasts listing_restock topic push
+    await service.cancelReservation(seeker, {
+      reservationId: pass.reservation.id,
+      reason: "Plans changed",
+      requestId: "req_cancel_restock_1"
+    });
+    assert.ok(
+      store.sentTopicPushes.some((p) => p.topic === `listing_restock_${newListing.id}`),
+      "Expected listing_restock topic push when sold-out listing returns to stock"
+    );
+  });
 });

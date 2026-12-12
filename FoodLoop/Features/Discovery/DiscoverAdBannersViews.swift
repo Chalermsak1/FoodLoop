@@ -207,6 +207,9 @@ public struct DiscoverPromoTickerBanner: View {
             .shadow(color: Color(hex: 0xFF8A1F).opacity(0.10), radius: 6, y: 2)
         }
         .buttonStyle(TactilePressButtonStyle(pressedScale: 0.98, enableHaptic: false))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(FL.t(currentItem.tagTh, currentItem.tagEn)): \(FL.t(currentItem.textTh, currentItem.textEn))")
+        .accessibilityHint(FL.t("แตะเพื่อดูโปรโมชันนี้", "Double tap to open this promotion"))
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
             while !Task.isCancelled {
@@ -379,10 +382,10 @@ public struct DiscoverVisualPromoBentoGrid: View {
                     .shadow(color: Color(hex: 0xB82500).opacity(0.24), radius: 4, y: 2)
 
                     Text(FL.t("ลดครึ่งราคา", "50% Off"))
-                        .font(.system(size: 22, weight: .black, design: .rounded))
+                        .flScaledFont(size: 22, weight: .black, design: .rounded, maxSize: 27)
                         .foregroundStyle(.white)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.82)
+                        .minimumScaleFactor(0.80)
                         .shadow(color: Color(hex: 0xA82000).opacity(0.45), radius: 3.5, y: 1.5)
 
                     Text(FL.t("ข้าวร้อน & เบนโตะก่อนปิด", "Hot plates before close"))
@@ -426,6 +429,9 @@ public struct DiscoverVisualPromoBentoGrid: View {
             .shadow(color: Color(hex: 0xFF5722).opacity(0.28), radius: 12, y: 5)
         }
         .buttonStyle(TactilePressButtonStyle(pressedScale: 0.96, enableHaptic: false))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(FL.t("รอบเย็น 19:00 ลดครึ่งราคา ข้าวร้อนและเบนโตะก่อนปิดร้าน", "7 PM Drop, 50% off hot plates before close"))
+        .accessibilityHint(FL.t("แตะเพื่อดูดีลลดครึ่งราคา", "Double tap to explore flash deals"))
     }
 
     private func brightStudioTile(
@@ -526,6 +532,9 @@ public struct DiscoverVisualPromoBentoGrid: View {
             .shadow(color: glowShadowColor.opacity(0.28), radius: 10, y: 4)
         }
         .buttonStyle(TactilePressButtonStyle(pressedScale: 0.96, enableHaptic: false))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(badgeText), \(title), \(subtitle)")
+        .accessibilityHint(FL.t("แตะเพื่อกรองเมนูหมวดนี้", "Double tap to filter this offer"))
     }
 
     private var byocWideFeatureCard: some View {
@@ -615,6 +624,9 @@ public struct DiscoverVisualPromoBentoGrid: View {
             .shadow(color: Color(hex: 0x00B87C).opacity(0.28), radius: 11, y: 4)
         }
         .buttonStyle(TactilePressButtonStyle(pressedScale: 0.97, enableHaptic: false))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(FL.t("พกกล่องมาเอง ลดเพิ่ม 10 บาท ใช้โค้ด BYOC10", "Bring your own container for an extra 10 baht off with code BYOC10"))
+        .accessibilityHint(FL.t("แตะเพื่อเปิดกระเป๋าคูปองและเก็บโค้ด", "Double tap to open coupon wallet and claim"))
     }
 }
 
@@ -711,7 +723,7 @@ public struct DiscoverSponsoredPartnerAdsStrip: View {
                     }
 
                     Text(ad.headline)
-                        .font(.system(size: 15.5, weight: .black))
+                        .flScaledFont(size: 15.5, weight: .black, maxSize: 19)
                         .foregroundStyle(.white)
                         .lineSpacing(1.5)
                         .lineLimit(2)
@@ -719,7 +731,7 @@ public struct DiscoverSponsoredPartnerAdsStrip: View {
                         .shadow(color: Color.black.opacity(0.22), radius: 3, y: 1)
 
                     Text(ad.detail)
-                        .font(.system(size: 10.5, weight: .bold))
+                        .flScaledFont(size: 10.5, weight: .bold, maxSize: 13.5)
                         .foregroundStyle(Color.white.opacity(0.95))
                         .lineLimit(1)
                         .shadow(color: Color.black.opacity(0.16), radius: 2, y: 1)
@@ -751,6 +763,9 @@ public struct DiscoverSponsoredPartnerAdsStrip: View {
             .shadow(color: primary.opacity(0.28), radius: 12, y: 5)
         }
         .buttonStyle(TactilePressButtonStyle(pressedScale: 0.96, enableHaptic: false))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(ad.brand), \(ad.headline.replacingOccurrences(of: "\n", with: " ")), \(ad.detail)")
+        .accessibilityHint(ad.cta)
     }
 }
 
@@ -803,7 +818,7 @@ public struct DiscoverReferralAdBanner: View {
                     .shadow(color: Color(hex: 0x006647).opacity(0.20), radius: 3, y: 1)
 
                     Text(FL.t("ชวนเพื่อนมาอิ่มคุ้ม\nรับโค้ด ฿30 ทั้งคู่!", "Invite a Friend,\nBoth Get ฿30 Off!"))
-                        .font(.system(size: 17, weight: .black))
+                        .flScaledFont(size: 17, weight: .black, maxSize: 21)
                         .foregroundStyle(.white)
                         .lineSpacing(1.5)
                         .shadow(color: Color(hex: 0x006647).opacity(0.35), radius: 3, y: 1.5)
@@ -841,6 +856,9 @@ public struct DiscoverReferralAdBanner: View {
             .shadow(color: Color(hex: 0x00B87C).opacity(0.28), radius: 12, y: 5)
         }
         .buttonStyle(TactilePressButtonStyle(pressedScale: 0.97, enableHaptic: false))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(FL.t("ชวนเพื่อนมาอิ่มคุ้ม รับโค้ดลด 30 บาททั้งคู่ รหัส LOOPBKK30", "Invite a friend, both get 30 baht off with code LOOPBKK30"))
+        .accessibilityHint(FL.t("แตะเพื่อเปิดหน้าแชร์รหัสชวนเพื่อน", "Double tap to share your invite code"))
     }
 }
 
@@ -901,6 +919,9 @@ public struct DiscoverMerchantRecruitmentBanner: View {
             .shadow(color: FoodLoopColors.forestDeep.opacity(0.06), radius: 10, y: 4)
         }
         .buttonStyle(TactilePressButtonStyle(pressedScale: 0.98, enableHaptic: false))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(FL.t("สำหรับเจ้าของร้าน มีร้านอาหารหรือคาเฟ่ในกรุงเทพฯ ไหม เปลี่ยนของอร่อยก่อนปิดร้านเป็นรายได้เพิ่ม", "For cafés and kitchens: turn closing-hour extras into extra income"))
+        .accessibilityHint(FL.t("แตะเพื่อดูข้อมูลการเข้าร่วมเป็นร้านค้าพันธมิตร", "Double tap to learn about joining as a partner store"))
     }
 }
 

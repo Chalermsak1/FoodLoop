@@ -206,7 +206,7 @@ public struct ListingDetailView: View {
                     }
                     .padding(.horizontal, 14)
                     .padding(.vertical, 11)
-                    .background(Color(hex: 0xF7FAF8))
+                    .background(Color.adaptive(lightHex: 0xF7FAF8, darkHex: 0x16251C))
                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(FoodLoopColors.border.opacity(0.8), lineWidth: 1))
 
@@ -261,7 +261,7 @@ public struct ListingDetailView: View {
                 .padding(.horizontal, 20)
                 .padding(.top, 22)
                 .padding(.bottom, 28)
-                .background(Color.white)
+                .background(FoodLoopColors.surface)
                 .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
                 .offset(y: -26)
                 .opacity(sheetAppeared ? 1 : 0)
@@ -269,7 +269,7 @@ public struct ListingDetailView: View {
             }
         }
         .ignoresSafeArea(edges: .top)
-        .background(Color.white)
+        .background(FoodLoopColors.surface)
         .overlay(alignment: .top) {
             // Persistent floating top navigation controls above stretchy hero
             HStack(spacing: 10) {
@@ -281,9 +281,9 @@ public struct ListingDetailView: View {
                         .font(.headline.bold())
                         .foregroundStyle(FoodLoopColors.inkPrimary)
                         .frame(width: 40, height: 40)
-                        .background(Color.white.opacity(0.92))
+                        .background(FoodLoopColors.surface.opacity(0.92))
                         .clipShape(Circle())
-                        .shadow(color: .black.opacity(0.14), radius: 8, y: 3)
+                        .shadow(color: .black.opacity(0.16), radius: 8, y: 3)
                 }
                 .buttonStyle(TactilePressButtonStyle(pressedScale: 0.9, enableHaptic: false))
                 .accessibilityLabel(FL.t("ย้อนกลับ", "Back"))
@@ -577,7 +577,7 @@ public struct ListingDetailView: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
-        .background(Color(hex: 0xFAFBF9))
+        .background(Color.adaptive(lightHex: 0xFAFBF9, darkHex: 0x16251C))
         .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 15, style: .continuous)
@@ -688,7 +688,7 @@ public struct ListingDetailView: View {
                                 .padding(9)
                             }
                             .frame(width: 174, alignment: .leading)
-                            .background(Color.white)
+                            .background(FoodLoopColors.surface)
                             .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
                             .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).stroke(FoodLoopColors.border, lineWidth: 1))
                         }
@@ -753,7 +753,7 @@ public struct ListingDetailView: View {
             .buttonStyle(.plain)
             .accessibilityLabel(FL.t("เปิดแผนที่นำทางไปยังร้านค้า", "Open directions to store"))
         }
-        .background(Color(hex: 0xF7F9F7))
+        .background(Color.adaptive(lightHex: 0xF7F9F7, darkHex: 0x16251C))
         .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 15, style: .continuous)
@@ -903,7 +903,7 @@ public struct ListingDetailView: View {
                     Text(FL.t("พร้อมเพย์ · คืนเงินอัตโนมัติ", "PromptPay · Auto-refund"))
                         .flSingleLineMeta(size: 11.5, weight: .medium)
                 }
-                .foregroundStyle(Color(hex: 0x113566))
+                .foregroundStyle(Color.adaptive(lightHex: 0x113566, darkHex: 0x7CC5FF))
             }
         }
     }
@@ -1042,7 +1042,7 @@ public struct ListingDetailView: View {
                 }
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
-                .background(Color(hex: 0xF4F6F4))
+                .background(Color.adaptive(lightHex: 0xF4F6F4, darkHex: 0x16251C))
                 .clipShape(Capsule())
                 .overlay(Capsule().stroke(FoodLoopColors.border, lineWidth: 1))
                 .accessibilityElement(children: .contain)
@@ -1226,8 +1226,7 @@ public struct ListingDetailView: View {
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 12)
-        .background(Color.white.opacity(0.96))
-        .background(.ultraThinMaterial)
+        .background(FoodLoopColors.surface.opacity(0.97))
         .overlay(alignment: .top) { Divider() }
     }
 

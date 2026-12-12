@@ -227,6 +227,13 @@ public struct DiscoverView: View {
                 await viewModel.loadProviders(cityId: viewModel.filter.cityId)
                 cityImpactSummary = (try? await session.dependencies.impactRepository.fetchCityImpact(cityId: viewModel.filter.cityId)) ?? .empty
                 #if DEBUG
+                if ProcessInfo.processInfo.arguments.contains(where: {
+                    ["--preview-promptpay", "--preview-allergen-detail", "--preview-listing-detail", "--preview-restaurant-menu"].contains($0)
+                }) {
+                    for _ in 0..<25 where viewModel.allCityListings.isEmpty {
+                        try? await Task.sleep(for: .milliseconds(150))
+                    }
+                }
                 if ProcessInfo.processInfo.arguments.contains("--preview-districts") && !showDistrictPicker {
                     try? await Task.sleep(for: .milliseconds(300))
                     showDistrictPicker = true
@@ -1316,7 +1323,7 @@ public struct DiscoverView: View {
                     Text("QR")
                 }
                 .font(.caption.bold())
-                .foregroundStyle(FoodLoopColors.forest)
+                .foregroundStyle(Color(hex: 0x0B3D22))
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
                 .background(Color.white)

@@ -182,7 +182,8 @@ public struct MyReservationsView: View {
             .sheet(item: $celebrationTarget) { res in
                 PickupCelebrationAndRatingSheet(
                     reservation: res,
-                    seekerName: session.currentUser.map { FL.userDisplayName($0.displayName) } ?? FL.t("สมาชิก FoodLoop", "FoodLoop Member")
+                    seekerName: session.currentUser.map { FL.userDisplayName($0.displayName) } ?? FL.t("สมาชิก FoodLoop", "FoodLoop Member"),
+                    reservationRepository: session.dependencies.reservationRepository
                 )
             }
             .navigationDestination(item: $selectedPass) { pass in

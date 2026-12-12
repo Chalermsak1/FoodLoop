@@ -91,13 +91,72 @@ public protocol ListingRepository: Sendable {
     func updateListing(id: String, totalQuantity: Int?, status: ListingStatus?, reason: String?) async throws -> FoodListing
 }
 
+public struct ServerPromptPayIntent: Sendable, Equatable {
+    public let id: String
+    public let referenceCode: String
+    public let payableAmountSatang: Int
+    public let discountSatang: Int
+    public let appliedCouponCode: String?
+    public let expiresAt: Date
+
+    public init(
+        id: String,
+        referenceCode: String,
+        payableAmountSatang: Int,
+        discountSatang: Int,
+        appliedCouponCode: String?,
+        expiresAt: Date
+    ) {
+        self.id = id
+        self.referenceCode = referenceCode
+        self.payableAmountSatang = payableAmountSatang
+        self.discountSatang = discountSatang
+        self.appliedCouponCode = appliedCouponCode
+        self.expiresAt = expiresAt
+    }
+}
+
 public protocol ReservationRepository: Sendable {
     func createReservation(listingId: String, quantity: Int, requestId: String) async throws -> PickupPass
+    func createReservation(
+        listingId: String,
+        quantity: Int,
+        requestId: String,
+        couponCode: String?,
+        paymentIntentId: String?
+    ) async throws -> PickupPass
     func cancelReservation(id: String, reason: String, requestId: String) async throws -> Reservation
     func observeMyReservations(seekerUid: String) -> AsyncThrowingStream<[Reservation], Error>
     func observeProviderReservations(ownerUid: String) -> AsyncThrowingStream<[Reservation], Error>
     func completePickup(rawToken: String?, referenceCode: String?) async throws -> PickupVerificationResult
     func cachedPickupToken(for reservationId: String) async -> String?
+    func updateReservationPrepStage(reservationId: String, stageKey: String, note: String?) async throws
+    func submitPickupRating(reservationId: String, stars: Int, tags: [String]) async throws
+    func createPromptPayCheckoutIntent(listingId: String, quantity: Int, couponCode: String?) async throws -> ServerPromptPayIntent?
+}
+
+public extension ReservationRepository {
+    func createReservation(
+        listingId: String,
+        quantity: Int,
+        requestId: String,
+        couponCode: String?,
+        paymentIntentId: String?
+    ) async throws -> PickupPass {
+        try await createReservation(listingId: listingId, quantity: quantity, requestId: requestId)
+    }
+
+    func updateReservationPrepStage(reservationId: String, stageKey: String, note: String?) async throws {
+        // Default no-op for local pilot / mock repositories
+    }
+
+    func submitPickupRating(reservationId: String, stars: Int, tags: [String]) async throws {
+        // Default no-op for local pilot / mock repositories
+    }
+
+    func createPromptPayCheckoutIntent(listingId: String, quantity: Int, couponCode: String?) async throws -> ServerPromptPayIntent? {
+        nil
+    }
 }
 
 public protocol ImpactRepository: Sendable {

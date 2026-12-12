@@ -182,7 +182,7 @@ public struct PartnerRestaurantMenuContent: View {
                     }
                     .padding(.horizontal, 13)
                     .padding(.vertical, 10)
-                    .background(Color.white)
+                    .background(FoodLoopColors.surface)
                     .clipShape(Capsule())
                     .overlay(Capsule().stroke(FoodLoopColors.border, lineWidth: 1))
 
@@ -208,7 +208,7 @@ public struct PartnerRestaurantMenuContent: View {
                                     .foregroundStyle(isSelected ? .white : FoodLoopColors.inkPrimary)
                                     .padding(.horizontal, 12)
                                     .padding(.vertical, 7)
-                                    .background(isSelected ? FoodLoopColors.forest : Color.white)
+                                    .background(isSelected ? FoodLoopColors.forest : FoodLoopColors.surface)
                                     .clipShape(Capsule())
                                     .overlay(Capsule().stroke(isSelected ? Color.clear : FoodLoopColors.border, lineWidth: 1))
                                     .fixedSize()
@@ -346,8 +346,9 @@ public struct PartnerRestaurantMenuContent: View {
                         .foregroundStyle(isFollowing ? FoodLoopColors.forest : .white)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 6.5)
-                        .background(isFollowing ? Color.white : FoodLoopColors.forest)
+                        .background(isFollowing ? FoodLoopColors.surface : FoodLoopColors.forest)
                         .clipShape(Capsule())
+                        .overlay(Capsule().stroke(isFollowing ? FoodLoopColors.forest.opacity(0.45) : Color.clear, lineWidth: 1))
                         .fixedSize()
                     }
                     .buttonStyle(TactilePressButtonStyle(pressedScale: 0.94, enableHaptic: false))
@@ -739,7 +740,7 @@ public struct AllRestaurantsDirectorySheet: View {
                     }
                     .padding(.horizontal, 14)
                     .padding(.vertical, 11)
-                    .background(Color.white)
+                    .background(FoodLoopColors.surface)
                     .clipShape(Capsule())
                     .overlay(Capsule().stroke(FoodLoopColors.border, lineWidth: 1))
 
@@ -800,7 +801,7 @@ public struct AllRestaurantsDirectorySheet: View {
                                     .foregroundStyle(isSelected ? .white : FoodLoopColors.inkPrimary)
                                     .padding(.horizontal, 12)
                                     .padding(.vertical, 7)
-                                    .background(isSelected ? FoodLoopColors.forest : Color.white)
+                                    .background(isSelected ? FoodLoopColors.forest : FoodLoopColors.surface)
                                     .clipShape(Capsule())
                                     .overlay(Capsule().stroke(isSelected ? .clear : FoodLoopColors.border, lineWidth: 1))
                                     .fixedSize()
@@ -945,7 +946,7 @@ public struct AllRestaurantsDirectorySheet: View {
             .foregroundStyle(isActive ? .white : FoodLoopColors.forest)
             .padding(.horizontal, 10.5)
             .padding(.vertical, 6)
-            .background(isActive ? activeColor : Color.white)
+            .background(isActive ? activeColor : FoodLoopColors.surface)
             .clipShape(Capsule())
             .overlay(Capsule().stroke(isActive ? Color.clear : FoodLoopColors.forest.opacity(0.18), lineWidth: 1))
             .fixedSize()
@@ -983,7 +984,7 @@ public struct AllRestaurantsDirectorySheet: View {
                         .matchedGeometryEffect(id: "allStoresZone", in: zoneNamespace)
                 } else {
                     Capsule()
-                        .fill(Color.white)
+                        .fill(FoodLoopColors.surface)
                         .overlay(Capsule().stroke(FoodLoopColors.border, lineWidth: 1))
                 }
             }

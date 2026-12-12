@@ -6,7 +6,8 @@ import UIKit
 private enum PromptPayColors {
     static let thaiQRNavy = Color(hex: 0x113566)
     static let thaiQRDeep = Color(hex: 0x0B2347)
-    static let thaiQRBlueTint = Color(hex: 0xEBF3FC)
+    static let thaiQRInk = Color.adaptive(lightHex: 0x113566, darkHex: 0x7CC5FF)
+    static let thaiQRBlueTint = Color.adaptive(lightHex: 0xEBF3FC, darkHex: 0x16293D)
 }
 
 @MainActor
@@ -313,7 +314,7 @@ public struct PromptPayCheckoutSheet: View {
                 VStack(alignment: .trailing, spacing: 2) {
                     Text(THBFormatter.format(satang: totalSatang))
                         .font(.title2.weight(.heavy).monospacedDigit())
-                        .foregroundStyle(PromptPayColors.thaiQRNavy)
+                        .foregroundStyle(PromptPayColors.thaiQRInk)
                     if let orig = originalTotalSatang {
                         HStack(spacing: 4) {
                             Text(THBFormatter.format(satang: orig))
@@ -342,9 +343,9 @@ public struct PromptPayCheckoutSheet: View {
                 HStack(spacing: 8) {
                     Image(systemName: "ticket.fill")
                         .font(.caption.weight(.bold))
-                        .foregroundStyle(appliedCouponDiscountSatang > 0 ? Color(hex: 0x16854E) : Color(hex: 0xC62828))
+                        .foregroundStyle(appliedCouponDiscountSatang > 0 ? FoodLoopColors.forest : FoodLoopColors.danger)
                         .frame(width: 26, height: 26)
-                        .background(appliedCouponDiscountSatang > 0 ? FoodLoopColors.mint : Color(hex: 0xFEECEB))
+                        .background(appliedCouponDiscountSatang > 0 ? FoodLoopColors.mint : FoodLoopColors.dangerSurface)
                         .clipShape(Circle())
 
                     if let coupon = activeCoupon, appliedCouponDiscountSatang > 0 {
@@ -360,7 +361,7 @@ public struct PromptPayCheckoutSheet: View {
                         Spacer()
                         Text("-\(THBFormatter.format(satang: appliedCouponDiscountSatang))")
                             .font(.caption.weight(.heavy).monospacedDigit())
-                            .foregroundStyle(Color(hex: 0x16854E))
+                            .foregroundStyle(FoodLoopColors.forest)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 3.5)
                             .background(FoodLoopColors.mint)
@@ -508,7 +509,7 @@ public struct PromptPayCheckoutSheet: View {
                                 }
                             }
                             .padding(12)
-                            .background(Color.white)
+                            .background(FoodLoopColors.surface)
                             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                             .overlay(
                                 RoundedRectangle(cornerRadius: 16, style: .continuous)
@@ -544,7 +545,7 @@ public struct PromptPayCheckoutSheet: View {
                     .font(.caption.weight(.bold).monospacedDigit())
                     .contentTransition(.numericText())
             }
-            .foregroundStyle(isQRExpired ? FoodLoopColors.danger : PromptPayColors.thaiQRNavy)
+            .foregroundStyle(isQRExpired ? FoodLoopColors.danger : PromptPayColors.thaiQRInk)
             .padding(.horizontal, 14)
             .padding(.vertical, 6)
             .background(isQRExpired ? FoodLoopColors.dangerSurface : PromptPayColors.thaiQRBlueTint)
@@ -625,7 +626,7 @@ public struct PromptPayCheckoutSheet: View {
                         .foregroundStyle(FoodLoopColors.inkSecondary)
                     Text(FL.t("รหัสอ้างอิง: \(tx.referenceCode)", "Reference: \(tx.referenceCode)"))
                         .font(.caption2.bold().monospaced())
-                        .foregroundStyle(PromptPayColors.thaiQRNavy)
+                        .foregroundStyle(PromptPayColors.thaiQRInk)
                 }
 
                 // Utility Buttons: Save QR + Copy Ref
@@ -636,7 +637,7 @@ public struct PromptPayCheckoutSheet: View {
                     } label: {
                         Label(FL.t("บันทึกภาพ QR", "Save QR"), systemImage: "square.and.arrow.down")
                             .font(.caption.bold())
-                            .foregroundStyle(PromptPayColors.thaiQRNavy)
+                            .foregroundStyle(PromptPayColors.thaiQRInk)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 9)
                             .background(PromptPayColors.thaiQRBlueTint)
@@ -703,7 +704,7 @@ public struct PromptPayCheckoutSheet: View {
                             .foregroundStyle(isSelected ? .white : FoodLoopColors.inkPrimary)
                             .padding(.horizontal, 11)
                             .padding(.vertical, 7)
-                            .background(isSelected ? Color(hex: bank.accentHex) : Color.white)
+                            .background(isSelected ? Color(hex: bank.accentHex) : FoodLoopColors.surface)
                             .clipShape(Capsule())
                             .overlay(Capsule().stroke(isSelected ? .clear : FoodLoopColors.border, lineWidth: 1))
                         }
@@ -747,8 +748,7 @@ public struct PromptPayCheckoutSheet: View {
         .padding(.horizontal, 16)
         .padding(.top, 12)
         .padding(.bottom, 12)
-        .background(.ultraThinMaterial)
-        .background(Color.white.opacity(0.92))
+        .background(FoodLoopColors.surface.opacity(0.97))
         .overlay(alignment: .top) { Divider() }
     }
 
@@ -763,7 +763,7 @@ public struct PromptPayCheckoutSheet: View {
                 case .checkingBank:
                     ProgressView()
                         .scaleEffect(1.35)
-                        .tint(PromptPayColors.thaiQRNavy)
+                        .tint(PromptPayColors.thaiQRInk)
                         .padding(.top, 6)
                     Text(FL.t("กำลังเช็กยอดโอนพร้อมเพย์ให้คุณ...", "Confirming your PromptPay transfer..."))
                         .font(.headline.bold())
@@ -803,9 +803,9 @@ public struct PromptPayCheckoutSheet: View {
             }
             .padding(26)
             .frame(maxWidth: 310)
-            .background(Color.white)
+            .background(FoodLoopColors.surface)
             .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-            .shadow(color: .black.opacity(0.20), radius: 22, y: 10)
+            .shadow(color: .black.opacity(0.24), radius: 22, y: 10)
         }
     }
 
@@ -822,11 +822,25 @@ public struct PromptPayCheckoutSheet: View {
         try? await Task.sleep(for: .milliseconds(850))
 
         do {
-            // Atomically reserve stock using stable idempotent requestId
+            // Create a verified server PromptPay checkout intent when connected to live Firebase
+            var serverIntentId: String? = nil
+            if !session.dependencies.isUsingLocalPilotEngine {
+                if let intent = try? await session.dependencies.reservationRepository.createPromptPayCheckoutIntent(
+                    listingId: listing.id,
+                    quantity: quantity,
+                    couponCode: activeCoupon?.code
+                ) {
+                    serverIntentId = intent.id
+                }
+            }
+
+            // Atomically reserve stock with server-side coupon validation & idempotent requestId
             let pass = try await session.dependencies.reserveFoodUseCase.execute(
                 listing: listing,
                 quantity: quantity,
-                requestId: requestId
+                requestId: requestId,
+                couponCode: activeCoupon?.code,
+                paymentIntentId: serverIntentId
             )
 
             let confirmedTx = paymentManager.confirmSimulatedPayment(
@@ -913,7 +927,7 @@ public struct PromptPayReceiptSheet: View {
                         VStack(spacing: 4) {
                             Text(THBFormatter.format(satang: transaction.amountSatang))
                                 .flScaledFont(size: 34, weight: .heavy, design: .rounded, monospacedDigit: true)
-                                .foregroundStyle(PromptPayColors.thaiQRNavy)
+                                .foregroundStyle(PromptPayColors.thaiQRInk)
                             if transaction.savedSatang > 0 && !isRefunded {
                                 Text(FL.t(
                                     "ประหยัดไป \(THBFormatter.format(satang: transaction.savedSatang)) จากราคาปกติ",
@@ -972,7 +986,7 @@ public struct PromptPayReceiptSheet: View {
                         }
                     }
                     .padding(20)
-                    .background(Color.white)
+                    .background(FoodLoopColors.surface)
                     .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                     .overlay(
                         RoundedRectangle(cornerRadius: 24, style: .continuous)
@@ -1132,7 +1146,7 @@ public struct SeekerPaymentHistorySheet: View {
                     .frame(width: 42, height: 42)
                 Image(systemName: tx.status == .refunded ? "arrow.uturn.backward" : "qrcode")
                     .font(.subheadline.bold())
-                    .foregroundStyle(tx.status == .refunded ? FoodLoopColors.accentDeep : PromptPayColors.thaiQRNavy)
+                    .foregroundStyle(tx.status == .refunded ? FoodLoopColors.accentDeep : PromptPayColors.thaiQRInk)
             }
 
             VStack(alignment: .leading, spacing: 2) {
@@ -1154,7 +1168,7 @@ public struct SeekerPaymentHistorySheet: View {
             VStack(alignment: .trailing, spacing: 3) {
                 Text(THBFormatter.format(satang: tx.amountSatang))
                     .font(.subheadline.bold().monospacedDigit())
-                    .foregroundStyle(tx.status == .refunded ? FoodLoopColors.accentDeep : PromptPayColors.thaiQRNavy)
+                    .foregroundStyle(tx.status == .refunded ? FoodLoopColors.accentDeep : PromptPayColors.thaiQRInk)
                 Text(tx.status == .refunded ? FL.t("คืนเงินแล้ว", "Refunded") : FL.t("ชำระแล้ว", "Paid"))
                     .flScaledFont(size: 10, weight: .bold)
                     .foregroundStyle(tx.status == .refunded ? FoodLoopColors.accentDeep : FoodLoopColors.forest)
@@ -1249,7 +1263,7 @@ public struct MerchantPromptPaySettlementSheet: View {
                         HStack {
                             Label(FL.t("บัญชีพร้อมเพย์รับโอนของร้าน", "Store PromptPay Account"), systemImage: "building.columns.fill")
                                 .font(.subheadline.bold())
-                                .foregroundStyle(PromptPayColors.thaiQRNavy)
+                                .foregroundStyle(PromptPayColors.thaiQRInk)
                             Spacer()
                             Button(editingPromptPay ? FL.t("บันทึก", "Save") : FL.t("แก้ไข", "Edit")) {
                                 FoodLoopHaptics.lightTap()

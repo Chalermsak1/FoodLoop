@@ -1,5 +1,5 @@
 import * as admin from "firebase-admin";
-import { CallableRequest, HttpsError, onCall } from "firebase-functions/v2/https";
+import { CallableRequest, HttpsError, onCall, onRequest } from "firebase-functions/v2/https";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { FirestoreDataStore } from "./services/dataStore";
 import { CallerContext, FoodLoopService } from "./services/foodLoopService";
@@ -15,7 +15,9 @@ import {
   ReportInput,
   SubmitPickupRatingInput,
   SubmitProviderApplicationInput,
+  SubmitSeekerIdentityVerificationInput,
   UpdateListingInput,
+  UpdateReservationPrepStageInput,
   UserRole
 } from "./types";
 import { DomainError } from "./validators";
@@ -176,6 +178,85 @@ export const createPromptPayCheckoutIntent = onCall(
       return await service.createPromptPayCheckoutIntent(extractCaller(request), request.data);
     } catch (err) {
       handleError(err);
+    }
+  }
+);
+
+export const submitSeekerIdentityVerification = onCall(
+  { region: REGION },
+  async (request: CallableRequest<SubmitSeekerIdentityVerificationInput>) => {
+    try {
+      return await service.submitSeekerIdentityVerification(extractCaller(request), request.data);
+    } catch (err) {
+      handleError(err);
+    }
+  }
+);
+
+export const updateReservationPrepStage = onCall(
+  { region: REGION },
+  async (request: CallableRequest<UpdateReservationPrepStageInput>) => {
+    try {
+      return await service.updateReservationPrepStage(extractCaller(request), request.data);
+    } catch (err) {
+      handleError(err);
+    }
+  }
+);
+
+/**
+ * Production HTTPS PromptPay payment gateway webhook (Omise/Opn, 2C2P, or Thai Bank Slip API).
+ * Validates `x-foodloop-signature` HMAC-SHA256 in constant time against `PROMPTPAY_WEBHOOK_SECRET`.
+ */
+export const verifyPromptPayWebhook = onRequest(
+  { region: REGION },
+  async (req, res) => {
+    if (req.method !== "POST") {
+      res.status(405).json({ error: "method-not-allowed" });
+      return;
+    }
+    const webhookSecret = process.env.PROMPTPAY_WEBHOOK_SECRET ?? "";
+    const sigHeader = req.header("x-foodloop-signature") ?? "";
+    const rawBody = req.rawBody ? req.rawBody.toString("utf8") : JSON.stringify(req.body ?? {});
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const intentId = typeof body.intentId === "string" ? body.intentId.trim() : "";
+    const referenceCode = typeof body.referenceCode === "string" ? body.referenceCode.trim() : "";
+    const paidAmountSatang = typeof body.paidAmountSatang === "number" ? body.paidAmountSatang : -1;
+    const gatewaySlipRef = typeof body.gatewaySlipRef === "string" ? body.gatewaySlipRef.trim() : "";
+
+    if (!intentId || !referenceCode || !gatewaySlipRef || !Number.isInteger(paidAmountSatang)) {
+      res.status(400).json({ error: "invalid-argument", message: "Missing required webhook fields." });
+      return;
+    }
+
+    try {
+      const verified = await service.verifyPromptPayWebhook(
+        intentId,
+        {
+          referenceCode,
+          paidAmountSatang,
+          gatewaySlipRef,
+          rawBody,
+          hmacSignatureHex: sigHeader
+        },
+        webhookSecret
+      );
+      res.status(200).json({ ok: true, paymentIntent: verified });
+    } catch (err) {
+      if (err instanceof DomainError) {
+        const statusMap: Record<string, number> = {
+          "invalid-argument": 400,
+          "unauthenticated": 401,
+          "permission-denied": 403,
+          "not-found": 404,
+          "failed-precondition": 409,
+          "already-exists": 409
+        };
+        res.status(statusMap[err.code] ?? 400).json({ error: err.code, message: err.message });
+        return;
+      }
+      console.error("[FoodLoop] PromptPay webhook unexpected error:", err);
+      res.status(500).json({ error: "internal", message: "Webhook verification failed." });
     }
   }
 );

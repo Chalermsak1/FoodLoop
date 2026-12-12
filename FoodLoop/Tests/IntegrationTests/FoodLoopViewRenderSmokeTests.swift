@@ -75,6 +75,98 @@ final class FoodLoopViewRenderSmokeTests: XCTestCase {
             renderSmokeTest(MerchantLiveKDSBoardView(session: session, workspaceVM: workspaceVM), colorScheme: scheme)
             renderSmokeTest(PickupScannerView(session: session, workspaceVM: workspaceVM), colorScheme: scheme)
             renderSmokeTest(MerchantStoreSettingsView(session: session), colorScheme: scheme)
+            renderSmokeTest(DiscoverVisualPromoBentoGrid { _ in }, colorScheme: scheme)
+            renderSmokeTest(
+                DiscoverCouponAndPromoStrip(onOpenCouponVault: {}, onTriggerAction: { _ in }),
+                colorScheme: scheme
+            )
+            renderSmokeTest(FoodLoopCouponVaultContentView { _ in }, colorScheme: scheme)
+            renderSmokeTest(
+                DynamicIslandShowcaseSheet(reservation: sampleReservation, etaMinutes: 6),
+                colorScheme: scheme
+            )
+        }
+    }
+
+    func testListingDetailPromptPayAndQuickPostRenderCleanlyInLightAndDarkModes() {
+        let deps = FoodLoopDependencies.makeLiveOrPilot()
+        let session = AppSessionViewModel(dependencies: deps)
+        let workspaceVM = ProviderWorkspaceViewModel(dependencies: deps)
+
+        let sampleListing = FoodListing(
+            id: "lst_smoke_detail",
+            providerId: "prov_samyan_bake",
+            providerOwnerUid: "owner_smoke",
+            providerName: "สามย่าน บัตเตอร์เบค",
+            cityId: "bangkok",
+            zoneId: "pathumwan",
+            pickupAddress: "สามย่านมิตรทาวน์ เขตปทุมวัน กรุงเทพฯ",
+            pickupInstructions: "แสดง QR ที่เคาน์เตอร์เบเกอรี่",
+            coordinate: GeoCoordinate(latitude: 13.733, longitude: 100.528),
+            title: "ชอร์ตเค้กสตรอว์เบอร์รีครีมสดญี่ปุ่น",
+            description: "อบสดใหม่วันนี้",
+            category: .bakery,
+            imagePaths: ["FoodCake"],
+            priceMode: .discounted,
+            originalPriceSatang: 14000,
+            offerPriceSatang: 6500,
+            totalQuantity: 4,
+            availableQuantity: 2,
+            pickedUpQuantity: 2,
+            preparedAt: Date().addingTimeInterval(-3600),
+            pickupStartAt: Date().addingTimeInterval(600),
+            pickupEndAt: Date().addingTimeInterval(7200),
+            storageMethod: .chilledBelow5C,
+            storageAttestation: true,
+            allergenDisclosure: ["dairy", "gluten"],
+            allergenUnknown: false,
+            status: .published,
+            createdAt: Date()
+        )
+
+        let sampleProvider = ProviderProfile(
+            id: "prov_samyan_bake",
+            ownerUid: "owner_smoke",
+            name: "สามย่าน บัตเตอร์เบค",
+            contactName: "คุณแพรว",
+            phone: "02-555-0199",
+            cityId: "bangkok",
+            zoneId: "pathumwan",
+            pickupAddress: "สามย่านมิตรทาวน์",
+            pickupInstructions: "เคาน์เตอร์หน้าประตู",
+            openingHours: "08:00 - 21:00",
+            coordinate: GeoCoordinate(latitude: 13.733, longitude: 100.528),
+            verificationStatus: .approved,
+            verificationNotes: nil,
+            approvedAt: Date(),
+            createdAt: Date()
+        )
+
+        for scheme in [ColorScheme.light, ColorScheme.dark] {
+            renderSmokeTest(
+                NavigationStack {
+                    ListingDetailView(listing: sampleListing, session: session)
+                },
+                colorScheme: scheme
+            )
+            renderSmokeTest(
+                PromptPayCheckoutSheet(
+                    listing: sampleListing,
+                    quantity: 1,
+                    requestId: "smoke-req-001",
+                    session: session,
+                    onCompleted: { _, _ in }
+                ),
+                colorScheme: scheme
+            )
+            renderSmokeTest(
+                MerchantQuickPostSheet(
+                    session: session,
+                    workspaceVM: workspaceVM,
+                    provider: sampleProvider
+                ),
+                colorScheme: scheme
+            )
         }
     }
 }

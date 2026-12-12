@@ -15,6 +15,13 @@ export type ReservationStatus =
   | "expired"
   | "no_show";
 
+export type PreparationStage =
+  | "order_received"
+  | "preparing_in_kitchen"
+  | "safety_checked_and_packed"
+  | "ready_at_counter"
+  | "handed_over";
+
 export type VerificationStatus =
   | "pending"
   | "approved"
@@ -165,6 +172,8 @@ export interface ReservationDoc {
   stockReturned?: boolean;
   appliedCouponCode?: string | null;
   discountSatang?: number;
+  paymentIntentId?: string | null;
+  preparationStage?: PreparationStage;
   createdAt: number;
   updatedAt: number;
   pickedUpAt?: number | null;
@@ -284,6 +293,40 @@ export interface CreateReservationInput {
   quantity: number;
   requestId: string;
   couponCode?: string | null;
+  paymentIntentId?: string | null;
+}
+
+export type IdentityDocumentType = "thai_national_id" | "passport" | "driving_license";
+
+export interface SubmitSeekerIdentityVerificationInput {
+  legalFullName: string;
+  phoneNumber: string;
+  documentType: IdentityDocumentType;
+  documentLastFourDigits: string;
+  selfieAttached: boolean;
+  acceptedPDPAConsent: boolean;
+  personalAllergens?: string[];
+}
+
+export interface SubmitSeekerIdentityVerificationResult {
+  uid: string;
+  identityStatus: "verified";
+  identityMaskedNumber: string;
+  identityMemberCode: string;
+  identityVerifiedAt: number;
+}
+
+export interface UpdateReservationPrepStageInput {
+  reservationId: string;
+  stage: PreparationStage;
+  note?: string | null;
+}
+
+export interface UpdateReservationPrepStageResult {
+  reservationId: string;
+  preparationStage: PreparationStage;
+  notifiedDiner: boolean;
+  updatedAt: number;
 }
 
 export interface CouponRedemptionDoc {

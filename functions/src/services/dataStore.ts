@@ -56,6 +56,10 @@ export interface DataStore {
     tokens: string[],
     payload: PushNotificationPayload
   ): Promise<{ successCount: number; failureCount: number }>;
+  sendTopicPush?(
+    topic: string,
+    payload: PushNotificationPayload
+  ): Promise<string | null>;
 }
 
 /**
@@ -317,6 +321,29 @@ export class FirestoreDataStore implements DataStore {
       failureCount: response.failureCount
     };
   }
+
+  async sendTopicPush(
+    topic: string,
+    payload: PushNotificationPayload
+  ): Promise<string | null> {
+    const cleanTopic = topic.replace(/[^a-zA-Z0-9-_.~%]/g, "_").slice(0, 120);
+    if (!cleanTopic) return null;
+    return admin.messaging().send({
+      topic: cleanTopic,
+      notification: {
+        title: payload.title,
+        body: payload.body
+      },
+      data: payload.data,
+      apns: {
+        payload: {
+          aps: {
+            sound: "default"
+          }
+        }
+      }
+    });
+  }
 }
 
 /**
@@ -348,6 +375,7 @@ export class InMemoryTransactionalStore implements DataStore {
   public userDevices = new Map<string, string[]>();
   public deletedAuthUids = new Set<string>();
   public sentPushes: Array<{ tokens: string[]; payload: PushNotificationPayload }> = [];
+  public sentTopicPushes: Array<{ topic: string; payload: PushNotificationPayload }> = [];
   private idCounter = 0;
   private currentTimeMs: number;
 
@@ -596,6 +624,16 @@ export class InMemoryTransactionalStore implements DataStore {
     }
     this.sentPushes.push({ tokens: [...tokens], payload: structuredClone(payload) });
     return { successCount: tokens.length, failureCount: 0 };
+  }
+
+  async sendTopicPush(
+    topic: string,
+    payload: PushNotificationPayload
+  ): Promise<string | null> {
+    const cleanTopic = topic.replace(/[^a-zA-Z0-9-_.~%]/g, "_").slice(0, 120);
+    if (!cleanTopic) return null;
+    this.sentTopicPushes.push({ topic: cleanTopic, payload: structuredClone(payload) });
+    return `mock_msg_${this.sentTopicPushes.length}`;
   }
 }
 

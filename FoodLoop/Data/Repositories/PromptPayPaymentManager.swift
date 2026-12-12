@@ -11,8 +11,39 @@ public final class PromptPayPaymentManager {
 
     public private(set) var transactions: [PromptPayTransaction] = []
     public private(set) var merchantPromptPayMaskedByProvider: [String: String] = [
-        "prov_kruajaidee": "0-1055-XXXXX-88-2 (บจก. ครัวใจดี ฟู้ดลูป)"
+        "prov_kruajaidee": "0-1055-XXXXX-88-2 (บจก. ครัวใจดี ฟู้ดลูป)",
+        "prov_aroi_siam": "0-1055-XXXXX-41-9 (ร้านอร่อยย่านสยาม)",
+        "prov_samyan_bake": "0-1055-XXXXX-52-7 (สามย่าน บัตเตอร์เบค)"
     ]
+    /// Per-merchant PromptPay Tax ID / e-Wallet proxy registry (never hardcoded to a single store).
+    public private(set) var merchantPromptPayProxyByProvider: [String: String] = [
+        "prov_kruajaidee": "0105569012882",
+        "prov_aroi_siam": "0105569012419",
+        "prov_samyan_bake": "0105569012527"
+    ]
+
+    /// Resolves the merchant-specific PromptPay proxy ID (or derives a deterministic partner clearing ID).
+    public func proxyId(for providerId: String) -> String {
+        if let configured = merchantPromptPayProxyByProvider[providerId], !configured.isEmpty {
+            return configured
+        }
+        // Deterministic 13-digit PromptPay merchant clearing ID scoped to providerId
+        var hash: UInt64 = 5381
+        for byte in providerId.utf8 {
+            hash = ((hash &<< 5) &+ hash) &+ UInt64(byte)
+        }
+        let suffix = String(format: "%06llu", hash % 1_000_000)
+        return "0105569\(suffix)"
+    }
+
+    public func registerMerchantPromptPayProxy(providerId: String, proxyId: String, maskedDisplay: String? = nil) {
+        let digits = proxyId.filter(\.isNumber)
+        guard digits.count >= 10, digits.count <= 15 else { return }
+        merchantPromptPayProxyByProvider[providerId] = digits
+        if let maskedDisplay, !maskedDisplay.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            merchantPromptPayMaskedByProvider[providerId] = maskedDisplay.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+    }
 
     private var sequenceCounter: Int = 4100
     private let defaults: UserDefaults?
@@ -57,7 +88,7 @@ public final class PromptPayPaymentManager {
         let originalSatang = listing.originalPriceSatang.map { $0 * quantity } ?? (appliedDiscount > 0 ? baseSatang : nil)
         let ref = Self.makeReferenceCode(date: now, sequence: sequenceCounter)
         let emv = PromptPayQRBuilder.buildPayload(
-            proxyId: "0105569012882",
+            proxyId: proxyId(for: listing.providerId),
             amountSatang: amountSatang,
             reference: ref
         )
@@ -107,7 +138,7 @@ public final class PromptPayPaymentManager {
         let clamped = max(0, amountSatang)
         tx.amountSatang = clamped
         tx.emvPayload = PromptPayQRBuilder.buildPayload(
-            proxyId: "0105569012882",
+            proxyId: proxyId(for: tx.providerId),
             amountSatang: clamped,
             reference: tx.referenceCode
         )
@@ -116,17 +147,17 @@ public final class PromptPayPaymentManager {
         return tx
     }
 
-    /// Refreshes an expired pending PromptPay QR with a fresh 15-minute expiry and reference.
+    /// Refreshes an expired pending PromptPay QR with a fresh 15-minute expiry and live Bangkok-date reference.
     public func refreshPendingCheckout(_ transactionId: String, now: Date = Date()) -> PromptPayTransaction? {
         guard let idx = transactions.firstIndex(where: { $0.id == transactionId }) else { return nil }
         sequenceCounter += 1
-        let newRef = String(format: "PP20261124-%04d", sequenceCounter)
+        let newRef = Self.makeReferenceCode(date: now, sequence: sequenceCounter)
         var tx = transactions[idx]
         tx.referenceCode = newRef
         tx.status = .pending
         tx.expiresAt = now.addingTimeInterval(15 * 60)
         tx.emvPayload = PromptPayQRBuilder.buildPayload(
-            proxyId: "0105569012882",
+            proxyId: proxyId(for: tx.providerId),
             amountSatang: tx.amountSatang,
             reference: newRef
         )

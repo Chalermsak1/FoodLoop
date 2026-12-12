@@ -321,7 +321,8 @@ public struct PickupPassView: View {
         .sheet(isPresented: $showCelebrationSheet) {
             PickupCelebrationAndRatingSheet(
                 reservation: reservation,
-                seekerName: session.currentUser.map { FL.userDisplayName($0.displayName) } ?? FL.t("สมาชิก FoodLoop", "FoodLoop Member")
+                seekerName: session.currentUser.map { FL.userDisplayName($0.displayName) } ?? FL.t("สมาชิก FoodLoop", "FoodLoop Member"),
+                reservationRepository: session.dependencies.reservationRepository
             ) { _ in
                 showToast(FL.t("ส่งกำลังใจให้ร้านแล้ว (+10 แต้มรักษ์โลก)", "Store praise sent (+10 Eco Points)"))
             }
@@ -821,7 +822,7 @@ public struct PickupPassView: View {
             paymentStatusRow
         }
         .padding(16)
-        .background(Color.white)
+        .background(FoodLoopColors.surface)
         .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 20, style: .continuous)

@@ -228,7 +228,7 @@ public struct FoodLoopHubIPadView: View {
             .padding(12)
             .overlay(alignment: .top) { Divider() }
         }
-        .background(Color.white)
+        .background(FoodLoopColors.surface)
         .navigationSplitViewColumnWidth(min: 220, ideal: 245, max: 270)
     }
 
@@ -308,7 +308,7 @@ public struct FoodLoopHubIPadView: View {
                         .foregroundStyle(FoodLoopColors.inkPrimary)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 9)
-                        .background(Color.white)
+                        .background(FoodLoopColors.surface)
                         .clipShape(RoundedRectangle(cornerRadius: 12))
                         .overlay(RoundedRectangle(cornerRadius: 12).stroke(FoodLoopColors.border))
                     }
