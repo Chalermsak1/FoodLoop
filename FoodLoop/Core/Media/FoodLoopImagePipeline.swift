@@ -3,8 +3,9 @@ import ImageIO
 import SwiftUI
 import UIKit
 
-/// High-performance downsampling & two-tier caching image pipeline (RAM `NSCache` + persistent `URLCache`).
-/// Prevents full-resolution JPEG/PNG decoding on the Main Actor and eliminates `AsyncImage` scroll flicker.
+/// High-performance downsampling & in-memory caching image pipeline (RAM `NSCache`).
+/// Offline-first: decodes strictly from local bundled or file-system image data off the Main Actor
+/// with zero outgoing network requests.
 public final class FoodLoopImagePipeline: @unchecked Sendable {
     public static let shared = FoodLoopImagePipeline()
 
@@ -13,20 +14,6 @@ public final class FoodLoopImagePipeline: @unchecked Sendable {
         cache.countLimit = 180
         cache.totalCostLimit = 48 * 1024 * 1024 // 48 MB decoded pixel budget
         return cache
-    }()
-
-    private let urlSession: URLSession = {
-        let cache = URLCache(
-            memoryCapacity: 20 * 1024 * 1024,   // 20 MB encoded RAM cache
-            diskCapacity: 120 * 1024 * 1024,    // 120 MB persistent disk cache
-            diskPath: "com.foodloop.imagecache"
-        )
-        let config = URLSessionConfiguration.default
-        config.urlCache = cache
-        config.requestCachePolicy = .returnCacheDataElseLoad
-        config.timeoutIntervalForRequest = 15
-        config.httpMaximumConnectionsPerHost = 6
-        return URLSession(configuration: config)
     }()
 
     private let coordinator = InFlightImageCoordinator()
@@ -82,8 +69,9 @@ public final class FoodLoopImagePipeline: @unchecked Sendable {
         return UIImage(cgImage: cgImage, scale: max(1.0, scale), orientation: .up)
     }
 
-    /// Fetches, downsamples off-main-thread, deduplicates concurrent requests, and caches a remote image.
+    /// Decodes and caches local file-system images off-main-thread. Never makes remote network requests.
     public func loadImage(url: URL, targetPointSize: CGSize, displayScale: CGFloat) async -> UIImage? {
+        guard url.isFileURL else { return nil }
         let maxSidePt = max(targetPointSize.width, targetPointSize.height, 120)
         let maxPixelSize = Int(ceil(maxSidePt * max(1.0, displayScale)))
         let key = Self.cacheKey(for: url, maxPixelSize: maxPixelSize)
@@ -96,13 +84,7 @@ public final class FoodLoopImagePipeline: @unchecked Sendable {
             if let hit = self.memoryCache.object(forKey: key as NSString) {
                 return hit
             }
-            var request = URLRequest(url: url)
-            request.cachePolicy = .returnCacheDataElseLoad
-
-            guard let (data, response) = try? await self.urlSession.data(for: request) else {
-                return nil
-            }
-            if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
+            guard let data = try? Data(contentsOf: url) else {
                 return nil
             }
             let decoded = await Task.detached(priority: .userInitiated) {
@@ -134,8 +116,8 @@ private actor InFlightImageCoordinator {
     }
 }
 
-/// Drop-in SwiftUI remote image view backed by `FoodLoopImagePipeline` with instant RAM-cache hit
-/// and off-main-thread `ImageIO` downsampling.
+/// Drop-in SwiftUI cached image view backed by `FoodLoopImagePipeline` for local file URLs
+/// with instant RAM-cache hit and graceful bundled fallback.
 public struct FoodLoopCachedRemoteImage<Fallback: View>: View {
     @Environment(\.displayScale) private var displayScale
 
@@ -176,6 +158,7 @@ public struct FoodLoopCachedRemoteImage<Fallback: View>: View {
             }
         }
         .task(id: "\(url.absoluteString)#\(requestedMaxPixelSize)") {
+            guard url.isFileURL else { return }
             if let cached = FoodLoopImagePipeline.shared.cachedImage(for: url, maxPixelSize: requestedMaxPixelSize) {
                 loadedImage = cached
                 return

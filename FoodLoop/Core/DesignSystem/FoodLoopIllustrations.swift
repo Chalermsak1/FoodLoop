@@ -880,7 +880,7 @@ public struct AppetizingFoodArtwork: View {
                 Image(systemName: category.systemImage)
                     .font(.system(size: 36, weight: .semibold))
                     .foregroundStyle(FoodLoopColors.forest)
-                Text(category.displayNameTh)
+                Text(FL.category(category))
                     .font(.caption2.bold())
                     .foregroundStyle(FoodLoopColors.inkSecondary)
             }

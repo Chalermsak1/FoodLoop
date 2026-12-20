@@ -95,7 +95,7 @@ public struct ThaiPromptPayExportSlipView: View {
                         .foregroundStyle(Color(hex: 0x122219))
                         .multilineTextAlignment(.center)
                         .lineLimit(2)
-                    Text("\(transaction.providerName) · \(transaction.quantity) ชุด")
+                    Text("\(FL.providerName(transaction.providerName)) · \(transaction.quantity) \(transaction.quantity == 1 ? "set" : "sets")")
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(Color(hex: 0x4E6156))
                 }
@@ -139,7 +139,7 @@ public struct ThaiPromptPayExportSlipView: View {
                     Text("Ref: \(transaction.referenceCode)")
                         .font(.system(size: 11.5, weight: .bold, design: .monospaced))
                         .foregroundStyle(Color(hex: 0x113566))
-                    Text("ชำระก่อน \(BangkokDateFormatter.timeString(transaction.expiresAt)) น. · สแกนได้ทุกแอปธนาคารในไทย")
+                    Text("Pay before \(BangkokDateFormatter.timeString(transaction.expiresAt)) · Works with all Thai bank apps")
                         .font(.system(size: 10.5, weight: .semibold))
                         .foregroundStyle(Color(hex: 0x166B3D))
                         .padding(.top, 2)

@@ -37,32 +37,19 @@ public struct FoodLoopDependencies: Sendable {
     }
 
     public static func makeLiveOrPilot() -> FoodLoopDependencies {
-        if FirebaseBootstrap.isFirebaseConfigured {
-            let fb = FirebaseRepositoryContainer()
-            return FoodLoopDependencies(
-                authRepository: fb,
-                providerRepository: fb,
-                listingRepository: fb,
-                reservationRepository: fb,
-                impactRepository: fb,
-                reportRepository: fb,
-                isUsingLocalPilotEngine: false
-            )
-        } else {
-            let engine = InMemoryFoodLoopEngine(
-                seedBangkokPilotData: true,
-                persistence: .liveShared()
-            )
-            return FoodLoopDependencies(
-                authRepository: engine,
-                providerRepository: engine,
-                listingRepository: engine,
-                reservationRepository: engine,
-                impactRepository: engine,
-                reportRepository: engine,
-                isUsingLocalPilotEngine: true
-            )
-        }
+        let engine = InMemoryFoodLoopEngine(
+            seedBangkokPilotData: true,
+            persistence: .liveShared()
+        )
+        return FoodLoopDependencies(
+            authRepository: engine,
+            providerRepository: engine,
+            listingRepository: engine,
+            reservationRepository: engine,
+            impactRepository: engine,
+            reportRepository: engine,
+            isUsingLocalPilotEngine: true
+        )
     }
 }
 
@@ -140,7 +127,7 @@ public struct VerifyPickupUseCase: Sendable {
     public func verifyManualReference(_ referenceCode: String) async throws -> PickupVerificationResult {
         let trimmed = referenceCode.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
-            throw FoodLoopError.invalidInput("กรุณากรอกหมายเลขการจอง เช่น #FL20261123-0034")
+            throw FoodLoopError.invalidInput("Please enter a reservation reference code (e.g. #FL20261123-0034).")
         }
         return try await reservationRepository.completePickup(rawToken: nil, referenceCode: trimmed)
     }

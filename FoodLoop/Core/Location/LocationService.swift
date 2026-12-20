@@ -41,7 +41,7 @@ public final class LocationService: NSObject {
         case .authorizedWhenInUse, .authorizedAlways:
             manager.requestLocation()
         case .denied, .restricted:
-            lastErrorMessage = "ไม่ได้รับสิทธิ์เข้าถึงตำแหน่ง — คุณสามารถเลือกเขต/โซนด้วยตนเองได้ทันที"
+            lastErrorMessage = "Location access not granted — you can pick any Bangkok district manually."
         @unknown default:
             break
         }
@@ -72,7 +72,7 @@ extension LocationService: CLLocationManagerDelegate {
             if status == .authorizedWhenInUse || status == .authorizedAlways {
                 manager.requestLocation()
             } else if status == .denied || status == .restricted {
-                self.lastErrorMessage = "ไม่ได้รับสิทธิ์เข้าถึงตำแหน่ง — แสดงผลตามเขตที่คุณเลือก"
+                self.lastErrorMessage = "Location access not granted — showing stores in your selected district."
             }
         }
     }
@@ -89,7 +89,7 @@ extension LocationService: CLLocationManagerDelegate {
 
     nonisolated public func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
         Task { @MainActor in
-            self.lastErrorMessage = "ไม่สามารถดึงตำแหน่งปัจจุบันได้ — แสดงผลตามเขตที่คุณเลือก"
+            self.lastErrorMessage = "Unable to fetch current GPS location — showing stores in your selected district."
         }
     }
 }

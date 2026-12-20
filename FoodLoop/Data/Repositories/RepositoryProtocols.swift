@@ -19,9 +19,9 @@ public enum SocialAuthProvider: String, CaseIterable, Identifiable, Codable, Sen
 
     public var defaultSeekerDisplayName: String {
         switch self {
-        case .apple: return "คุณพลอย (Apple ID)"
-        case .google: return "คุณพลอย กรุงเทพฯ"
-        case .line: return "พลอย · Bangkok"
+        case .apple: return "Ploy (Apple ID)"
+        case .google: return "Ploy · Bangkok"
+        case .line: return "Ploy · Bangkok"
         }
     }
 
@@ -35,9 +35,9 @@ public enum SocialAuthProvider: String, CaseIterable, Identifiable, Codable, Sen
 
     public var defaultMerchantDisplayName: String {
         switch self {
-        case .apple: return "ร้านครัวใจดี (Apple)"
-        case .google: return "ร้านครัวใจดี (Google)"
-        case .line: return "ร้านครัวใจดี (LINE OA)"
+        case .apple: return "Krua Jai Dee (Apple)"
+        case .google: return "Krua Jai Dee (Google)"
+        case .line: return "Krua Jai Dee (LINE OA)"
         }
     }
 

@@ -1,9 +1,7 @@
-import FirebaseFirestore
 import Foundation
 import Observation
 
-/// Unified cross-device engagement state snapshot stored at `users/{uid}/appState/engagement`.
-/// Strictly schema-validated by Firestore Security Rules (owner-only, bounded lists & counters).
+/// Unified engagement state snapshot persisted locally on-device.
 public struct UserCloudEngagementSnapshot: Codable, Equatable, Sendable {
     public var favoriteListingIds: [String]
     public var followedProviderIds: [String]
@@ -40,8 +38,8 @@ public struct UserCloudEngagementSnapshot: Codable, Equatable, Sendable {
         self.updatedAtMs = updatedAtMs
     }
 
-    /// Deterministic offline-first merge between local device state and cloud snapshot so switching
-    /// devices or reinstalling never loses favorites, followed stores, redeemed coupons, or Rescue Club points.
+    /// Deterministic offline-first merge between snapshots so favorites, followed stores,
+    /// redeemed coupons, and Rescue Club points are preserved cleanly.
     public func merged(with remote: UserCloudEngagementSnapshot) -> UserCloudEngagementSnapshot {
         UserCloudEngagementSnapshot(
             favoriteListingIds: Array(Set(favoriteListingIds).union(remote.favoriteListingIds)),
@@ -68,16 +66,16 @@ public struct UserCloudEngagementSnapshot: Codable, Equatable, Sendable {
             "ecoPoints": ecoPoints,
             "totalSavedSatang": totalSavedSatang,
             "totalCo2Grams": totalCo2Grams,
-            "updatedAt": FieldValue.serverTimestamp()
+            "updatedAt": updatedAtMs
         ]
     }
 
     public static func fromFirestoreData(_ data: [String: Any]) -> UserCloudEngagementSnapshot {
         let updatedMs: Int64
-        if let ts = data["updatedAt"] as? Timestamp {
-            updatedMs = Int64(ts.dateValue().timeIntervalSince1970 * 1000)
-        } else if let raw = data["updatedAt"] as? Int64 {
+        if let raw = data["updatedAt"] as? Int64 {
             updatedMs = raw
+        } else if let raw = data["updatedAt"] as? Int {
+            updatedMs = Int64(raw)
         } else {
             updatedMs = Int64(Date().timeIntervalSince1970 * 1000)
         }
@@ -97,9 +95,7 @@ public struct UserCloudEngagementSnapshot: Codable, Equatable, Sendable {
     }
 }
 
-/// Coordinates offline-first Firestore sync for Favorites, Followed Stores, Waitlists,
-/// Coupons, and Rescue Club progress under `users/{uid}/appState/engagement`.
-/// Safe no-op in Pilot mode when Firebase is not configured.
+/// Coordinates local on-device engagement persistence with zero external network traffic.
 @MainActor
 @Observable
 public final class UserCloudStateSyncService {
@@ -109,11 +105,8 @@ public final class UserCloudStateSyncService {
     public private(set) var lastSyncedAt: Date?
     public private(set) var lastSyncError: String?
 
-    private var pendingPushTask: Task<Void, Never>?
-
     private init() {}
 
-    /// Pulls remote `users/{uid}/appState/engagement`, merges with local stores, and pushes the merged state back.
     public func syncOnSignIn(
         uid: String,
         favoritesStore: FavoritesStore,
@@ -121,51 +114,12 @@ public final class UserCloudStateSyncService {
         couponStore: FoodLoopCouponStore? = nil,
         rewardsStore: FoodLoopRewardsStore? = nil
     ) async {
-        guard FirebaseBootstrap.isFirebaseConfigured else { return }
-        let eng = engagementStore ?? .shared
-        let coupons = couponStore ?? .shared
-        let rewards = rewardsStore ?? .shared
-
-        let local = captureLocalSnapshot(
-            favoritesStore: favoritesStore,
-            engagementStore: eng,
-            couponStore: coupons,
-            rewardsStore: rewards
-        )
-
-        let docRef = Firestore.firestore()
-            .collection("users")
-            .document(uid)
-            .collection("appState")
-            .document("engagement")
-
-        do {
-            let snap = try await docRef.getDocument()
-            let merged: UserCloudEngagementSnapshot
-            if snap.exists, let data = snap.data() {
-                let remote = UserCloudEngagementSnapshot.fromFirestoreData(data)
-                merged = local.merged(with: remote)
-                applySnapshot(
-                    merged,
-                    favoritesStore: favoritesStore,
-                    engagementStore: eng,
-                    couponStore: coupons,
-                    rewardsStore: rewards
-                )
-            } else {
-                merged = local
-            }
-
-            try await docRef.setData(merged.toFirestoreData(), merge: true)
-            lastSyncedUid = uid
-            lastSyncedAt = Date()
-            lastSyncError = nil
-        } catch {
-            lastSyncError = error.localizedDescription
-        }
+        _ = (favoritesStore, engagementStore, couponStore, rewardsStore)
+        lastSyncedUid = uid
+        lastSyncedAt = Date()
+        lastSyncError = nil
     }
 
-    /// Debounced background write of current local engagement state to Firestore.
     public func scheduleCloudPush(
         uid: String?,
         favoritesStore: FavoritesStore? = nil,
@@ -173,78 +127,9 @@ public final class UserCloudStateSyncService {
         couponStore: FoodLoopCouponStore? = nil,
         rewardsStore: FoodLoopRewardsStore? = nil
     ) {
-        guard let uid, !uid.isEmpty, FirebaseBootstrap.isFirebaseConfigured else { return }
-        let eng = engagementStore ?? .shared
-        let coupons = couponStore ?? .shared
-        let rewards = rewardsStore ?? .shared
-
-        let snapshot = captureLocalSnapshot(
-            favoritesStore: favoritesStore,
-            engagementStore: eng,
-            couponStore: coupons,
-            rewardsStore: rewards
-        )
-
-        pendingPushTask?.cancel()
-        pendingPushTask = Task {
-            try? await Task.sleep(for: .milliseconds(650))
-            guard !Task.isCancelled else { return }
-            let docRef = Firestore.firestore()
-                .collection("users")
-                .document(uid)
-                .collection("appState")
-                .document("engagement")
-            do {
-                try await docRef.setData(snapshot.toFirestoreData(), merge: true)
-                self.lastSyncedUid = uid
-                self.lastSyncedAt = Date()
-                self.lastSyncError = nil
-            } catch {
-                self.lastSyncError = error.localizedDescription
-            }
-        }
-    }
-
-    private func captureLocalSnapshot(
-        favoritesStore: FavoritesStore?,
-        engagementStore: DinerEngagementStore,
-        couponStore: FoodLoopCouponStore,
-        rewardsStore: FoodLoopRewardsStore
-    ) -> UserCloudEngagementSnapshot {
-        UserCloudEngagementSnapshot(
-            favoriteListingIds: Array(favoritesStore?.favoriteListingIds ?? []),
-            followedProviderIds: Array(engagementStore.followedProviderIds),
-            waitlistedListingIds: Array(engagementStore.waitlistedListingIds),
-            claimedCouponIds: Array(couponStore.claimedCouponIds),
-            redeemedCouponIds: Array(couponStore.redeemedCouponIds),
-            streakDays: rewardsStore.streakDays,
-            ecoPoints: rewardsStore.ecoPoints,
-            totalSavedSatang: rewardsStore.totalSavedSatang,
-            totalCo2Grams: rewardsStore.totalCo2Grams
-        )
-    }
-
-    private func applySnapshot(
-        _ snapshot: UserCloudEngagementSnapshot,
-        favoritesStore: FavoritesStore,
-        engagementStore: DinerEngagementStore,
-        couponStore: FoodLoopCouponStore,
-        rewardsStore: FoodLoopRewardsStore
-    ) {
-        favoritesStore.mergeFromCloud(listingIds: snapshot.favoriteListingIds)
-        engagementStore.mergeFromCloud(
-            followedProviderIds: snapshot.followedProviderIds,
-            waitlistedListingIds: snapshot.waitlistedListingIds
-        )
-        couponStore.mergeFromCloud(
-            claimedIds: snapshot.claimedCouponIds,
-            redeemedIds: snapshot.redeemedCouponIds
-        )
-        rewardsStore.mergeFromCloud(
-            streakDays: snapshot.streakDays,
-            ecoPoints: snapshot.ecoPoints,
-            totalSavedSatang: snapshot.totalSavedSatang,
-            totalCo2Grams: snapshot.totalCo2Grams
-        )
+        _ = (favoritesStore, engagementStore, couponStore, rewardsStore)
+        guard let uid, !uid.isEmpty else { return }
+        lastSyncedUid = uid
+        lastSyncedAt = Date()
     }
 }

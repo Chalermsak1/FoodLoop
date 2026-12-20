@@ -151,16 +151,16 @@ public actor InMemoryFoodLoopEngine:
 
         let seeker = UserProfile(
             id: "demo_seeker_1",
-            displayName: "คุณพลอย (ผู้รับอาหาร)",
+            displayName: "Ploy (Diner)",
             email: "seeker@foodloop.app",
             role: .seeker,
             selectedCityId: PilotCity.bangkok.id,
             selectedZoneId: "pathumwan",
-            personalAllergens: ["ถั่วลิสง"]
+            personalAllergens: ["Peanuts"]
         )
         let merchant = UserProfile(
             id: "demo_provider_1",
-            displayName: "ร้านครัวใจดี (สาขากรุงเทพฯ)",
+            displayName: "Krua Jai Dee Kitchen (Bangkok)",
             email: "merchant@foodloop.app",
             role: .provider,
             providerId: "prov_kruajaidee",
@@ -169,7 +169,7 @@ public actor InMemoryFoodLoopEngine:
         )
         let merchant2 = UserProfile(
             id: "demo_provider_2",
-            displayName: "ร้านอร่อยย่านสยาม",
+            displayName: "Siam Tasty Kitchen",
             email: "siam@foodloop.app",
             role: .provider,
             providerId: "prov_aroi_siam",
@@ -178,7 +178,7 @@ public actor InMemoryFoodLoopEngine:
         )
         let admin = UserProfile(
             id: "demo_admin_1",
-            displayName: "ผู้ดูแลระบบ FoodLoop",
+            displayName: "FoodLoop Admin",
             email: "admin@foodloop.app",
             role: .admin,
             selectedCityId: PilotCity.bangkok.id
@@ -195,14 +195,14 @@ public actor InMemoryFoodLoopEngine:
         let prov1 = ProviderProfile(
             id: "prov_kruajaidee",
             ownerUid: merchant.id,
-            name: "ร้านครัวใจดี (สาขากรุงเทพฯ)",
-            contactName: "คุณใจดี รักษ์โลก",
+            name: "Krua Jai Dee Kitchen (Bangkok)",
+            contactName: "Jai Dee Raksalok",
             phone: "02-123-4567",
             cityId: "bangkok",
             zoneId: "pathumwan",
-            pickupAddress: "123 ถนนพระราม 1 เขตปทุมวัน กรุงเทพมหานคร",
-            pickupInstructions: "แสดง QR Code ที่เคาน์เตอร์รับอาหารหน้าร้าน (ประตูซ้าย)",
-            openingHours: "10:00 – 20:30 น.",
+            pickupAddress: "123 Rama I Rd, Pathum Wan, Bangkok",
+            pickupInstructions: "Show QR code at the front FoodLoop pickup counter (left door)",
+            openingHours: "10:00 – 20:30",
             coordinate: GeoCoordinate(latitude: 13.7465, longitude: 100.5347),
             verificationStatus: .approved,
             verificationNotes: "Verified Bangkok Pilot Store",
@@ -212,14 +212,14 @@ public actor InMemoryFoodLoopEngine:
         let prov2 = ProviderProfile(
             id: "prov_aroi_siam",
             ownerUid: merchant2.id,
-            name: "ร้านอร่อยย่านสยาม",
-            contactName: "คุณนภา พาอิ่ม",
+            name: "Siam Tasty Kitchen",
+            contactName: "Napa Phaim",
             phone: "02-234-5678",
             cityId: "bangkok",
             zoneId: "pathumwan",
-            pickupAddress: "สยามสแควร์ ซอย 5 เขตปทุมวัน กรุงเทพมหานคร",
-            pickupInstructions: "ติดต่อจุดรับอาหาร FoodLoop ด้านหน้าร้าน",
-            openingHours: "11:00 – 20:00 น.",
+            pickupAddress: "Siam Square Soi 5, Pathum Wan, Bangkok",
+            pickupInstructions: "Check in at the FoodLoop pickup stand in front of the store",
+            openingHours: "11:00 – 20:00",
             coordinate: GeoCoordinate(latitude: 13.7453, longitude: 100.5338),
             verificationStatus: .approved,
             verificationNotes: "Verified Bangkok Pilot Store",
@@ -229,14 +229,14 @@ public actor InMemoryFoodLoopEngine:
         let prov3 = ProviderProfile(
             id: "prov_baanrao_ari",
             ownerUid: "demo_provider_3",
-            name: "ครัวบ้านเรา อารีย์",
-            contactName: "คุณวิชัย สุขใจ",
+            name: "Baan Rao Kitchen · Ari",
+            contactName: "Wichai Sukjai",
             phone: "02-345-6789",
             cityId: "bangkok",
             zoneId: "phayathai",
-            pickupAddress: "ซอยอารีย์ 2 เขตพญาไท กรุงเทพมหานคร",
-            pickupInstructions: "รับได้ที่เคาน์เตอร์หน้าร้าน ช่องรับอาหารกลับบ้าน",
-            openingHours: "10:00 – 20:00 น.",
+            pickupAddress: "Soi Ari 2, Phaya Thai, Bangkok",
+            pickupInstructions: "Collect at the front takeaway pickup window",
+            openingHours: "10:00 – 20:00",
             coordinate: GeoCoordinate(latitude: 13.7796, longitude: 100.5447),
             verificationStatus: .approved,
             verificationNotes: "Verified Bangkok Pilot Store",
@@ -246,14 +246,14 @@ public actor InMemoryFoodLoopEngine:
         let prov4 = ProviderProfile(
             id: "prov_ari_bakehouse",
             ownerUid: "demo_provider_4",
-            name: "อารีย์เบเกอรี่เฮาส์",
-            contactName: "คุณมิ้นท์ อบอุ่น",
+            name: "Ari Bakery House",
+            contactName: "Mint Ob-un",
             phone: "02-456-7890",
             cityId: "bangkok",
             zoneId: "phayathai",
-            pickupAddress: "พหลโยธิน ซอย 7 (อารีย์) เขตพญาไท กรุงเทพมหานคร",
-            pickupInstructions: "แจ้งหมายเลขการจองที่เคาน์เตอร์เบเกอรี่ด้านหน้า",
-            openingHours: "07:30 – 19:30 น.",
+            pickupAddress: "Phaholyothin Soi 7 (Ari), Phaya Thai, Bangkok",
+            pickupInstructions: "Show reservation code at the front bakery counter",
+            openingHours: "07:30 – 19:30",
             coordinate: GeoCoordinate(latitude: 13.7812, longitude: 100.5458),
             verificationStatus: .approved,
             verificationNotes: "Verified Bangkok Pilot Store",
@@ -263,14 +263,14 @@ public actor InMemoryFoodLoopEngine:
         let prov5 = ProviderProfile(
             id: "prov_greenbox_silom",
             ownerUid: "demo_provider_5",
-            name: "กรีนบ็อกซ์ คาเฟ่ สีลม",
-            contactName: "คุณต้นกล้า กรีน",
+            name: "GreenBox Café · Silom",
+            contactName: "Tonkla Green",
             phone: "02-567-8901",
             cityId: "bangkok",
             zoneId: "bang_rak",
-            pickupAddress: "อาคารสีลมคอมเพล็กซ์ ชั้น G ถนนสีลม เขตบางรัก กรุงเทพมหานคร",
-            pickupInstructions: "จุดรับ FoodLoop ข้างแคชเชียร์หน้าร้าน",
-            openingHours: "08:00 – 20:00 น.",
+            pickupAddress: "Silom Complex G Floor, Silom Rd, Bang Rak, Bangkok",
+            pickupInstructions: "FoodLoop pickup shelf beside the front cashier",
+            openingHours: "08:00 – 20:00",
             coordinate: GeoCoordinate(latitude: 13.7285, longitude: 100.5349),
             verificationStatus: .approved,
             verificationNotes: "Verified Bangkok Pilot Store",
@@ -280,14 +280,14 @@ public actor InMemoryFoodLoopEngine:
         let prov6 = ProviderProfile(
             id: "prov_samyan_bake",
             ownerUid: "demo_provider_6",
-            name: "สามย่าน บัตเตอร์เบค",
-            contactName: "คุณแพรว อบหอม",
+            name: "Samyan ButterBake",
+            contactName: "Prae Obhom",
             phone: "02-611-2240",
             cityId: "bangkok",
             zoneId: "pathumwan",
-            pickupAddress: "สามย่านมิตรทาวน์ ชั้น B1 ถนนพระราม 4 เขตปทุมวัน กรุงเทพมหานคร",
-            pickupInstructions: "แสดง QR ที่เคาน์เตอร์เบเกอรี่ฝั่งทางออก MRT สามย่าน",
-            openingHours: "08:00 – 21:00 น.",
+            pickupAddress: "Samyan Mitrtown B1 Floor, Rama IV Rd, Pathum Wan, Bangkok",
+            pickupInstructions: "Show QR code at the bakery counter near the MRT Samyan exit",
+            openingHours: "08:00 – 21:00",
             coordinate: GeoCoordinate(latitude: 13.7336, longitude: 100.5285),
             verificationStatus: .approved,
             verificationNotes: "Verified Bangkok Pilot Store",
@@ -297,14 +297,14 @@ public actor InMemoryFoodLoopEngine:
         let prov7 = ProviderProfile(
             id: "prov_ari_roast",
             ownerUid: "demo_provider_7",
-            name: "อารีย์ โรสต์ คอฟฟี่ & ที",
-            contactName: "คุณกันต์ ชงสด",
+            name: "Ari Roast Coffee & Tea",
+            contactName: "Kan Chongsod",
             phone: "02-279-4410",
             cityId: "bangkok",
             zoneId: "phayathai",
-            pickupAddress: "ซอยอารีย์ 4 (ฝั่งเหนือ) เขตพญาไท กรุงเทพมหานคร",
-            pickupInstructions: "รับได้ที่บาร์เครื่องดื่มหน้าร้าน พร้อมแจ้งรหัสจอง",
-            openingHours: "07:30 – 18:30 น.",
+            pickupAddress: "Soi Ari 4 (North), Phaya Thai, Bangkok",
+            pickupInstructions: "Pick up at the front espresso bar with your reservation code",
+            openingHours: "07:30 – 18:30",
             coordinate: GeoCoordinate(latitude: 13.7824, longitude: 100.5432),
             verificationStatus: .approved,
             verificationNotes: "Verified Bangkok Pilot Store",
@@ -314,14 +314,14 @@ public actor InMemoryFoodLoopEngine:
         let prov8 = ProviderProfile(
             id: "prov_convent_kitchen",
             ownerUid: "demo_provider_8",
-            name: "ครัวคอนแวนต์ ข้าวแกงอิ่มสุข",
-            contactName: "คุณสมศรี ใจอิ่ม",
+            name: "Convent Rice & Curry",
+            contactName: "Somsri Jai-im",
             phone: "02-235-7712",
             cityId: "bangkok",
             zoneId: "bang_rak",
-            pickupAddress: "ซอยคอนแวนต์ ถนนสีลม เขตบางรัก กรุงเทพมหานคร",
-            pickupInstructions: "ติดต่อจุดรับ FoodLoop หน้าร้านด้านซ้ายมือ",
-            openingHours: "09:30 – 19:30 น.",
+            pickupAddress: "Soi Convent, Silom Rd, Bang Rak, Bangkok",
+            pickupInstructions: "Check in at the FoodLoop counter on the left side",
+            openingHours: "09:30 – 19:30",
             coordinate: GeoCoordinate(latitude: 13.7269, longitude: 100.5359),
             verificationStatus: .approved,
             verificationNotes: "Verified Bangkok Pilot Store",
@@ -331,14 +331,14 @@ public actor InMemoryFoodLoopEngine:
         let prov9 = ProviderProfile(
             id: "prov_sathorn_matcha",
             ownerUid: "demo_provider_9",
-            name: "สาทร บรูว์ & มัทฉะ บาร์",
-            contactName: "คุณโมจิ ชาเขียว",
+            name: "Sathon Brew & Matcha Bar",
+            contactName: "Mochi Chakhiao",
             phone: "02-676-8831",
             cityId: "bangkok",
             zoneId: "sathon",
-            pickupAddress: "ถนนสาทรใต้ ซอยเซนต์หลุยส์ เขตสาทร กรุงเทพมหานคร",
-            pickupInstructions: "แจ้งหมายเลขจองกับบาริสต้าหน้าเคาน์เตอร์",
-            openingHours: "07:00 – 19:00 น.",
+            pickupAddress: "South Sathon Rd, Soi Saint Louis, Sathon, Bangkok",
+            pickupInstructions: "Show your reservation code to the barista at the front counter",
+            openingHours: "07:00 – 19:00",
             coordinate: GeoCoordinate(latitude: 13.7195, longitude: 100.5276),
             verificationStatus: .approved,
             verificationNotes: "Verified Bangkok Pilot Store",
@@ -348,14 +348,14 @@ public actor InMemoryFoodLoopEngine:
         let prov10 = ProviderProfile(
             id: "prov_asok_bento",
             ownerUid: "demo_provider_10",
-            name: "อโศก เบนโตะ & คัตสึ เฮาส์",
-            contactName: "คุณเคนจิ ยิ้มแย้ม",
+            name: "Asok Bento & Katsu House",
+            contactName: "Kenji Yimyaem",
             phone: "02-661-3302",
             cityId: "bangkok",
             zoneId: "khlong_toei",
-            pickupAddress: "แยกอโศก-รัชดา ถนนสุขุมวิท เขตคลองเตย กรุงเทพมหานคร",
-            pickupInstructions: "รับได้ที่ช่อง Takeaway ข้างแคชเชียร์หน้าร้าน",
-            openingHours: "10:30 – 21:00 น.",
+            pickupAddress: "Asok-Ratchada Intersection, Sukhumvit Rd, Khlong Toei, Bangkok",
+            pickupInstructions: "Collect at the Takeaway lane beside the front cashier",
+            openingHours: "10:30 – 21:00",
             coordinate: GeoCoordinate(latitude: 13.7362, longitude: 100.5612),
             verificationStatus: .approved,
             verificationNotes: "Verified Bangkok Pilot Store",
@@ -365,14 +365,14 @@ public actor InMemoryFoodLoopEngine:
         let prov11 = ProviderProfile(
             id: "prov_phromphong_patisserie",
             ownerUid: "demo_provider_11",
-            name: "พร้อมพงษ์ ปาติสเซอรี",
-            contactName: "คุณเบลล์ เชฟขนม",
+            name: "Phrom Phong Patisserie",
+            contactName: "Belle Pastry Chef",
             phone: "02-662-5590",
             cityId: "bangkok",
             zoneId: "watthana",
-            pickupAddress: "ซอยสุขุมวิท 39 เขตวัฒนา กรุงเทพมหานคร",
-            pickupInstructions: "แสดง QR ที่ตู้เค้กด้านหน้าฝั่งขวา",
-            openingHours: "08:30 – 20:30 น.",
+            pickupAddress: "Sukhumvit Soi 39, Watthana, Bangkok",
+            pickupInstructions: "Show QR code at the front pastry display on the right",
+            openingHours: "08:30 – 20:30",
             coordinate: GeoCoordinate(latitude: 13.7341, longitude: 100.5712),
             verificationStatus: .approved,
             verificationNotes: "Verified Bangkok Pilot Store",
@@ -382,14 +382,14 @@ public actor InMemoryFoodLoopEngine:
         let prov12 = ProviderProfile(
             id: "prov_sukhumvit_fresh",
             ownerUid: "demo_provider_12",
-            name: "สุขุมวิท ออร์แกนิก ฟาร์มมาร์เก็ต",
-            contactName: "คุณฟ้า สดใหม่",
+            name: "Sukhumvit Organic Farm Market",
+            contactName: "Fah Sodmai",
             phone: "02-664-1128",
             cityId: "bangkok",
             zoneId: "khlong_toei",
-            pickupAddress: "ซอยสุขุมวิท 24 เขตคลองเตย กรุงเทพมหานคร",
-            pickupInstructions: "จุดรับผัก-ผลไม้ FoodLoop ข้างตู้แช่เย็นหน้าประตู",
-            openingHours: "08:00 – 20:00 น.",
+            pickupAddress: "Sukhumvit Soi 24, Khlong Toei, Bangkok",
+            pickupInstructions: "FoodLoop produce pickup chilled shelf near the front entrance",
+            openingHours: "08:00 – 20:00",
             coordinate: GeoCoordinate(latitude: 13.7279, longitude: 100.5684),
             verificationStatus: .approved,
             verificationNotes: "Verified Bangkok Pilot Store",
@@ -399,14 +399,14 @@ public actor InMemoryFoodLoopEngine:
         let prov13 = ProviderProfile(
             id: "prov_thonglor_noodle",
             ownerUid: "demo_provider_13",
-            name: "ทองหล่อ เส้นสด & ผัดซีอิ๊ว",
-            contactName: "คุณป้อม เตาถ่าน",
+            name: "Thonglor Fresh Noodles",
+            contactName: "Pom Taothan",
             phone: "02-391-7840",
             cityId: "bangkok",
             zoneId: "watthana",
-            pickupAddress: "ทองหล่อ ซอย 9 เขตวัฒนา กรุงเทพมหานคร",
-            pickupInstructions: "ติดต่อจุดรับอาหารกลับบ้านหน้าร้าน",
-            openingHours: "11:00 – 21:30 น.",
+            pickupAddress: "Thonglor Soi 9, Watthana, Bangkok",
+            pickupInstructions: "Check in at the front takeaway counter",
+            openingHours: "11:00 – 21:30",
             coordinate: GeoCoordinate(latitude: 13.7316, longitude: 100.5819),
             verificationStatus: .approved,
             verificationNotes: "Verified Bangkok Pilot Store",
@@ -416,14 +416,14 @@ public actor InMemoryFoodLoopEngine:
         let prov14 = ProviderProfile(
             id: "prov_ekkamai_roastery",
             ownerUid: "demo_provider_14",
-            name: "เอกมัย บรันช์ & โรสเตอรี",
-            contactName: "คุณพีท คั่วหอม",
+            name: "Ekkamai Brunch & Roastery",
+            contactName: "Pete Roaster",
             phone: "02-381-9023",
             cityId: "bangkok",
             zoneId: "watthana",
-            pickupAddress: "เอกมัย ซอย 10 เขตวัฒนา กรุงเทพมหานคร",
-            pickupInstructions: "แจ้งรหัส FoodLoop ที่เคาน์เตอร์หน้าบาร์",
-            openingHours: "08:00 – 19:30 น.",
+            pickupAddress: "Ekkamai Soi 10, Watthana, Bangkok",
+            pickupInstructions: "Share your FoodLoop code at the front coffee bar",
+            openingHours: "08:00 – 19:30",
             coordinate: GeoCoordinate(latitude: 13.7289, longitude: 100.5872),
             verificationStatus: .approved,
             verificationNotes: "Verified Bangkok Pilot Store",
@@ -433,14 +433,14 @@ public actor InMemoryFoodLoopEngine:
         let prov15 = ProviderProfile(
             id: "prov_kaset_canteen",
             ownerUid: "demo_provider_15",
-            name: "โรงอาหารสีเขียว จตุจักร – เกษตร",
-            contactName: "คุณมานะ ปันอิ่ม",
+            name: "Green Canteen · Chatuchak",
+            contactName: "Mana Pan-im",
             phone: "02-579-2104",
             cityId: "bangkok",
             zoneId: "chatuchak",
-            pickupAddress: "ถนนพหลโยธิน เขตจตุจักร กรุงเทพมหานคร",
-            pickupInstructions: "จุดส่งต่ออาหาร FoodLoop บริเวณโถงกลางด้านหน้า",
-            openingHours: "07:00 – 19:00 น.",
+            pickupAddress: "Phaholyothin Rd, Chatuchak, Bangkok",
+            pickupInstructions: "FoodLoop community sharing counter in the main lobby",
+            openingHours: "07:00 – 19:00",
             coordinate: GeoCoordinate(latitude: 13.8452, longitude: 100.5701),
             verificationStatus: .approved,
             verificationNotes: "Verified University Canteen Partner",
@@ -450,14 +450,14 @@ public actor InMemoryFoodLoopEngine:
         let prov16 = ProviderProfile(
             id: "prov_ladprao_fruit",
             ownerUid: "demo_provider_16",
-            name: "ปันสุขผลไม้สด & ของหวาน ลาดพร้าว",
-            contactName: "คุณแก้ว หวานฉ่ำ",
+            name: "Pansuk Fresh Fruits · Lat Phrao",
+            contactName: "Kaew Wancham",
             phone: "02-513-6642",
             cityId: "bangkok",
             zoneId: "chatuchak",
-            pickupAddress: "ห้าแยกลาดพร้าว เขตจตุจักร กรุงเทพมหานคร",
-            pickupInstructions: "รับได้ที่ตู้แช่เย็นหน้าร้านช่อง FoodLoop",
-            openingHours: "09:00 – 20:30 น.",
+            pickupAddress: "Lat Phrao Five-Way Intersection, Chatuchak, Bangkok",
+            pickupInstructions: "Collect from the chilled FoodLoop showcase at the front",
+            openingHours: "09:00 – 20:30",
             coordinate: GeoCoordinate(latitude: 13.8159, longitude: 100.5608),
             verificationStatus: .approved,
             verificationNotes: "Verified Bangkok Pilot Store",
@@ -467,14 +467,14 @@ public actor InMemoryFoodLoopEngine:
         let provPending = ProviderProfile(
             id: "prov_pending_silom",
             ownerUid: "demo_pending_owner",
-            name: "เบเกอรี่อุ่นใจ สีลม",
-            contactName: "คุณพิมพ์ใจ",
+            name: "Unjai Bakery · Silom",
+            contactName: "Pimjai",
             phone: "089-555-0199",
             cityId: "bangkok",
             zoneId: "bang_rak",
-            pickupAddress: "88 ถนนสีลม เขตบางรัก กรุงเทพมหานคร",
-            pickupInstructions: "รับได้ที่เคาน์เตอร์ด้านหน้า",
-            openingHours: "08:00 – 19:30 น.",
+            pickupAddress: "88 Silom Rd, Bang Rak, Bangkok",
+            pickupInstructions: "Collect at the front counter",
+            openingHours: "08:00 – 19:30",
             coordinate: GeoCoordinate(latitude: 13.7262, longitude: 100.5236),
             verificationStatus: .pending,
             verificationNotes: nil,
@@ -484,14 +484,14 @@ public actor InMemoryFoodLoopEngine:
         let provPending2 = ProviderProfile(
             id: "prov_pending_thonglor",
             ownerUid: "demo_pending_owner_2",
-            name: "คาเฟ่ใบตอง ทองหล่อ",
-            contactName: "คุณเมย์ ใบตอง",
+            name: "Bai Tong Café · Thonglor",
+            contactName: "May Baitong",
             phone: "086-441-2209",
             cityId: "bangkok",
             zoneId: "watthana",
-            pickupAddress: "ทองหล่อ ซอย 13 เขตวัฒนา กรุงเทพมหานคร",
-            pickupInstructions: "จุดรับอาหารด้านหน้าเคาน์เตอร์กาแฟ",
-            openingHours: "08:30 – 20:00 น.",
+            pickupAddress: "Thonglor Soi 13, Watthana, Bangkok",
+            pickupInstructions: "Pickup point in front of the coffee bar",
+            openingHours: "08:30 – 20:00",
             coordinate: GeoCoordinate(latitude: 13.7344, longitude: 100.5802),
             verificationStatus: .pending,
             verificationNotes: nil,
@@ -501,14 +501,14 @@ public actor InMemoryFoodLoopEngine:
         let provPending3 = ProviderProfile(
             id: "prov_pending_asok",
             ownerUid: "demo_pending_owner_3",
-            name: "ครัวอโศกรักษ์โลก",
-            contactName: "คุณธีร์ ปันสุข",
+            name: "Eco Asok Kitchen",
+            contactName: "Thee Pansuk",
             phone: "082-910-5541",
             cityId: "bangkok",
             zoneId: "watthana",
-            pickupAddress: "สุขุมวิท 23 เขตวัฒนา กรุงเทพมหานคร",
-            pickupInstructions: "หน้าร้านใกล้ป้าย FoodLoop",
-            openingHours: "10:00 – 20:00 น.",
+            pickupAddress: "Sukhumvit Soi 23, Watthana, Bangkok",
+            pickupInstructions: "Storefront next to the FoodLoop sign",
+            openingHours: "10:00 – 20:00",
             coordinate: GeoCoordinate(latitude: 13.7385, longitude: 100.5632),
             verificationStatus: .pending,
             verificationNotes: nil,
@@ -534,8 +534,8 @@ public actor InMemoryFoodLoopEngine:
                 pickupAddress: prov2.pickupAddress,
                 pickupInstructions: prov2.pickupInstructions,
                 coordinate: prov2.coordinate,
-                title: "ข้าวมันไก่ (เหลือวันนี้)",
-                description: "ข้าวมันไก่พร้อมน้ำจิ้มสูตรพิเศษจากร้าน ปรุงสดใหม่วันต่อวัน บรรจุกล่องปิดสนิท",
+                title: "Hainanese Chicken Rice (Today's Surplus)",
+                description: "Tender poached chicken over fragrant jasmine rice with signature ginger-soy sauce, freshly prepared today in a sealed box.",
                 category: .cookedMeal,
                 imagePaths: ["demo/khaomangai.jpg"],
                 priceMode: .discounted,
@@ -549,7 +549,7 @@ public actor InMemoryFoodLoopEngine:
                 pickupEndAt: now.addingTimeInterval(180 * 60),
                 storageMethod: .hotAbove63C,
                 storageAttestation: true,
-                allergenDisclosure: ["ไข่", "ถั่วเหลือง"],
+                allergenDisclosure: ["Eggs", "Soy"],
                 allergenUnknown: false,
                 status: .published,
                 createdAt: now.addingTimeInterval(-30 * 60)
@@ -564,8 +564,8 @@ public actor InMemoryFoodLoopEngine:
                 pickupAddress: prov1.pickupAddress,
                 pickupInstructions: prov1.pickupInstructions,
                 coordinate: prov1.coordinate,
-                title: "ข้าวเหนียวมะม่วง",
-                description: "ข้าวเหนียวมูนกะทิสดพร้อมมะม่วงน้ำดอกไม้ แจกฟรีให้ชุมชนเพื่อลดอาหารเหลือทิ้ง",
+                title: "Mango Sticky Rice",
+                description: "Sweet Nam Dok Mai mango over warm coconut sticky rice, shared free with neighbors to prevent food waste.",
                 category: .bakery,
                 imagePaths: ["demo/mango_sticky_rice.jpg"],
                 priceMode: .free,
@@ -579,7 +579,7 @@ public actor InMemoryFoodLoopEngine:
                 pickupEndAt: now.addingTimeInterval(150 * 60),
                 storageMethod: .chilledBelow5C,
                 storageAttestation: true,
-                allergenDisclosure: ["กะทิ"],
+                allergenDisclosure: ["Coconut Milk"],
                 allergenUnknown: false,
                 status: .published,
                 createdAt: now.addingTimeInterval(-25 * 60)
@@ -594,8 +594,8 @@ public actor InMemoryFoodLoopEngine:
                 pickupAddress: prov1.pickupAddress,
                 pickupInstructions: prov1.pickupInstructions,
                 coordinate: prov1.coordinate,
-                title: "ข้าวผัดกะเพราไก่ไข่ดาว",
-                description: "อาหารปรุงสุกสะอาด เก็บในตู้อุ่นร้อนพร้อมรับประทาน ชำระเงินตรงกับร้าน ณ จุดรับ",
+                title: "Basil Stir-Fry Chicken & Fried Egg",
+                description: "Freshly cooked wok-fired holy basil chicken over jasmine rice with a crispy fried egg, kept hot above 63°C.",
                 category: .cookedMeal,
                 imagePaths: ["demo/krapow.jpg"],
                 priceMode: .discounted,
@@ -609,7 +609,7 @@ public actor InMemoryFoodLoopEngine:
                 pickupEndAt: now.addingTimeInterval(140 * 60),
                 storageMethod: .hotAbove63C,
                 storageAttestation: true,
-                allergenDisclosure: ["ไข่", "ถั่วเหลือง"],
+                allergenDisclosure: ["Eggs", "Soy"],
                 allergenUnknown: false,
                 status: .published,
                 createdAt: now.addingTimeInterval(-20 * 60)
@@ -624,8 +624,8 @@ public actor InMemoryFoodLoopEngine:
                 pickupAddress: prov1.pickupAddress,
                 pickupInstructions: prov1.pickupInstructions,
                 coordinate: GeoCoordinate(latitude: 13.7796, longitude: 100.5447),
-                title: "ชาไทยเย็น (บรรจุขวด)",
-                description: "ชาไทยชงสดวันนี้ บรรจุขวดปิดฝาสนิท เก็บแช่เย็นต่ำกว่า 5°C",
+                title: "Iced Thai Milk Tea (Bottled)",
+                description: "Freshly brewed Thai milk tea sealed tightly in a tamper-evident bottle and chilled below 5°C.",
                 category: .beverage,
                 imagePaths: ["demo/thaitea.jpg"],
                 priceMode: .free,
@@ -639,7 +639,7 @@ public actor InMemoryFoodLoopEngine:
                 pickupEndAt: now.addingTimeInterval(160 * 60),
                 storageMethod: .chilledBelow5C,
                 storageAttestation: true,
-                allergenDisclosure: ["นม"],
+                allergenDisclosure: ["Dairy"],
                 allergenUnknown: false,
                 status: .published,
                 createdAt: now.addingTimeInterval(-15 * 60)
@@ -654,8 +654,8 @@ public actor InMemoryFoodLoopEngine:
                 pickupAddress: prov2.pickupAddress,
                 pickupInstructions: prov2.pickupInstructions,
                 coordinate: prov2.coordinate,
-                title: "ผัดไทยกุ้งสด",
-                description: "ผัดไทยเส้นจันท์กุ้งสดปรุงใหม่ เสิร์ฟพร้อมมะนาวและกุยช่าย บรรจุกล่องปลอดภัย",
+                title: "Fresh Prawn Pad Thai",
+                description: "Chanthaburi rice noodles wok-tossed with fresh prawns, lime wedge, and chives in a sealed container.",
                 category: .cookedMeal,
                 imagePaths: ["demo/padthai.jpg"],
                 priceMode: .discounted,
@@ -669,7 +669,7 @@ public actor InMemoryFoodLoopEngine:
                 pickupEndAt: now.addingTimeInterval(170 * 60),
                 storageMethod: .hotAbove63C,
                 storageAttestation: true,
-                allergenDisclosure: ["กุ้ง / สัตว์มีเปลือก", "ถั่วลิสง", "ไข่"],
+                allergenDisclosure: ["Shellfish / Shrimp", "Peanuts", "Eggs"],
                 allergenUnknown: false,
                 status: .published,
                 createdAt: now.addingTimeInterval(-12 * 60)
@@ -684,8 +684,8 @@ public actor InMemoryFoodLoopEngine:
                 pickupAddress: prov4.pickupAddress,
                 pickupInstructions: prov4.pickupInstructions,
                 coordinate: prov4.coordinate,
-                title: "ครัวซองต์เนยสดอบใหม่ (ชุด 2 ชิ้น)",
-                description: "ครัวซองต์เนยฝรั่งเศสอบสดประจำวัน กรอบนอกนุ่มใน บรรจุถุงกระดาษเกรดอาหารปิดสนิท",
+                title: "Fresh Butter Croissants (2 pcs)",
+                description: "Flaky French-butter croissants baked fresh today, crisp outside and airy inside, sealed in food-grade paper bags.",
                 category: .bakery,
                 imagePaths: ["demo/croissant.jpg"],
                 priceMode: .discounted,
@@ -699,7 +699,7 @@ public actor InMemoryFoodLoopEngine:
                 pickupEndAt: now.addingTimeInterval(75 * 60),
                 storageMethod: .ambientSealed,
                 storageAttestation: true,
-                allergenDisclosure: ["แป้งสาลี / กลูเตน", "นม", "ไข่"],
+                allergenDisclosure: ["Wheat / Gluten", "Dairy", "Eggs"],
                 allergenUnknown: false,
                 status: .published,
                 createdAt: now.addingTimeInterval(-50 * 60)
@@ -714,8 +714,8 @@ public actor InMemoryFoodLoopEngine:
                 pickupAddress: prov3.pickupAddress,
                 pickupInstructions: prov3.pickupInstructions,
                 coordinate: prov3.coordinate,
-                title: "แกงเขียวหวานไก่ + ข้าวหอมมะลิ",
-                description: "แกงเขียวหวานกะทิสดพร้อมข้าวหอมมะลิร้อนๆ แยกถุงน้ำแกงสะอาดพร้อมอุ่นรับประทาน",
+                title: "Green Curry Chicken & Jasmine Rice",
+                description: "Aromatic coconut green curry with tender chicken and steamed jasmine rice, curry packed separately for clean reheating.",
                 category: .cookedMeal,
                 imagePaths: ["demo/greencurry.jpg"],
                 priceMode: .discounted,
@@ -729,7 +729,7 @@ public actor InMemoryFoodLoopEngine:
                 pickupEndAt: now.addingTimeInterval(130 * 60),
                 storageMethod: .hotAbove63C,
                 storageAttestation: true,
-                allergenDisclosure: ["กะทิ", "ปลา"],
+                allergenDisclosure: ["Coconut Milk", "Fish"],
                 allergenUnknown: false,
                 status: .published,
                 createdAt: now.addingTimeInterval(-35 * 60)
@@ -744,8 +744,8 @@ public actor InMemoryFoodLoopEngine:
                 pickupAddress: prov5.pickupAddress,
                 pickupInstructions: prov5.pickupInstructions,
                 coordinate: prov5.coordinate,
-                title: "สลัดหมูย่างงาขาวผักสด (พร้อมน้ำสลัด)",
-                description: "สลัดผักไฮโดรโปนิกส์ล้างสะอาดเสิร์ฟคู่เนื้อย่างคลุกงาขาวและน้ำสลัดงาญี่ปุ่น แช่เย็นตลอดเวลา",
+                title: "Grilled Pork Sesame Garden Salad",
+                description: "Crisp hydroponic salad greens topped with sesame-glazed grilled pork and Japanese roasted sesame dressing, kept chilled.",
                 category: .freshProduce,
                 imagePaths: ["demo/salad.jpg"],
                 priceMode: .discounted,
@@ -759,7 +759,7 @@ public actor InMemoryFoodLoopEngine:
                 pickupEndAt: now.addingTimeInterval(85 * 60),
                 storageMethod: .chilledBelow5C,
                 storageAttestation: true,
-                allergenDisclosure: ["งา", "ถั่วเหลือง", "ไข่"],
+                allergenDisclosure: ["Sesame", "Soy", "Eggs"],
                 allergenUnknown: false,
                 status: .published,
                 createdAt: now.addingTimeInterval(-40 * 60)
@@ -774,8 +774,8 @@ public actor InMemoryFoodLoopEngine:
                 pickupAddress: prov4.pickupAddress,
                 pickupInstructions: prov4.pickupInstructions,
                 coordinate: prov4.coordinate,
-                title: "กล่องสุ่มเบเกอรี่รักษ์โลก (Surplus Box)",
-                description: "รวมเบเกอรี่อบสดท้ายวัน 3 ชิ้นจากหน้าตู้ร้าน (รสชาติคละกันในแต่ละวัน) แจกฟรีให้ชุมชน",
+                title: "Zero-Waste Bakery Surprise Box",
+                description: "Assorted end-of-day storefront pastries (3 pcs, daily variety) shared free with the community before closing.",
                 category: .mixedBox,
                 imagePaths: ["demo/bakerybox.jpg"],
                 priceMode: .free,
@@ -804,8 +804,8 @@ public actor InMemoryFoodLoopEngine:
                 pickupAddress: prov5.pickupAddress,
                 pickupInstructions: prov5.pickupInstructions,
                 coordinate: prov5.coordinate,
-                title: "ชุดผลไม้สดหั่นพร้อมทาน (รวม 4 ชนิด)",
-                description: "สับปะรด องุ่น แอปเปิล และส้มสดหั่นพร้อมทาน บรรจุกล่องปิดสนิทแช่เย็นต่ำกว่า 5°C แจกฟรี",
+                title: "Fresh Cut Tropical Fruit Box (4 Kinds)",
+                description: "Freshly cut pineapple, seedless grapes, crisp apple, and sweet orange sealed and chilled below 5°C — free community share.",
                 category: .freshProduce,
                 imagePaths: ["demo/fruit.jpg"],
                 priceMode: .free,
@@ -834,8 +834,8 @@ public actor InMemoryFoodLoopEngine:
                 pickupAddress: prov5.pickupAddress,
                 pickupInstructions: prov5.pickupInstructions,
                 coordinate: prov5.coordinate,
-                title: "ลาเต้เย็นคั่วกลาง (บรรจุขวดพร้อมดื่ม)",
-                description: "กาแฟอาราบิก้าคั่วกลางผสมนมสด เก็บในตู้แช่เย็นพร้อมรับกลับบ้าน (ชำระกับร้าน ณ จุดรับ)",
+                title: "Medium-Roast Iced Latte (Bottled)",
+                description: "Smooth medium-roast Arabica espresso blended with fresh milk, bottled chilled and ready for grab-and-go pickup.",
                 category: .beverage,
                 imagePaths: ["demo/coffee.jpg"],
                 priceMode: .discounted,
@@ -849,7 +849,7 @@ public actor InMemoryFoodLoopEngine:
                 pickupEndAt: now.addingTimeInterval(155 * 60),
                 storageMethod: .chilledBelow5C,
                 storageAttestation: true,
-                allergenDisclosure: ["นม"],
+                allergenDisclosure: ["Dairy"],
                 allergenUnknown: false,
                 status: .published,
                 createdAt: now.addingTimeInterval(-10 * 60)
@@ -865,8 +865,8 @@ public actor InMemoryFoodLoopEngine:
                 pickupAddress: prov6.pickupAddress,
                 pickupInstructions: prov6.pickupInstructions,
                 coordinate: prov6.coordinate,
-                title: "ชอร์ตเค้กสตรอว์เบอร์รีครีมสดญี่ปุ่น",
-                description: "เค้กสปอนจ์เนื้อนุ่มสลับชั้นครีมสดและสตรอว์เบอร์รีสด เหลือจากหน้าตู้เย็นวันนี้ บรรจุกล่องใสสะอาด",
+                title: "Japanese Strawberry Shortcake",
+                description: "Cloud-soft sponge cake layered with Hokkaido fresh cream and ripe strawberries, cleanly packed from today's chilled display.",
                 category: .bakery,
                 imagePaths: ["demo/cake.jpg"],
                 priceMode: .discounted,
@@ -880,7 +880,7 @@ public actor InMemoryFoodLoopEngine:
                 pickupEndAt: now.addingTimeInterval(80 * 60),
                 storageMethod: .chilledBelow5C,
                 storageAttestation: true,
-                allergenDisclosure: ["นม", "ไข่", "แป้งสาลี / กลูเตน"],
+                allergenDisclosure: ["Dairy", "Eggs", "Wheat / Gluten"],
                 allergenUnknown: false,
                 status: .published,
                 createdAt: now.addingTimeInterval(-35 * 60)
@@ -895,8 +895,8 @@ public actor InMemoryFoodLoopEngine:
                 pickupAddress: prov6.pickupAddress,
                 pickupInstructions: prov6.pickupInstructions,
                 coordinate: prov6.coordinate,
-                title: "เซ็ตเบเกอรี่อบเช้ารวม 2 ชิ้น (แจกฟรี)",
-                description: "ครัวซองต์และเดนิชเนยสดที่อบรอบเช้า ส่งต่อฟรีให้นิสิตและชุมชนย่านสามย่านก่อนปิดร้าน",
+                title: "Morning Artisan Bakery Duo (Free)",
+                description: "Fresh morning butter croissant and fruit Danish shared free with Samyan students and neighbors before closing.",
                 category: .mixedBox,
                 imagePaths: ["demo/bakerybox.jpg"],
                 priceMode: .free,
@@ -910,7 +910,7 @@ public actor InMemoryFoodLoopEngine:
                 pickupEndAt: now.addingTimeInterval(120 * 60),
                 storageMethod: .ambientSealed,
                 storageAttestation: true,
-                allergenDisclosure: ["แป้งสาลี / กลูเตน", "นม", "ไข่"],
+                allergenDisclosure: ["Wheat / Gluten", "Dairy", "Eggs"],
                 allergenUnknown: false,
                 status: .published,
                 createdAt: now.addingTimeInterval(-25 * 60)
@@ -925,8 +925,8 @@ public actor InMemoryFoodLoopEngine:
                 pickupAddress: prov6.pickupAddress,
                 pickupInstructions: prov6.pickupInstructions,
                 coordinate: prov6.coordinate,
-                title: "โรลเค้กมัทฉะครีมสดอุจิ",
-                description: "โรลเค้กชาเขียวมัทฉะแท้อุจิสอดไส้ครีมสดฮอกไกโด อบใหม่วันต่อวัน (รอบนี้จองเต็มแล้ว — กดแจ้งเตือนหลุดจองได้ทันที)",
+                title: "Uji Matcha Fresh Cream Roll Cake",
+                description: "Authentic Uji green tea sponge rolled with fresh cream, baked daily (sold out for this round — tap Notify Me for waitlist alerts).",
                 category: .bakery,
                 imagePaths: ["demo/matcha.jpg"],
                 priceMode: .discounted,
@@ -940,7 +940,7 @@ public actor InMemoryFoodLoopEngine:
                 pickupEndAt: now.addingTimeInterval(130 * 60),
                 storageMethod: .chilledBelow5C,
                 storageAttestation: true,
-                allergenDisclosure: ["นม", "ไข่", "แป้งสาลี / กลูเตน"],
+                allergenDisclosure: ["Dairy", "Eggs", "Wheat / Gluten"],
                 allergenUnknown: false,
                 status: .published,
                 createdAt: now.addingTimeInterval(-45 * 60)
@@ -955,8 +955,8 @@ public actor InMemoryFoodLoopEngine:
                 pickupAddress: prov7.pickupAddress,
                 pickupInstructions: prov7.pickupInstructions,
                 coordinate: prov7.coordinate,
-                title: "มัทฉะลาเต้อุจิพรีเมียม (พร้อมรับ)",
-                description: "ชาเขียวมัทฉะแท้นำเข้าจากอุจิชงคู่กับนมสด เหลือจากออเดอร์ชุดบ่าย แช่เย็นพร้อมส่งต่อ",
+                title: "Uji Matcha Iced Latte",
+                description: "Ceremonial-grade Uji matcha whisked with chilled fresh milk from our afternoon café batch, sealed ready for pickup.",
                 category: .beverage,
                 imagePaths: ["demo/matcha.jpg"],
                 priceMode: .discounted,
@@ -970,7 +970,7 @@ public actor InMemoryFoodLoopEngine:
                 pickupEndAt: now.addingTimeInterval(110 * 60),
                 storageMethod: .chilledBelow5C,
                 storageAttestation: true,
-                allergenDisclosure: ["นม"],
+                allergenDisclosure: ["Dairy"],
                 allergenUnknown: false,
                 status: .published,
                 createdAt: now.addingTimeInterval(-22 * 60)
@@ -985,8 +985,8 @@ public actor InMemoryFoodLoopEngine:
                 pickupAddress: prov8.pickupAddress,
                 pickupInstructions: prov8.pickupInstructions,
                 coordinate: prov8.coordinate,
-                title: "ข้าวราดแกงเขียวหวานไก่ + ไข่ต้ม (แจกฟรี)",
-                description: "อาหารปรุงสุกร้อนๆ เหลือจากรอบพักเที่ยงย่านสีลม แยกถุงน้ำแกงสะอาด แจกฟรีให้ชุมชน",
+                title: "Green Curry Rice & Boiled Egg (Free)",
+                description: "Hot freshly cooked lunch surplus from Soi Convent, Silom — curry packed separately and shared free with neighbors.",
                 category: .cookedMeal,
                 imagePaths: ["demo/greencurry.jpg"],
                 priceMode: .free,
@@ -1000,7 +1000,7 @@ public actor InMemoryFoodLoopEngine:
                 pickupEndAt: now.addingTimeInterval(130 * 60),
                 storageMethod: .hotAbove63C,
                 storageAttestation: true,
-                allergenDisclosure: ["กะทิ", "ไข่", "ปลา"],
+                allergenDisclosure: ["Coconut Milk", "Eggs", "Fish"],
                 allergenUnknown: false,
                 status: .published,
                 createdAt: now.addingTimeInterval(-30 * 60)
@@ -1015,8 +1015,8 @@ public actor InMemoryFoodLoopEngine:
                 pickupAddress: prov9.pickupAddress,
                 pickupInstructions: prov9.pickupInstructions,
                 coordinate: prov9.coordinate,
-                title: "เซ็ตมัทฉะลาเต้ + ครัวซองต์เนยสด",
-                description: "จับคู่เครื่องดื่มมัทฉะและครัวซองต์อบใหม่รอบบ่าย ลดพิเศษ 50% ชำระหน้าร้านตอนรับ",
+                title: "Uji Matcha Latte + Butter Croissant Set",
+                description: "Afternoon café pairing of Uji matcha latte and a freshly baked butter croissant at 50% off before closing.",
                 category: .mixedBox,
                 imagePaths: ["demo/matcha.jpg"],
                 priceMode: .discounted,
@@ -1030,7 +1030,7 @@ public actor InMemoryFoodLoopEngine:
                 pickupEndAt: now.addingTimeInterval(95 * 60),
                 storageMethod: .chilledBelow5C,
                 storageAttestation: true,
-                allergenDisclosure: ["นม", "แป้งสาลี / กลูเตน", "ไข่"],
+                allergenDisclosure: ["Dairy", "Wheat / Gluten", "Eggs"],
                 allergenUnknown: false,
                 status: .published,
                 createdAt: now.addingTimeInterval(-18 * 60)
@@ -1045,8 +1045,8 @@ public actor InMemoryFoodLoopEngine:
                 pickupAddress: prov10.pickupAddress,
                 pickupInstructions: prov10.pickupInstructions,
                 coordinate: prov10.coordinate,
-                title: "ข้าวหน้าหมูทอดคัตสึด้ง (เบนโตะอุ่นร้อน)",
-                description: "หมูสันนอกชุบเกล็ดขนมปังทอดกรอบราดไข่และซอสญี่ปุ่นบนข้าวญี่ปุ่นหุงร้อน บรรจุกล่องเบนโตะปิดสนิท",
+                title: "Crispy Pork Katsudon Bento",
+                description: "Crispy panko pork loin simmered with savory dashi egg over warm Japanese short-grain rice in a sealed bento box.",
                 category: .cookedMeal,
                 imagePaths: ["demo/bento.jpg"],
                 priceMode: .discounted,
@@ -1060,7 +1060,7 @@ public actor InMemoryFoodLoopEngine:
                 pickupEndAt: now.addingTimeInterval(125 * 60),
                 storageMethod: .hotAbove63C,
                 storageAttestation: true,
-                allergenDisclosure: ["ไข่", "แป้งสาลี / กลูเตน", "ถั่วเหลือง"],
+                allergenDisclosure: ["Eggs", "Wheat / Gluten", "Soy"],
                 allergenUnknown: false,
                 status: .published,
                 createdAt: now.addingTimeInterval(-20 * 60)
@@ -1075,8 +1075,8 @@ public actor InMemoryFoodLoopEngine:
                 pickupAddress: prov10.pickupAddress,
                 pickupInstructions: prov10.pickupInstructions,
                 coordinate: prov10.coordinate,
-                title: "ข้าวหน้าไก่เทอริยากิ (กล่องปันอิ่มฟรี)",
-                description: "ชุดอาหารญี่ปุ่นปรุงสุกใหม่ประจำวัน แบ่งปันฟรีให้ผู้รับย่านอโศกเพื่อไม่ให้เหลือทิ้ง",
+                title: "Teriyaki Chicken Rice (Community Free Box)",
+                description: "Freshly grilled glazed teriyaki chicken over warm rice, shared free with Asok neighbors to ensure zero food waste.",
                 category: .cookedMeal,
                 imagePaths: ["demo/bento.jpg"],
                 priceMode: .free,
@@ -1090,7 +1090,7 @@ public actor InMemoryFoodLoopEngine:
                 pickupEndAt: now.addingTimeInterval(90 * 60),
                 storageMethod: .hotAbove63C,
                 storageAttestation: true,
-                allergenDisclosure: ["ถั่วเหลือง", "งา"],
+                allergenDisclosure: ["Soy", "Sesame"],
                 allergenUnknown: false,
                 status: .published,
                 createdAt: now.addingTimeInterval(-14 * 60)
@@ -1105,8 +1105,8 @@ public actor InMemoryFoodLoopEngine:
                 pickupAddress: prov11.pickupAddress,
                 pickupInstructions: prov11.pickupInstructions,
                 coordinate: prov11.coordinate,
-                title: "สตรอว์เบอร์รีชอร์ตเค้กฝรั่งเศส (ชุด 2 ชิ้น)",
-                description: "เค้กครีมสดโฮมเมดจากเชฟปาติสเซอรี เก็บในตู้แช่ควบคุมอุณหภูมิต่ำกว่า 5°C ลดพิเศษ 50%",
+                title: "French Strawberry Shortcake (2 Slices)",
+                description: "Patisserie chef-crafted fresh cream shortcake kept strictly below 5°C — 50% closing-hour markdown.",
                 category: .bakery,
                 imagePaths: ["demo/cake.jpg"],
                 priceMode: .discounted,
@@ -1120,7 +1120,7 @@ public actor InMemoryFoodLoopEngine:
                 pickupEndAt: now.addingTimeInterval(70 * 60),
                 storageMethod: .chilledBelow5C,
                 storageAttestation: true,
-                allergenDisclosure: ["นม", "ไข่", "แป้งสาลี / กลูเตน"],
+                allergenDisclosure: ["Dairy", "Eggs", "Wheat / Gluten"],
                 allergenUnknown: false,
                 status: .published,
                 createdAt: now.addingTimeInterval(-28 * 60)
@@ -1135,8 +1135,8 @@ public actor InMemoryFoodLoopEngine:
                 pickupAddress: prov12.pickupAddress,
                 pickupInstructions: prov12.pickupInstructions,
                 coordinate: prov12.coordinate,
-                title: "ถุงผักสลัดและผลไม้ออร์แกนิกคัดสด",
-                description: "ผักสลัดไฮโดรโปนิกส์และผลไม้สดตามฤดูกาลที่ยังมีคุณภาพดีเยี่ยม คัดแยกสะอาดในถุงซีลแช่เย็น",
+                title: "Organic Salad Greens & Fruit Bag",
+                description: "Peak-fresh hydroponic salad greens and seasonal local fruit curated and chilled in a sealed zero-waste produce pack.",
                 category: .freshProduce,
                 imagePaths: ["demo/fruitbox.jpg"],
                 priceMode: .discounted,
@@ -1165,8 +1165,8 @@ public actor InMemoryFoodLoopEngine:
                 pickupAddress: prov13.pickupAddress,
                 pickupInstructions: prov13.pickupInstructions,
                 coordinate: prov13.coordinate,
-                title: "ผัดซีอิ๊วเส้นใหญ่ไก่คะน้าเตาถ่าน",
-                description: "เส้นใหญ่ผัดซีอิ๊วหอมกลิ่นกระทะใส่ไก่นุ่ม ไข่ และยอดคะน้าสด บรรจุกล่องพร้อมรับประทาน",
+                title: "Wok-Fired Chicken Pad See Ew",
+                description: "Charcoal wok-seared wide rice noodles with tender chicken, egg, and crisp Chinese broccoli packed hot.",
                 category: .cookedMeal,
                 imagePaths: ["demo/noodle.jpg"],
                 priceMode: .discounted,
@@ -1180,7 +1180,7 @@ public actor InMemoryFoodLoopEngine:
                 pickupEndAt: now.addingTimeInterval(135 * 60),
                 storageMethod: .hotAbove63C,
                 storageAttestation: true,
-                allergenDisclosure: ["ไข่", "ถั่วเหลือง", "แป้งสาลี / กลูเตน"],
+                allergenDisclosure: ["Eggs", "Soy", "Wheat / Gluten"],
                 allergenUnknown: false,
                 status: .published,
                 createdAt: now.addingTimeInterval(-16 * 60)
@@ -1195,8 +1195,8 @@ public actor InMemoryFoodLoopEngine:
                 pickupAddress: prov13.pickupAddress,
                 pickupInstructions: prov13.pickupInstructions,
                 coordinate: prov13.coordinate,
-                title: "ผัดไทยกุ้งสดซอสมะขาม (กล่องพิเศษ)",
-                description: "ผัดไทยสูตรทองหล่อพร้อมกุ้งสด ถั่วงอก และมะนาวซีก แยกถั่วลิสงบดให้เรียบร้อย",
+                title: "Tamarind Prawn Pad Thai (Chef Box)",
+                description: "Thonglor signature tamarind Pad Thai with fresh prawns, crisp bean sprouts, lime, and crushed peanuts packed separately.",
                 category: .cookedMeal,
                 imagePaths: ["demo/padthai.jpg"],
                 priceMode: .discounted,
@@ -1210,7 +1210,7 @@ public actor InMemoryFoodLoopEngine:
                 pickupEndAt: now.addingTimeInterval(100 * 60),
                 storageMethod: .hotAbove63C,
                 storageAttestation: true,
-                allergenDisclosure: ["กุ้ง / สัตว์มีเปลือก", "ไข่", "ถั่วลิสง"],
+                allergenDisclosure: ["Shellfish / Shrimp", "Eggs", "Peanuts"],
                 allergenUnknown: false,
                 status: .published,
                 createdAt: now.addingTimeInterval(-12 * 60)
@@ -1225,8 +1225,8 @@ public actor InMemoryFoodLoopEngine:
                 pickupAddress: prov14.pickupAddress,
                 pickupInstructions: prov14.pickupInstructions,
                 coordinate: prov14.coordinate,
-                title: "อาโวคาโดโทสต์ซาวร์โดวจ์ + สลัดผักออร์แกนิก",
-                description: "ขนมปังซาวร์โดวจ์อบใหม่ปาดอาโวคาโดสด เสิร์ฟพร้อมผักสลัดออร์แกนิก เหลือจากรอบบรันช์",
+                title: "Sourdough Avocado Toast & Organic Salad",
+                description: "Artisan sourdough topped with smashed Hass avocado and organic greens from today's brunch service.",
                 category: .freshProduce,
                 imagePaths: ["demo/sandwich.jpg"],
                 priceMode: .discounted,
@@ -1240,7 +1240,7 @@ public actor InMemoryFoodLoopEngine:
                 pickupEndAt: now.addingTimeInterval(85 * 60),
                 storageMethod: .chilledBelow5C,
                 storageAttestation: true,
-                allergenDisclosure: ["แป้งสาลี / กลูเตน", "ไข่"],
+                allergenDisclosure: ["Wheat / Gluten", "Eggs"],
                 allergenUnknown: false,
                 status: .published,
                 createdAt: now.addingTimeInterval(-17 * 60)
@@ -1255,8 +1255,8 @@ public actor InMemoryFoodLoopEngine:
                 pickupAddress: prov14.pickupAddress,
                 pickupInstructions: prov14.pickupInstructions,
                 coordinate: prov14.coordinate,
-                title: "โคลด์บรูว์ลาเต้คั่วกลาง (ขวดแบ่งปันฟรี)",
-                description: "กาแฟสกัดเย็นคั่วกลางผสมนมสด เก็บเย็นตลอดวัน แบ่งปันฟรีให้ผู้รับย่านเอกมัยก่อนปิดบาร์",
+                title: "Medium-Roast Cold Brew Latte (Free)",
+                description: "18-hour slow-steeped Arabica cold brew with fresh milk, bottled chilled and shared free before closing.",
                 category: .beverage,
                 imagePaths: ["demo/coffee.jpg"],
                 priceMode: .free,
@@ -1270,7 +1270,7 @@ public actor InMemoryFoodLoopEngine:
                 pickupEndAt: now.addingTimeInterval(115 * 60),
                 storageMethod: .chilledBelow5C,
                 storageAttestation: true,
-                allergenDisclosure: ["นม"],
+                allergenDisclosure: ["Dairy"],
                 allergenUnknown: false,
                 status: .published,
                 createdAt: now.addingTimeInterval(-11 * 60)
@@ -1285,8 +1285,8 @@ public actor InMemoryFoodLoopEngine:
                 pickupAddress: prov15.pickupAddress,
                 pickupInstructions: prov15.pickupInstructions,
                 coordinate: prov15.coordinate,
-                title: "ข้าวผัดกะเพราไก่ + ไข่ดาว (โครงการปันอิ่มนิสิตฟรี)",
-                description: "อาหารปรุงสดใหม่จากโรงอาหารกลางที่เตรียมไว้เกินจำนวน แบ่งปันฟรีให้นิสิตและคนในชุมชนจตุจักร",
+                title: "Chicken Basil Rice & Egg (Student Free Meal)",
+                description: "Freshly cooked surplus meal boxes from the campus central canteen, shared free with students and Chatuchak neighbors.",
                 category: .cookedMeal,
                 imagePaths: ["demo/krapow.jpg"],
                 priceMode: .free,
@@ -1300,7 +1300,7 @@ public actor InMemoryFoodLoopEngine:
                 pickupEndAt: now.addingTimeInterval(140 * 60),
                 storageMethod: .hotAbove63C,
                 storageAttestation: true,
-                allergenDisclosure: ["ไข่", "ถั่วเหลือง"],
+                allergenDisclosure: ["Eggs", "Soy"],
                 allergenUnknown: false,
                 status: .published,
                 createdAt: now.addingTimeInterval(-15 * 60)
@@ -1315,8 +1315,8 @@ public actor InMemoryFoodLoopEngine:
                 pickupAddress: prov16.pickupAddress,
                 pickupInstructions: prov16.pickupInstructions,
                 coordinate: prov16.coordinate,
-                title: "กล่องผลไม้รวมพร้อมทาน 4 ชนิด (แจกฟรี)",
-                description: "มะม่วง แคนตาลูป แตงโม และฝรั่งปอกสดสะอาดในกล่องแช่เย็น แจกฟรีให้ชุมชนย่านลาดพร้าว",
+                title: "Assorted Fresh Fruit Cup (Free)",
+                description: "Freshly peeled ripe mango, cantaloupe, watermelon, and guava chilled in a clean sealed box — shared free in Lat Phrao.",
                 category: .freshProduce,
                 imagePaths: ["demo/fruitbox.jpg"],
                 priceMode: .free,
@@ -1367,7 +1367,7 @@ public actor InMemoryFoodLoopEngine:
             id: "res_demo_001",
             referenceCode: "#FL20261123-0034",
             listingId: "list_mangostickyrice",
-            listingTitle: "ข้าวเหนียวมะม่วง",
+            listingTitle: "Mango Sticky Rice",
             providerId: prov1.id,
             providerOwnerUid: prov1.ownerUid,
             providerName: prov1.name,
@@ -1394,9 +1394,9 @@ public actor InMemoryFoodLoopEngine:
         // immediately showcases multi-order Batch Advancement & Step 3 Vision OCR safety checks
         // (owned by separate neighbor seekers so seeker@foodloop.app's personal list stays untouched).
         let kdsPeakOrders: [(id: String, ref: String, listingId: String, title: String, seekerUid: String, qty: Int, priceMode: PriceMode, amount: Int, endMins: Double, createdMinsAgo: Double)] = [
-            ("res_demo_kds_002", "#FL20261123-0041", "list_krapow", "ข้าวผัดกะเพราไก่ไข่ดาว", "demo_seeker_kds_2", 2, .discounted, 7800, 18, 12),
-            ("res_demo_kds_003", "#FL20261123-0045", "list_thaitea", "ชาไทยเย็น (บรรจุขวด)", "demo_seeker_kds_3", 1, .free, 0, 35, 6),
-            ("res_demo_kds_004", "#FL20261123-0048", "list_krapow", "ข้าวผัดกะเพราไก่ไข่ดาว", "demo_seeker_kds_4", 1, .discounted, 3900, 24, 9)
+            ("res_demo_kds_002", "#FL20261123-0041", "list_krapow", "Basil Stir-Fry Chicken & Fried Egg", "demo_seeker_kds_2", 2, .discounted, 7800, 18, 12),
+            ("res_demo_kds_003", "#FL20261123-0045", "list_thaitea", "Iced Thai Milk Tea (Bottled)", "demo_seeker_kds_3", 1, .free, 0, 35, 6),
+            ("res_demo_kds_004", "#FL20261123-0048", "list_krapow", "Basil Stir-Fry Chicken & Fried Egg", "demo_seeker_kds_4", 1, .discounted, 3900, 24, 9)
         ]
         for order in kdsPeakOrders {
             let reqId = "seed-\(order.id)"
@@ -1434,7 +1434,7 @@ public actor InMemoryFoodLoopEngine:
             id: "res_demo_002",
             referenceCode: "#FL20261122-0018",
             listingId: "list_khaomangai",
-            listingTitle: "ข้าวมันไก่ (เหลือวันนี้)",
+            listingTitle: "Hainanese Chicken Rice (Today's Surplus)",
             providerId: prov2.id,
             providerOwnerUid: prov2.ownerUid,
             providerName: prov2.name,
@@ -1531,7 +1531,7 @@ public actor InMemoryFoodLoopEngine:
               let credential = passwordCredentials[normalized],
               PasswordHasher.verify(password: password, against: credential)
         else {
-            throw FoodLoopError.invalidInput("อีเมลหรือรหัสผ่านไม่ถูกต้อง")
+            throw FoodLoopError.invalidInput("Invalid email or password.")
         }
         activeUserId = matched.id
         persistAccountStateIfNeeded()
@@ -1547,16 +1547,16 @@ public actor InMemoryFoodLoopEngine:
         let trimmedName = displayName.trimmingCharacters(in: .whitespacesAndNewlines)
         let normalized = PasswordHasher.normalizeEmail(email)
         guard trimmedName.count >= 2 else {
-            throw FoodLoopError.invalidInput("กรุณากรอกชื่อแสดงผลอย่างน้อย 2 ตัวอักษร")
+            throw FoodLoopError.invalidInput("Display name must be at least 2 characters.")
         }
         guard PasswordHasher.isValidEmail(normalized) else {
-            throw FoodLoopError.invalidInput("กรุณากรอกรูปแบบอีเมลให้ถูกต้อง")
+            throw FoodLoopError.invalidInput("Please enter a valid email address.")
         }
         guard password.count >= 6 else {
-            throw FoodLoopError.invalidInput("กรุณาตั้งรหัสผ่านอย่างน้อย 6 ตัวอักษร")
+            throw FoodLoopError.invalidInput("Password must be at least 6 characters.")
         }
         if users.values.contains(where: { PasswordHasher.normalizeEmail($0.email) == normalized }) {
-            throw FoodLoopError.invalidInput("อีเมลนี้ถูกใช้งานแล้ว กรุณาเข้าสู่ระบบด้วยรหัสผ่านเดิม")
+            throw FoodLoopError.invalidInput("This email is already registered. Please sign in with your password.")
         }
         let uniqueSuffix = UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(12).lowercased()
         let user = UserProfile(
@@ -1585,10 +1585,10 @@ public actor InMemoryFoodLoopEngine:
         let trimmedName = displayName.trimmingCharacters(in: .whitespacesAndNewlines)
         let normalized = PasswordHasher.normalizeEmail(email)
         guard trimmedName.count >= 2 else {
-            throw FoodLoopError.invalidInput("กรุณากรอกชื่อแสดงผลอย่างน้อย 2 ตัวอักษร")
+            throw FoodLoopError.invalidInput("Display name must be at least 2 characters.")
         }
         guard PasswordHasher.isValidEmail(normalized) else {
-            throw FoodLoopError.invalidInput("ไม่พบอีเมลที่ถูกต้องจากบัญชี \(provider.displayName)")
+            throw FoodLoopError.invalidInput("No valid email found from your \(provider.displayName) account.")
         }
 
         // If Merchant portal is chosen in local pilot mode, link seamlessly to the verified pilot merchant store
@@ -1639,13 +1639,13 @@ public actor InMemoryFoodLoopEngine:
         guard let existingCred = passwordCredentials[normalized],
               PasswordHasher.verify(password: currentPassword, against: existingCred)
         else {
-            throw FoodLoopError.invalidInput("รหัสผ่านปัจจุบันไม่ถูกต้อง")
+            throw FoodLoopError.invalidInput("Current password is incorrect.")
         }
         guard newPassword.count >= 6 else {
-            throw FoodLoopError.invalidInput("รหัสผ่านใหม่ต้องมีอย่างน้อย 6 ตัวอักษร")
+            throw FoodLoopError.invalidInput("New password must be at least 6 characters.")
         }
         guard currentPassword != newPassword else {
-            throw FoodLoopError.invalidInput("รหัสผ่านใหม่ต้องแตกต่างจากรหัสผ่านปัจจุบัน")
+            throw FoodLoopError.invalidInput("New password must differ from your current password.")
         }
         passwordCredentials[normalized] = PasswordHasher.hash(password: newPassword)
         auditLog.append((action: "PASSWORD_CHANGED", targetId: uid, date: currentTime()))
@@ -1717,14 +1717,14 @@ public actor InMemoryFoodLoopEngine:
         }
         let trimmedName = input.displayName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmedName.count >= 2, trimmedName.count <= 100 else {
-            throw FoodLoopError.invalidInput("กรุณากรอกชื่อแสดงผลระหว่าง 2 – 100 ตัวอักษร")
+            throw FoodLoopError.invalidInput("Display name must be between 2 and 100 characters.")
         }
 
         let cleanedPhone = input.phoneNumber?.trimmingCharacters(in: .whitespacesAndNewlines)
         if let cleanedPhone, !cleanedPhone.isEmpty {
             let digits = cleanedPhone.filter(\.isNumber)
             guard digits.count >= 9 && digits.count <= 12 else {
-                throw FoodLoopError.invalidInput("กรุณากรอกเบอร์โทรศัพท์ที่ถูกต้อง (9–10 หลัก)")
+                throw FoodLoopError.invalidInput("Please enter a valid phone number (9–10 digits).")
             }
             user.phoneNumber = cleanedPhone
         } else {
@@ -1751,21 +1751,21 @@ public actor InMemoryFoodLoopEngine:
         }
         let fullName = input.legalFullName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard fullName.count >= 2 else {
-            throw FoodLoopError.invalidInput("กรุณากรอกชื่อ-นามสกุลตามเอกสารยืนยันตัวตน")
+            throw FoodLoopError.invalidInput("Please enter your full name matching your ID document.")
         }
         let phoneDigits = input.phoneNumber.filter(\.isNumber)
         guard phoneDigits.count >= 9 && phoneDigits.count <= 12 else {
-            throw FoodLoopError.invalidInput("กรุณากรอกเบอร์โทรศัพท์ที่ถูกต้อง")
+            throw FoodLoopError.invalidInput("Please enter a valid phone number.")
         }
         guard input.phoneOTPVerified else {
-            throw FoodLoopError.invalidInput("กรุณายืนยันรหัส OTP ของเบอร์โทรศัพท์ก่อนดำเนินการต่อ")
+            throw FoodLoopError.invalidInput("Please verify your phone OTP code before continuing.")
         }
         let lastFour = String(input.documentLastFourDigits.filter(\.isNumber).suffix(4))
         guard lastFour.count == 4 else {
-            throw FoodLoopError.invalidInput("กรุณากรอกเลขท้าย 4 หลักของเอกสารยืนยันตัวตน")
+            throw FoodLoopError.invalidInput("Please enter the last 4 digits of your ID document.")
         }
         guard input.acceptedPDPAConsent else {
-            throw FoodLoopError.invalidInput("กรุณายอมรับเงื่อนไขการคุ้มครองข้อมูลส่วนบุคคล (PDPA)")
+            throw FoodLoopError.invalidInput("Please accept the PDPA privacy consent.")
         }
 
         let now = currentTime()
@@ -1815,7 +1815,7 @@ public actor InMemoryFoodLoopEngine:
 
     public func fetchAllProvidersForAdmin() async throws -> [ProviderProfile] {
         guard let uid = activeUserId, users[uid]?.role == .admin else {
-            throw FoodLoopError.permissionDenied("เฉพาะผู้ดูแลระบบเท่านั้น")
+            throw FoodLoopError.permissionDenied("Admin privileges required.")
         }
         return providers.values.sorted { $0.createdAt > $1.createdAt }
     }
@@ -1823,7 +1823,7 @@ public actor InMemoryFoodLoopEngine:
     public func submitApplication(_ input: ProviderApplicationInput) async throws -> ProviderProfile {
         guard let uid = activeUserId else { throw FoodLoopError.unauthenticated }
         if let existing = providers.values.first(where: { $0.ownerUid == uid && $0.verificationStatus != .rejected }) {
-            throw FoodLoopError.preconditionFailed("คุณส่งใบสมัครร้านค้าแล้ว (สถานะ: \(existing.verificationStatus.displayNameTh))")
+            throw FoodLoopError.preconditionFailed("You have already submitted a store application (status: \(existing.verificationStatus.rawValue)).")
         }
         let provider = ProviderProfile(
             id: "prov_\(UUID().uuidString.prefix(8).lowercased())",
@@ -1857,7 +1857,7 @@ public actor InMemoryFoodLoopEngine:
         openingHours: String
     ) async throws -> ProviderProfile {
         guard let uid = activeUserId, var prov = providers[providerId], prov.ownerUid == uid else {
-            throw FoodLoopError.permissionDenied("ไม่มีสิทธิ์แก้ไขข้อมูลร้านค้านี้")
+            throw FoodLoopError.permissionDenied("You do not have permission to edit this store profile.")
         }
         prov.name = name
         prov.phone = phone
@@ -1874,10 +1874,10 @@ public actor InMemoryFoodLoopEngine:
         reason: String
     ) async throws -> ProviderProfile {
         guard let uid = activeUserId, users[uid]?.role == .admin else {
-            throw FoodLoopError.permissionDenied("เฉพาะผู้ดูแลระบบเท่านั้นที่อนุมัติร้านค้าได้")
+            throw FoodLoopError.permissionDenied("Only administrators can approve partner stores.")
         }
         guard var prov = providers[providerId] else {
-            throw FoodLoopError.notFound("ไม่พบข้อมูลร้านค้า")
+            throw FoodLoopError.notFound("Store profile not found.")
         }
         prov.verificationStatus = decision
         prov.verificationNotes = reason
@@ -2015,13 +2015,13 @@ public actor InMemoryFoodLoopEngine:
 
     public func fetchListing(id: String) async throws -> FoodListing {
         guard let listing = listings[id] else {
-            throw FoodLoopError.notFound("ไม่พบรายการอาหาร")
+            throw FoodLoopError.notFound("Food listing not found.")
         }
         return listing
     }
 
     public func uploadListingPhoto(ownerUid: String, jpegData: Data) async throws -> String {
-        guard !jpegData.isEmpty else { throw FoodLoopError.invalidInput("ไฟล์รูปภาพไม่ถูกต้อง") }
+        guard !jpegData.isEmpty else { throw FoodLoopError.invalidInput("Invalid image file.") }
         return "listings/\(ownerUid)/\(UUID().uuidString.prefix(8))/photo.jpg"
     }
 
@@ -2033,13 +2033,13 @@ public actor InMemoryFoodLoopEngine:
             throw FoodLoopError.invalidInput(first)
         }
         guard let provider = providers[input.providerId] else {
-            throw FoodLoopError.notFound("ไม่พบข้อมูลร้านค้า")
+            throw FoodLoopError.notFound("Store profile not found.")
         }
         guard provider.ownerUid == uid else {
-            throw FoodLoopError.permissionDenied("เฉพาะเจ้าของร้านค้าเท่านั้นที่เผยแพร่รายการได้")
+            throw FoodLoopError.permissionDenied("Only the store owner can publish listings.")
         }
         guard provider.isApproved else {
-            throw FoodLoopError.permissionDenied("ร้านค้ายังไม่ได้รับการอนุมัติ ไม่สามารถเผยแพร่รายการอาหารได้")
+            throw FoodLoopError.permissionDenied("Store is not approved yet and cannot publish listings.")
         }
 
         let listing = FoodListing(
@@ -2104,24 +2104,24 @@ public actor InMemoryFoodLoopEngine:
         reason: String?
     ) async throws -> FoodListing {
         guard let uid = activeUserId else { throw FoodLoopError.unauthenticated }
-        guard var listing = listings[id] else { throw FoodLoopError.notFound("ไม่พบรายการอาหาร") }
+        guard var listing = listings[id] else { throw FoodLoopError.notFound("Food listing not found.") }
         let isAdmin = users[uid]?.role == .admin
         guard listing.providerOwnerUid == uid || isAdmin else {
-            throw FoodLoopError.permissionDenied("ไม่มีสิทธิ์แก้ไขรายการนี้")
+            throw FoodLoopError.permissionDenied("You do not have permission to edit this listing.")
         }
         let now = currentTime()
 
         if let newOffer = offerPriceSatang {
             if listing.priceMode == .free {
                 guard newOffer == 0 else {
-                    throw FoodLoopError.invalidInput("อาหารแจกฟรีต้องมีราคา ฿0")
+                    throw FoodLoopError.invalidInput("Free community meals must stay ฿0.")
                 }
             } else {
                 guard newOffer > 0 else {
-                    throw FoodLoopError.invalidInput("ราคาพิเศษต้องมากกว่า ฿0")
+                    throw FoodLoopError.invalidInput("Special offer price must be greater than ฿0.")
                 }
                 if let orig = listing.originalPriceSatang, newOffer >= orig {
-                    throw FoodLoopError.invalidInput("ราคาพิเศษต้องต่ำกว่าราคาปกติ")
+                    throw FoodLoopError.invalidInput("Offer price must be lower than regular price.")
                 }
             }
             listing.offerPriceSatang = newOffer
@@ -2129,14 +2129,14 @@ public actor InMemoryFoodLoopEngine:
 
         if let newPickupEnd = pickupEndAt {
             guard newPickupEnd > now else {
-                throw FoodLoopError.invalidInput("เวลาปิดรับอาหารต้องเป็นเวลาในอนาคต")
+                throw FoodLoopError.invalidInput("Pickup cutoff time must be in the future.")
             }
             guard newPickupEnd > listing.pickupStartAt else {
-                throw FoodLoopError.invalidInput("เวลาปิดรับต้องหลังเวลาเริ่มรับอาหาร")
+                throw FoodLoopError.invalidInput("Pickup cutoff must be after pickup start time.")
             }
             let maxSafeEnd = listing.preparedAt.addingTimeInterval(Double(PilotPolicy.maxPickupHorizonHours) * 3600.0)
             guard newPickupEnd <= maxSafeEnd else {
-                throw FoodLoopError.invalidInput("เวลาปิดรับต้องไม่เกิน \(PilotPolicy.maxPickupHorizonHours) ชม. หลังปรุงเสร็จเพื่อความปลอดภัย")
+                throw FoodLoopError.invalidInput("Pickup cutoff cannot exceed \(PilotPolicy.maxPickupHorizonHours)h after preparation for food safety.")
             }
             listing.pickupEndAt = newPickupEnd
         }
@@ -2144,7 +2144,7 @@ public actor InMemoryFoodLoopEngine:
         if let newTotal = totalQuantity {
             let reserved = listing.totalQuantity - listing.availableQuantity
             guard newTotal >= reserved, newTotal <= PilotPolicy.maxUnitsPerListing else {
-                throw FoodLoopError.preconditionFailed("ไม่สามารถลดจำนวนต่ำกว่ายอดที่จองแล้ว (\(reserved) ชุด)")
+                throw FoodLoopError.preconditionFailed("Cannot reduce quantity below reserved portions (\(reserved) sets).")
             }
             listing.totalQuantity = newTotal
             listing.availableQuantity = newTotal - reserved
@@ -2173,10 +2173,10 @@ public actor InMemoryFoodLoopEngine:
     ) async throws -> PickupPass {
         guard let uid = activeUserId else { throw FoodLoopError.unauthenticated }
         guard (1...PilotPolicy.maxUnitsPerReservation).contains(quantity) else {
-            throw FoodLoopError.invalidInput("จองได้ครั้งละ 1 – \(PilotPolicy.maxUnitsPerReservation) ชุด")
+            throw FoodLoopError.invalidInput("You can reserve 1 – \(PilotPolicy.maxUnitsPerReservation) portions per order.")
         }
         guard requestId.count >= 8 else {
-            throw FoodLoopError.invalidInput("รหัสคำขอไม่ถูกต้อง")
+            throw FoodLoopError.invalidInput("Invalid request ID.")
         }
 
         let idemKey = "\(uid)_\(requestId)"
@@ -2190,21 +2190,21 @@ public actor InMemoryFoodLoopEngine:
 
         let now = currentTime()
         guard var listing = listings[listingId] else {
-            throw FoodLoopError.notFound("ไม่พบรายการอาหารนี้")
+            throw FoodLoopError.notFound("Food listing not found.")
         }
         guard listing.status == .published else {
-            throw FoodLoopError.preconditionFailed("รายการอาหารนี้ปิดรับจองแล้ว")
+            throw FoodLoopError.preconditionFailed("This listing is closed for reservations.")
         }
         guard now < listing.pickupEndAt else {
-            throw FoodLoopError.preconditionFailed("หมดเวลารับอาหารสำหรับรายการนี้แล้ว")
+            throw FoodLoopError.preconditionFailed("The pickup window for this listing has ended.")
         }
         guard listing.availableQuantity >= quantity else {
             throw FoodLoopError.preconditionFailed(
-                listing.availableQuantity == 0 ? "อาหารรายการนี้ถูกจองหมดแล้ว" : "เหลือเพียง \(listing.availableQuantity) ชุด"
+                listing.availableQuantity == 0 ? "This dish is sold out." : "Only \(listing.availableQuantity) portions remaining."
             )
         }
         guard let provider = providers[listing.providerId], provider.isApproved else {
-            throw FoodLoopError.preconditionFailed("ร้านค้านี้ถูกระงับหรือไม่พร้อมรับจองในขณะนี้")
+            throw FoodLoopError.preconditionFailed("This store is temporarily unavailable for reservations.")
         }
 
         // Atomic decrement
@@ -2258,17 +2258,17 @@ public actor InMemoryFoodLoopEngine:
             return existing
         }
         guard var reservation = reservations[id] else {
-            throw FoodLoopError.notFound("ไม่พบรายการจอง")
+            throw FoodLoopError.notFound("Reservation not found.")
         }
 
         let isSeeker = reservation.seekerUid == uid
         let isProvider = reservation.providerOwnerUid == uid
         let isAdmin = users[uid]?.role == .admin
         guard isSeeker || isProvider || isAdmin else {
-            throw FoodLoopError.permissionDenied("ไม่มีสิทธิ์ยกเลิกรายการจองนี้")
+            throw FoodLoopError.permissionDenied("You do not have permission to cancel this reservation.")
         }
         guard reservation.status == .confirmed else {
-            throw FoodLoopError.preconditionFailed("ไม่สามารถยกเลิกรายการจองในสถานะปัจจุบันได้")
+            throw FoodLoopError.preconditionFailed("This reservation cannot be cancelled in its current status.")
         }
 
         let now = currentTime()
@@ -2283,7 +2283,7 @@ public actor InMemoryFoodLoopEngine:
         }
 
         reservation.status = isSeeker ? .cancelledBySeeker : .cancelledByProvider
-        reservation.cancellationReason = reason.isEmpty ? "ยกเลิกโดยผู้รับอาหาร" : reason
+        reservation.cancellationReason = reason.isEmpty ? "Cancelled by diner" : reason
         reservation.stockReturned = restoredStock
         reservations[id] = reservation
         idempotencyMap[cancelKey] = id
@@ -2345,10 +2345,10 @@ public actor InMemoryFoodLoopEngine:
 
     public func updateReservationPrepStage(reservationId: String, stageKey: String, note: String?) async throws {
         guard var reservation = reservations[reservationId] else {
-            throw FoodLoopError.notFound("ไม่พบรายการจอง")
+            throw FoodLoopError.notFound("Reservation not found.")
         }
         guard let stage = FoodPreparationStage(backendStageKey: stageKey) else {
-            throw FoodLoopError.invalidInput("สถานะการเตรียมอาหารไม่ถูกต้อง")
+            throw FoodLoopError.invalidInput("Invalid food preparation stage.")
         }
         reservation.preparationStage = stage
         reservations[reservationId] = reservation
@@ -2359,14 +2359,14 @@ public actor InMemoryFoodLoopEngine:
     public func sendDinerArrivalPing(reservationId: String, status: DinerArrivalStatus) async throws -> Reservation {
         guard let uid = activeUserId else { throw FoodLoopError.unauthenticated }
         guard var reservation = reservations[reservationId] else {
-            throw FoodLoopError.notFound("ไม่พบรายการจอง")
+            throw FoodLoopError.notFound("Reservation not found.")
         }
         let isAdmin = users[uid]?.role == .admin
         guard reservation.seekerUid == uid || isAdmin else {
-            throw FoodLoopError.permissionDenied("ไม่มีสิทธิ์ส่งสถานะการเดินทางสำหรับรายการนี้")
+            throw FoodLoopError.permissionDenied("You do not have permission to update arrival status for this order.")
         }
         guard reservation.status == .confirmed else {
-            throw FoodLoopError.preconditionFailed("สามารถแจ้งสถานะการเดินทางได้เฉพาะรายการที่ยืนยันแล้วเท่านั้น")
+            throw FoodLoopError.preconditionFailed("Arrival updates are only available for confirmed reservations.")
         }
         let now = currentTime()
         reservation.dinerArrivalStatus = status
@@ -2409,7 +2409,7 @@ public actor InMemoryFoodLoopEngine:
         guard let resId = matchedId, var reservation = reservations[resId] else {
             return PickupVerificationResult(
                 outcome: .invalid,
-                message: "ไม่พบข้อมูลการจองสำหรับ QR Code หรือรหัสนี้",
+                message: "No reservation found for this QR code or reference.",
                 receipt: nil
             )
         }
@@ -2418,7 +2418,7 @@ public actor InMemoryFoodLoopEngine:
         guard reservation.providerOwnerUid == uid else {
             return PickupVerificationResult(
                 outcome: .invalid,
-                message: "QR Code นี้ไม่ใช่รายการจองของร้านคุณ",
+                message: "This QR code does not belong to your store.",
                 receipt: nil
             )
         }
@@ -2427,7 +2427,7 @@ public actor InMemoryFoodLoopEngine:
         if reservation.status == .pickedUp || tokenConsumed.contains(resId) {
             return PickupVerificationResult(
                 outcome: .alreadyUsed,
-                message: "QR Code นี้ถูกใช้ยืนยันการรับอาหารแล้ว",
+                message: "This QR code has already been redeemed.",
                 receipt: nil
             )
         }
@@ -2435,7 +2435,7 @@ public actor InMemoryFoodLoopEngine:
         if reservation.status == .cancelledBySeeker || reservation.status == .cancelledByProvider {
             return PickupVerificationResult(
                 outcome: .invalid,
-                message: "รายการจองนี้ถูกยกเลิกแล้ว",
+                message: "This reservation has been cancelled.",
                 receipt: nil
             )
         }
@@ -2445,7 +2445,7 @@ public actor InMemoryFoodLoopEngine:
         if reservation.status == .expired || reservation.status == .noShow || now > graceDeadline {
             return PickupVerificationResult(
                 outcome: .expired,
-                message: "หมดเวลารับอาหารสำหรับรายการจองนี้แล้ว",
+                message: "The pickup window for this reservation has expired.",
                 receipt: nil
             )
         }
@@ -2500,7 +2500,7 @@ public actor InMemoryFoodLoopEngine:
         )
         return PickupVerificationResult(
             outcome: .valid,
-            message: "ยืนยันการรับอาหารสำเร็จ!",
+            message: "Pickup verified successfully!",
             receipt: receipt
         )
     }
@@ -2552,10 +2552,10 @@ public actor InMemoryFoodLoopEngine:
             completedPickups: stats.pickups,
             activeProvidersCount: providerCount,
             weeklyUnits: [
-                WeeklyImpactPoint(id: "w1", label: "สัปดาห์ 1", units: w1),
-                WeeklyImpactPoint(id: "w2", label: "สัปดาห์ 2", units: w2),
-                WeeklyImpactPoint(id: "w3", label: "สัปดาห์ 3", units: w3),
-                WeeklyImpactPoint(id: "w4", label: "สัปดาห์ 4", units: w4)
+                WeeklyImpactPoint(id: "w1", label: "Week 1", units: w1),
+                WeeklyImpactPoint(id: "w2", label: "Week 2", units: w2),
+                WeeklyImpactPoint(id: "w3", label: "Week 3", units: w3),
+                WeeklyImpactPoint(id: "w4", label: "Week 4", units: w4)
             ]
         )
     }
@@ -2586,14 +2586,14 @@ public actor InMemoryFoodLoopEngine:
 
     public func fetchOpenReports() async throws -> [SafetyReport] {
         guard let uid = activeUserId, users[uid]?.role == .admin else {
-            throw FoodLoopError.permissionDenied("เฉพาะผู้ดูแลระบบเท่านั้น")
+            throw FoodLoopError.permissionDenied("Admin privileges required.")
         }
         return reports.values.filter { $0.status == "open" }.sorted { $0.createdAt > $1.createdAt }
     }
 
     public func pauseTarget(targetType: String, targetId: String, reason: String) async throws {
         guard let uid = activeUserId, users[uid]?.role == .admin else {
-            throw FoodLoopError.permissionDenied("เฉพาะผู้ดูแลระบบเท่านั้น")
+            throw FoodLoopError.permissionDenied("Admin privileges required.")
         }
         if targetType == "provider", var prov = providers[targetId] {
             prov.verificationStatus = .suspended
@@ -2635,60 +2635,60 @@ public actor InMemoryFoodLoopEngine:
         providerImpactUnits: inout [String: (free: Int, discounted: Int, pickups: Int)]
     ) {
         let seeds: [DistrictPartnerSeed] = [
-            // กรุงเทพกลาง (remaining 8)
-            DistrictPartnerSeed(zoneId: "phra_nakhon", storeName: "ครัวบางลำพู ริมคลอง", contactName: "คุณป้าสมจิตร", address: "ถนนพระสุเมรุ แขวงตลาดยอด เขตพระนคร", menuTitle: "ผัดไทยกุ้งสดเตาถ่าน", menuDescription: "ผัดไทยเส้นจันท์หอมซอสมะขาม ทำสดช่วงบ่ายพร้อมรับกลับบ้าน", category: .cookedMeal, imagePath: "demo/padthai.jpg", isFree: false, originalSatang: 7500, offerSatang: 4500, storageMethod: .hotAbove63C, allergens: ["กุ้ง / สัตว์มีเปลือก", "ไข่", "ถั่วลิสง"], quantity: 5, pickupWindowMinutes: 150),
-            DistrictPartnerSeed(zoneId: "dusit", storeName: "เบเกอรี่ศรีย่าน อบอุ่น", contactName: "คุณอรุณ อบสด", address: "ถนนสามเสน แขวงถนนนครไชยศรี เขตดุสิต", menuTitle: "ครัวซองต์เนยสดฝรั่งเศส (ชุด 2 ชิ้น)", menuDescription: "อบสดรอบเช้าเปลือกกรอบหอมเนยแท้ แบ่งปันช่วงบ่าย", category: .bakery, imagePath: "demo/croissant.jpg", isFree: false, originalSatang: 9000, offerSatang: 4900, storageMethod: .ambientSealed, allergens: ["แป้งสาลี / กลูเตน", "นม", "ไข่"], quantity: 4, pickupWindowMinutes: 140),
-            DistrictPartnerSeed(zoneId: "pom_prap_sattru_phai", storeName: "นางเลิ้ง คิทเช่น ปันอิ่ม", contactName: "คุณสุพจน์ ใจดี", address: "ตลาดนางเลิ้ง ถนนนครสวรรค์ เขตป้อมปราบศัตรูพ่าย", menuTitle: "ข้าวเหนียวมะม่วงน้ำดอกไม้ (แจกฟรี)", menuDescription: "ข้าวเหนียวมูนกะทิสดคู่เนื้อมะม่วงสุกหวานหอม แบ่งปันชุมชนย่านนางเลิ้ง", category: .bakery, imagePath: "demo/mango.jpg", isFree: true, originalSatang: nil, offerSatang: 0, storageMethod: .chilledBelow5C, allergens: ["กะทิ"], quantity: 4, pickupWindowMinutes: 120),
-            DistrictPartnerSeed(zoneId: "samphanthawong", storeName: "เยาวราช ทีเฮาส์ & ติ่มซำ", contactName: "คุณเหม่ยหลิง", address: "ถนนเยาวราช แขวงสัมพันธวงศ์ เขตสัมพันธวงศ์", menuTitle: "ชาไทยโบราณสูตรเยาวราช (บรรจุขวด)", menuDescription: "ชาไทยเข้มข้นชงสดในขวดปิดสนิทแช่เย็นพร้อมรับ", category: .beverage, imagePath: "demo/thaitea.jpg", isFree: false, originalSatang: 5500, offerSatang: 2900, storageMethod: .chilledBelow5C, allergens: ["นม"], quantity: 6, pickupWindowMinutes: 165),
-            DistrictPartnerSeed(zoneId: "din_daeng", storeName: "ครัวหอการค้า อิ่มคุ้ม", contactName: "คุณวิภา ปันสุข", address: "ถนนวิภาวดีรังสิต ซอย 2 เขตดินแดง", menuTitle: "ข้าวผัดกะเพราไก่ไข่ดาว (แจกฟรี)", menuDescription: "อาหารกล่องร้อนปรุงใหม่สำหรับนักศึกษาและชุมชนย่านดินแดง", category: .cookedMeal, imagePath: "demo/krapow.jpg", isFree: true, originalSatang: nil, offerSatang: 0, storageMethod: .hotAbove63C, allergens: ["ไข่", "ถั่วเหลือง"], quantity: 5, pickupWindowMinutes: 130),
-            DistrictPartnerSeed(zoneId: "huai_khwang", storeName: "พระราม 9 เบนโตะ คาเฟ่", contactName: "คุณนัท คิทเช่น", address: "ถนนพระราม 9 ซอย 7 เขตห้วยขวาง", menuTitle: "ข้าวหน้าหมูทงคัตสึเบนโตะ", menuDescription: "ข้าวญี่ปุ่นร้อนๆ คู่คัตสึกรอบและสลัดกะหล่ำปลีสด", category: .cookedMeal, imagePath: "demo/bento.jpg", isFree: false, originalSatang: 12900, offerSatang: 6900, storageMethod: .hotAbove63C, allergens: ["แป้งสาลี / กลูเตน", "ไข่", "ถั่วเหลือง"], quantity: 4, pickupWindowMinutes: 160),
-            DistrictPartnerSeed(zoneId: "ratchathewi", storeName: "กรีนการ์เด้น สลัด ราชเทวี", contactName: "คุณกานต์ สดใส", address: "ถนนพญาไท ใกล้ BTS ราชเทวี เขตราชเทวี", menuTitle: "สลัดผักไฮโดรโปนิกส์อกไก่ย่าง", menuDescription: "ผักสดกรอบคัดพิเศษพร้อมน้ำสลัดงาคั่วแยกซอง", category: .freshProduce, imagePath: "demo/salad.jpg", isFree: false, originalSatang: 9500, offerSatang: 5500, storageMethod: .chilledBelow5C, allergens: ["งา", "ถั่วเหลือง"], quantity: 5, pickupWindowMinutes: 135),
-            DistrictPartnerSeed(zoneId: "wang_thonglang", storeName: "ทาวน์อินทาวน์ บรันช์ & เบค", contactName: "คุณมายด์ เบเกอรี่", address: "ถนนศรีวรา แขวงพลับพลา เขตวังทองหลาง", menuTitle: "แซนด์วิชอโวคาโดไข่ต้มโฮลวีต", menuDescription: "ขนมปังโฮลวีตเนื้อนุ่มอัดแน่นอโวคาโดสดและไข่ต้ม", category: .bakery, imagePath: "demo/sandwich.jpg", isFree: false, originalSatang: 8900, offerSatang: 4900, storageMethod: .chilledBelow5C, allergens: ["แป้งสาลี / กลูเตน", "ไข่"], quantity: 4, pickupWindowMinutes: 145),
+            // Central Bangkok (remaining 8)
+            DistrictPartnerSeed(zoneId: "phra_nakhon", storeName: "Banglamphu Canal Kitchen", contactName: "Auntie Somjit", address: "Phra Sumen Rd, Talat Yot, Phra Nakhon", menuTitle: "Charcoal-Wok Prawn Pad Thai", menuDescription: "Chanthaburi rice noodles tossed in rich tamarind glaze, cooked fresh for afternoon pickup.", category: .cookedMeal, imagePath: "demo/padthai.jpg", isFree: false, originalSatang: 7500, offerSatang: 4500, storageMethod: .hotAbove63C, allergens: ["Shellfish / Shrimp", "Eggs", "Peanuts"], quantity: 5, pickupWindowMinutes: 150),
+            DistrictPartnerSeed(zoneId: "dusit", storeName: "Sriyan Warm Bakery", contactName: "Arun Baker", address: "Samsen Rd, Thanon Nakhon Chai Si, Dusit", menuTitle: "French Butter Croissants (2 pcs)", menuDescription: "Morning-baked flaky butter croissants with crisp golden layers ready for afternoon rescue.", category: .bakery, imagePath: "demo/croissant.jpg", isFree: false, originalSatang: 9000, offerSatang: 4900, storageMethod: .ambientSealed, allergens: ["Wheat / Gluten", "Dairy", "Eggs"], quantity: 4, pickupWindowMinutes: 140),
+            DistrictPartnerSeed(zoneId: "pom_prap_sattru_phai", storeName: "Nang Loeng Share Kitchen", contactName: "Supot Jaidee", address: "Nang Loeng Market, Nakhon Sawan Rd, Pom Prap Sattru Phai", menuTitle: "Nam Dok Mai Mango Sticky Rice (Free)", menuDescription: "Fresh coconut sticky rice paired with sweet ripe mango, shared free with Nang Loeng neighbors.", category: .bakery, imagePath: "demo/mango.jpg", isFree: true, originalSatang: nil, offerSatang: 0, storageMethod: .chilledBelow5C, allergens: ["Coconut Milk"], quantity: 4, pickupWindowMinutes: 120),
+            DistrictPartnerSeed(zoneId: "samphanthawong", storeName: "Yaowarat Tea House & Dim Sum", contactName: "Mei Ling", address: "Yaowarat Rd, Samphanthawong", menuTitle: "Heritage Yaowarat Iced Thai Tea (Bottled)", menuDescription: "Bold traditional Thai tea brewed fresh, sealed and chilled ready for pickup.", category: .beverage, imagePath: "demo/thaitea.jpg", isFree: false, originalSatang: 5500, offerSatang: 2900, storageMethod: .chilledBelow5C, allergens: ["Dairy"], quantity: 6, pickupWindowMinutes: 165),
+            DistrictPartnerSeed(zoneId: "din_daeng", storeName: "UTCC Campus Value Kitchen", contactName: "Wipa Pansuk", address: "Vibhavadi Rangsit Soi 2, Din Daeng", menuTitle: "Basil Stir-Fry Chicken & Egg (Free)", menuDescription: "Hot freshly packed meal boxes shared free for students and neighbors in Din Daeng.", category: .cookedMeal, imagePath: "demo/krapow.jpg", isFree: true, originalSatang: nil, offerSatang: 0, storageMethod: .hotAbove63C, allergens: ["Eggs", "Soy"], quantity: 5, pickupWindowMinutes: 130),
+            DistrictPartnerSeed(zoneId: "huai_khwang", storeName: "Rama IX Bento Café", contactName: "Nat Kitchen", address: "Rama IX Soi 7, Huai Khwang", menuTitle: "Crispy Pork Tonkatsu Bento", menuDescription: "Steaming Japanese rice served with golden panko pork cutlet and shredded cabbage.", category: .cookedMeal, imagePath: "demo/bento.jpg", isFree: false, originalSatang: 12900, offerSatang: 6900, storageMethod: .hotAbove63C, allergens: ["Wheat / Gluten", "Eggs", "Soy"], quantity: 4, pickupWindowMinutes: 160),
+            DistrictPartnerSeed(zoneId: "ratchathewi", storeName: "GreenGarden Salad · Ratchathewi", contactName: "Karn Sodsai", address: "Phaya Thai Rd near BTS Ratchathewi, Ratchathewi", menuTitle: "Grilled Chicken Hydroponic Salad", menuDescription: "Crisp locally grown greens with herb-grilled chicken and roasted sesame dressing on the side.", category: .freshProduce, imagePath: "demo/salad.jpg", isFree: false, originalSatang: 9500, offerSatang: 5500, storageMethod: .chilledBelow5C, allergens: ["Sesame", "Soy"], quantity: 5, pickupWindowMinutes: 135),
+            DistrictPartnerSeed(zoneId: "wang_thonglang", storeName: "Town in Town Brunch & Bake", contactName: "Mild Bakery", address: "Srivara Rd, Phlapphla, Wang Thonglang", menuTitle: "Whole-Wheat Avocado & Egg Sandwich", menuDescription: "Soft whole-wheat loaf stacked with ripe avocado and boiled egg, chilled fresh.", category: .bakery, imagePath: "demo/sandwich.jpg", isFree: false, originalSatang: 8900, offerSatang: 4900, storageMethod: .chilledBelow5C, allergens: ["Wheat / Gluten", "Eggs"], quantity: 4, pickupWindowMinutes: 145),
 
-            // กรุงเทพใต้ (remaining 5)
-            DistrictPartnerSeed(zoneId: "bang_kho_laem", storeName: "เจริญกรุง โฮมเมด เค้ก", contactName: "คุณแพรวา หอมกรุ่น", address: "ถนนเจริญกรุง แขวงวัดพระยาไกร เขตบางคอแหลม", menuTitle: "ชอร์ตเค้กสตรอว์เบอร์รีครีมสด", menuDescription: "สปอนจ์เค้กนุ่มละมุนครีมสดและสตรอว์เบอร์รีสดแช่เย็น", category: .bakery, imagePath: "demo/cake.jpg", isFree: false, originalSatang: 11000, offerSatang: 5900, storageMethod: .chilledBelow5C, allergens: ["แป้งสาลี / กลูเตน", "นม", "ไข่"], quantity: 3, pickupWindowMinutes: 150),
-            DistrictPartnerSeed(zoneId: "yan_nawa", storeName: "ครัวพระราม 3 ริมน้ำ", contactName: "คุณสมชาย ครัวไทย", address: "ถนนพระราม 3 แขวงช่องนนทรี เขตยานนาวา", menuTitle: "แกงเขียวหวานไก่ยอดมะพร้าว", menuDescription: "แกงเขียวหวานหอมพริกแกงสดพร้อมข้าวสวยบรรจุกล่องปิดสนิท", category: .cookedMeal, imagePath: "demo/greencurry.jpg", isFree: false, originalSatang: 8000, offerSatang: 4500, storageMethod: .hotAbove63C, allergens: ["กะทิ"], quantity: 5, pickupWindowMinutes: 155),
-            DistrictPartnerSeed(zoneId: "phra_khanong", storeName: "ปุณณวิถี คอฟฟี่ โรสต์", contactName: "คุณตูน บาริสต้า", address: "ซอยสุขุมวิท 101 แขวงบางจาก เขตพระโขนง", menuTitle: "ลาเต้เย็นอาราบิก้าคั่วกลาง (แจกฟรี)", menuDescription: "กาแฟเย็นชงสดจากรอบชิมเมล็ดกาแฟประจำวัน แบ่งปันเพื่อนบ้าน", category: .beverage, imagePath: "demo/coffee.jpg", isFree: true, originalSatang: nil, offerSatang: 0, storageMethod: .chilledBelow5C, allergens: ["นม"], quantity: 4, pickupWindowMinutes: 115),
-            DistrictPartnerSeed(zoneId: "suan_luang", storeName: "พัฒนาการ ปันอิ่ม บ็อกซ์", contactName: "คุณรุ่งนภา ใจกว้าง", address: "ถนนพัฒนาการ ซอย 30 เขตสวนหลวง", menuTitle: "ชุดเบเกอรี่รวมปันสุข (3 ชิ้น)", menuDescription: "ขนมปังโฮมเมดคละรสชาติอบใหม่วันต่อวันในกล่องปิดสนิท", category: .mixedBox, imagePath: "demo/bakerybox.jpg", isFree: false, originalSatang: 9900, offerSatang: 4900, storageMethod: .ambientSealed, allergens: ["แป้งสาลี / กลูเตน", "นม", "ไข่"], quantity: 5, pickupWindowMinutes: 170),
-            DistrictPartnerSeed(zoneId: "bang_na", storeName: "บางนา อุดมสุข คิทเช่น", contactName: "คุณเอก อุดมสุข", address: "ถนนอุดมสุข (สุขุมวิท 103) เขตบางนา", menuTitle: "ข้าวมันไก่ต้มตอนนุ่มพิเศษ", menuDescription: "ข้าวมันหอมกระเทียมเสิร์ฟพร้อมไก่ต้มนุ่มและน้ำจิ้มเต้าเจี้ยว", category: .cookedMeal, imagePath: "demo/khaomangai.jpg", isFree: false, originalSatang: 6500, offerSatang: 3500, storageMethod: .hotAbove63C, allergens: ["ถั่วเหลือง"], quantity: 6, pickupWindowMinutes: 140),
+            // South Bangkok (remaining 5)
+            DistrictPartnerSeed(zoneId: "bang_kho_laem", storeName: "Charoen Krung Homemade Cake", contactName: "Praewa", address: "Charoen Krung Rd, Wat Phraya Krai, Bang Kho Laem", menuTitle: "Fresh Cream Strawberry Shortcake", menuDescription: "Light chilled sponge cake layered with fresh cream and sweet strawberries.", category: .bakery, imagePath: "demo/cake.jpg", isFree: false, originalSatang: 11000, offerSatang: 5900, storageMethod: .chilledBelow5C, allergens: ["Wheat / Gluten", "Dairy", "Eggs"], quantity: 3, pickupWindowMinutes: 150),
+            DistrictPartnerSeed(zoneId: "yan_nawa", storeName: "Rama III Riverside Kitchen", contactName: "Somchai", address: "Rama III Rd, Chong Nonsi, Yan Nawa", menuTitle: "Green Curry Chicken & Coconut Shoots", menuDescription: "Fragrant house-pounded green curry with tender chicken and steamed rice in a sealed box.", category: .cookedMeal, imagePath: "demo/greencurry.jpg", isFree: false, originalSatang: 8000, offerSatang: 4500, storageMethod: .hotAbove63C, allergens: ["Coconut Milk"], quantity: 5, pickupWindowMinutes: 155),
+            DistrictPartnerSeed(zoneId: "phra_khanong", storeName: "Punnawithi Coffee Roast", contactName: "Toon Barista", address: "Sukhumvit Soi 101, Bang Chak, Phra Khanong", menuTitle: "Medium-Roast Arabica Iced Latte (Free)", menuDescription: "Freshly pulled iced latte from our daily roastery batch, shared free with neighbors.", category: .beverage, imagePath: "demo/coffee.jpg", isFree: true, originalSatang: nil, offerSatang: 0, storageMethod: .chilledBelow5C, allergens: ["Dairy"], quantity: 4, pickupWindowMinutes: 115),
+            DistrictPartnerSeed(zoneId: "suan_luang", storeName: "Phatthanakan Share Box", contactName: "Rungnapa", address: "Phatthanakan Soi 30, Suan Luang", menuTitle: "Assorted Homemade Bakery Box (3 pcs)", menuDescription: "Daily assortment of fresh homemade buns and pastries sealed in a clean box.", category: .mixedBox, imagePath: "demo/bakerybox.jpg", isFree: false, originalSatang: 9900, offerSatang: 4900, storageMethod: .ambientSealed, allergens: ["Wheat / Gluten", "Dairy", "Eggs"], quantity: 5, pickupWindowMinutes: 170),
+            DistrictPartnerSeed(zoneId: "bang_na", storeName: "Bang Na Udomsuk Kitchen", contactName: "Aek Udomsuk", address: "Udomsuk Rd (Sukhumvit 103), Bang Na", menuTitle: "Signature Poached Chicken Rice", menuDescription: "Fragrant garlic-ginger rice with tender poached chicken and fermented soybean dipping sauce.", category: .cookedMeal, imagePath: "demo/khaomangai.jpg", isFree: false, originalSatang: 6500, offerSatang: 3500, storageMethod: .hotAbove63C, allergens: ["Soy"], quantity: 6, pickupWindowMinutes: 140),
 
-            // กรุงเทพเหนือ (remaining 6)
-            DistrictPartnerSeed(zoneId: "bang_sue", storeName: "เตาปูน สเตชั่น เบเกอรี่", contactName: "คุณเปิ้ล เตาปูน", address: "ถนนประชาราษฎร์ สาย 2 ใกล้ MRT เตาปูน เขตบางซื่อ", menuTitle: "กล่องผลไม้สดปอกพร้อมทาน (แจกฟรี)", menuDescription: "ผลไม้ตามฤดูกาลคัดสดสะอาดบรรจุกล่องแช่เย็นพร้อมรับ", category: .freshProduce, imagePath: "demo/fruitbox.jpg", isFree: true, originalSatang: nil, offerSatang: 0, storageMethod: .chilledBelow5C, allergens: [], quantity: 4, pickupWindowMinutes: 125),
-            DistrictPartnerSeed(zoneId: "lat_phrao", storeName: "โชคชัย 4 เส้นสดผัดซีอิ๊ว", contactName: "คุณเฮียตี๋ เตาเหล็ก", address: "ถนนโชคชัย 4 แขวงลาดพร้าว เขตลาดพร้าว", menuTitle: "ผัดซีอิ๊วเส้นใหญ่หมูนุ่ม", menuDescription: "ผัดซีอิ๊วหอมกลิ่นกระทะยอดคะน้ากรอบ ทำสดร้อนๆ พร้อมรับ", category: .cookedMeal, imagePath: "demo/noodle.jpg", isFree: false, originalSatang: 6500, offerSatang: 3900, storageMethod: .hotAbove63C, allergens: ["ไข่", "ถั่วเหลือง", "แป้งสาลี / กลูเตน"], quantity: 5, pickupWindowMinutes: 150),
-            DistrictPartnerSeed(zoneId: "lak_si", storeName: "แจ้งวัฒนะ มัทฉะ & ที บาร์", contactName: "คุณอิง ชาเขียว", address: "ถนนแจ้งวัฒนะ ซอย 10 เขตหลักสี่", menuTitle: "มัทฉะลาเต้เย็นเกรดพิธีชง", menuDescription: "มัทฉะอูจิหอมเข้มข้นบรรจุขวดแช่เย็นพร้อมดื่ม", category: .beverage, imagePath: "demo/matcha.jpg", isFree: false, originalSatang: 8500, offerSatang: 4500, storageMethod: .chilledBelow5C, allergens: ["นม"], quantity: 4, pickupWindowMinutes: 140),
-            DistrictPartnerSeed(zoneId: "don_mueang", storeName: "สรงประภา แฟมิลี่ คิทเช่น", contactName: "คุณแม่นวล สรงประภา", address: "ถนนสรงประภา แขวงสีกัน เขตดอนเมือง", menuTitle: "ข้าวผัดกะเพราหมูสับไข่ดาว (แจกฟรี)", menuDescription: "กล่องอาหารร้อนปรุงใหม่ช่วงเย็นเพื่อลดอาหารส่วนเกินในชุมชน", category: .cookedMeal, imagePath: "demo/krapow.jpg", isFree: true, originalSatang: nil, offerSatang: 0, storageMethod: .hotAbove63C, allergens: ["ไข่", "ถั่วเหลือง"], quantity: 5, pickupWindowMinutes: 135),
-            DistrictPartnerSeed(zoneId: "sai_mai", storeName: "สายไหม การ์เด้น คาเฟ่", contactName: "คุณเจมส์ สายไหม", address: "ถนนสายไหม ซอย 34 เขตสายไหม", menuTitle: "แซนด์วิชโฮมเมดผักสดไข่ข้น", menuDescription: "ขนมปังซาวโดว์นุ่มคู่ไข่ข้นและผักสลัดสดจากฟาร์ม", category: .bakery, imagePath: "demo/sandwich.jpg", isFree: false, originalSatang: 7900, offerSatang: 4200, storageMethod: .chilledBelow5C, allergens: ["แป้งสาลี / กลูเตน", "ไข่", "นม"], quantity: 4, pickupWindowMinutes: 145),
-            DistrictPartnerSeed(zoneId: "bang_khen", storeName: "บางเขน อิ่มอุ่น คาเฟ่ & เบค", contactName: "คุณปุ๋ย พหลโยธิน", address: "ถนนพหลโยธิน ใกล้วัดพระศรีฯ เขตบางเขน", menuTitle: "ชุดขนมอบคละรสประจำวัน (แจกฟรี)", menuDescription: "ขนมปังเนยสดและพายอบใหม่รอบเช้า แบ่งปันฟรีช่วงเย็น", category: .mixedBox, imagePath: "demo/bakerybox.jpg", isFree: true, originalSatang: nil, offerSatang: 0, storageMethod: .ambientSealed, allergens: ["แป้งสาลี / กลูเตน", "นม", "ไข่"], quantity: 4, pickupWindowMinutes: 120),
+            // North Bangkok (remaining 6)
+            DistrictPartnerSeed(zoneId: "bang_sue", storeName: "Tao Poon Station Bakery", contactName: "Ple Tao Poon", address: "Pracha Rat Sai 2 Rd near MRT Tao Poon, Bang Sue", menuTitle: "Fresh Cut Seasonal Fruit Box (Free)", menuDescription: "Crisp seasonal fruits cleaned, sliced, and packed chilled for community pickup.", category: .freshProduce, imagePath: "demo/fruitbox.jpg", isFree: true, originalSatang: nil, offerSatang: 0, storageMethod: .chilledBelow5C, allergens: [], quantity: 4, pickupWindowMinutes: 125),
+            DistrictPartnerSeed(zoneId: "lat_phrao", storeName: "Chok Chai 4 Wok Noodles", contactName: "Chef Tee", address: "Chok Chai 4 Rd, Lat Phrao", menuTitle: "Wok-Fired Pork Pad See Ew", menuDescription: "Smoky wide rice noodles stir-fried hot with tender pork and crisp Chinese broccoli.", category: .cookedMeal, imagePath: "demo/noodle.jpg", isFree: false, originalSatang: 6500, offerSatang: 3900, storageMethod: .hotAbove63C, allergens: ["Eggs", "Soy", "Wheat / Gluten"], quantity: 5, pickupWindowMinutes: 150),
+            DistrictPartnerSeed(zoneId: "lak_si", storeName: "Chaeng Watthana Matcha & Tea Bar", contactName: "Ing Matcha", address: "Chaeng Watthana Soi 10, Lak Si", menuTitle: "Ceremonial Iced Matcha Latte", menuDescription: "Rich Uji ceremonial matcha whisked with milk and bottled chilled ready to enjoy.", category: .beverage, imagePath: "demo/matcha.jpg", isFree: false, originalSatang: 8500, offerSatang: 4500, storageMethod: .chilledBelow5C, allergens: ["Dairy"], quantity: 4, pickupWindowMinutes: 140),
+            DistrictPartnerSeed(zoneId: "don_mueang", storeName: "Songprapa Family Kitchen", contactName: "Mae Nuan", address: "Songprapa Rd, Si Kan, Don Mueang", menuTitle: "Basil Stir-Fry Pork & Fried Egg (Free)", menuDescription: "Freshly cooked hot evening surplus meal boxes shared free to cut local food waste.", category: .cookedMeal, imagePath: "demo/krapow.jpg", isFree: true, originalSatang: nil, offerSatang: 0, storageMethod: .hotAbove63C, allergens: ["Eggs", "Soy"], quantity: 5, pickupWindowMinutes: 135),
+            DistrictPartnerSeed(zoneId: "sai_mai", storeName: "Sai Mai Garden Café", contactName: "James Sai Mai", address: "Sai Mai Soi 34, Sai Mai", menuTitle: "Sourdough Scrambled Egg & Greens Sandwich", menuDescription: "Soft artisan sourdough filled with fluffy scrambled eggs and farm-fresh greens.", category: .bakery, imagePath: "demo/sandwich.jpg", isFree: false, originalSatang: 7900, offerSatang: 4200, storageMethod: .chilledBelow5C, allergens: ["Wheat / Gluten", "Eggs", "Dairy"], quantity: 4, pickupWindowMinutes: 145),
+            DistrictPartnerSeed(zoneId: "bang_khen", storeName: "Bang Khen Warm Café & Bake", contactName: "Pui Phaholyothin", address: "Phaholyothin Rd near Wat Phra Si, Bang Khen", menuTitle: "Daily Assorted Pastries Box (Free)", menuDescription: "Morning-baked butter rolls and savory pies shared free before evening close.", category: .mixedBox, imagePath: "demo/bakerybox.jpg", isFree: true, originalSatang: nil, offerSatang: 0, storageMethod: .ambientSealed, allergens: ["Wheat / Gluten", "Dairy", "Eggs"], quantity: 4, pickupWindowMinutes: 120),
 
-            // กรุงเทพตะวันออก (9)
-            DistrictPartnerSeed(zoneId: "bang_kapi", storeName: "ครัวหัวหมาก รามคำแหง", contactName: "คุณดารา รามคำแหง", address: "ถนนรามคำแหง แขวงหัวหมาก เขตบางกะปิ", menuTitle: "ข้าวหน้าไก่เทอริยากิเบนโตะ", menuDescription: "ข้าวสวยร้อนคู่ไก่ย่างซอสเทอริยากิและผักต้มสุก", category: .cookedMeal, imagePath: "demo/bento.jpg", isFree: false, originalSatang: 8900, offerSatang: 4900, storageMethod: .hotAbove63C, allergens: ["ถั่วเหลือง", "งา"], quantity: 6, pickupWindowMinutes: 160),
-            DistrictPartnerSeed(zoneId: "saphan_sung", storeName: "สัมมากร เลคไซด์ เบเกอรี่", contactName: "คุณกวาง สัมมากร", address: "หมู่บ้านสัมมากร ถนนรามคำแหง 112 เขตสะพานสูง", menuTitle: "เค้กสตรอว์เบอร์รีโฮมเมด", menuDescription: "เค้กสดเนื้อนุ่มหวานน้อยจากตู้แช่เย็นหน้าร้าน", category: .bakery, imagePath: "demo/cake.jpg", isFree: false, originalSatang: 10500, offerSatang: 5500, storageMethod: .chilledBelow5C, allergens: ["แป้งสาลี / กลูเตน", "นม", "ไข่"], quantity: 3, pickupWindowMinutes: 150),
-            DistrictPartnerSeed(zoneId: "bueng_kum", storeName: "นวมินทร์ สลัด & เฮลท์ บาร์", contactName: "คุณโอ๊ต รักสุขภาพ", address: "ถนนนวมินทร์ ซอย 70 เขตบึงกุ่ม", menuTitle: "สลัดโรลและชามผักสด (แจกฟรี)", menuDescription: "ชุดผักสดออร์แกนิกตัดใหม่วันนี้ แบ่งปันให้เพื่อนบ้านเขตบึงกุ่ม", category: .freshProduce, imagePath: "demo/salad.jpg", isFree: true, originalSatang: nil, offerSatang: 0, storageMethod: .chilledBelow5C, allergens: ["งา"], quantity: 4, pickupWindowMinutes: 130),
-            DistrictPartnerSeed(zoneId: "khan_na_yao", storeName: "คันนายาว ทรอปิคอล ฟรุต & ที", contactName: "คุณฟ้า รามอินทรา", address: "ถนนรามอินทรา กม.9 เขตคันนายาว", menuTitle: "ชาไทยเย็นหอมละมุน (ชุด 2 ขวด)", menuDescription: "ชาไทยสูตรเข้มข้นบรรจุขวดสะอาดแช่เย็นพร้อมรับ", category: .beverage, imagePath: "demo/thaitea.jpg", isFree: false, originalSatang: 9000, offerSatang: 4900, storageMethod: .chilledBelow5C, allergens: ["นม"], quantity: 5, pickupWindowMinutes: 165),
-            DistrictPartnerSeed(zoneId: "min_buri", storeName: "ครัวตลาดมีนบุรี สุขใจ", contactName: "คุณลุงสมหมาย", address: "ถนนสีหบุรานุกิจ ตลาดมีนบุรี เขตมีนบุรี", menuTitle: "ผัดไทยเส้นจันท์ไข่ห่อ (แจกฟรี)", menuDescription: "ผัดไทยร้อนๆ รสกลมกล่อม แจกฟรีลดอาหารส่วนเกินประจำวัน", category: .cookedMeal, imagePath: "demo/padthai.jpg", isFree: true, originalSatang: nil, offerSatang: 0, storageMethod: .hotAbove63C, allergens: ["ไข่", "ถั่วลิสง", "ถั่วเหลือง"], quantity: 5, pickupWindowMinutes: 135),
-            DistrictPartnerSeed(zoneId: "khlong_sam_wa", storeName: "หทัยราษฎร์ โรสเตอรี & เบค", contactName: "คุณบอย หทัยราษฎร์", address: "ถนนหทัยราษฎร์ แขวงบางชัน เขตคลองสามวา", menuTitle: "ครัวซองต์อัลมอนด์และกาแฟเย็น", menuDescription: "ชุดคู่ครัวซองต์อบใหม่และกาแฟเย็นบรรจุขวดพร้อมรับ", category: .mixedBox, imagePath: "demo/croissant.jpg", isFree: false, originalSatang: 11500, offerSatang: 5900, storageMethod: .chilledBelow5C, allergens: ["แป้งสาลี / กลูเตน", "นม", "ถั่วเปลือกแข็ง"], quantity: 4, pickupWindowMinutes: 155),
-            DistrictPartnerSeed(zoneId: "nong_chok", storeName: "บ้านสวนหนองจอก ปันสุข", contactName: "คุณฮาซัน หนองจอก", address: "ถนนเชื่อมสัมพันธ์ แขวงกระทุ่มราย เขตหนองจอก", menuTitle: "ข้าวมันไก่ฮาลาลสูตรดั้งเดิม", menuDescription: "ข้าวมันไก่เนื้อนุ่มปรุงสดสะอาดพร้อมน้ำซุปแยกถุง", category: .cookedMeal, imagePath: "demo/khaomangai.jpg", isFree: false, originalSatang: 6000, offerSatang: 3500, storageMethod: .hotAbove63C, allergens: ["ถั่วเหลือง"], quantity: 6, pickupWindowMinutes: 150),
-            DistrictPartnerSeed(zoneId: "lat_krabang", storeName: "หัวตะเข้ คาเฟ่ & คิทเช่น", contactName: "คุณนิก สจล.", address: "ถนนฉลองกรุง ใกล้ สจล. เขตลาดกระบัง", menuTitle: "ข้าวแกงเขียวหวานไก่ยอดมะพร้าว (แจกฟรี)", menuDescription: "อาหารกล่องร้อนแบ่งปันให้นักศึกษาและคนทำงานเขตลาดกระบัง", category: .cookedMeal, imagePath: "demo/greencurry.jpg", isFree: true, originalSatang: nil, offerSatang: 0, storageMethod: .hotAbove63C, allergens: ["กะทิ"], quantity: 5, pickupWindowMinutes: 140),
-            DistrictPartnerSeed(zoneId: "prawet", storeName: "สวนหลวง ร.9 เฟรชมาร์เก็ต", contactName: "คุณจอย ประเวศ", address: "ถนนเฉลิมพระเกียรติ ร.9 เขตประเวศ", menuTitle: "กล่องผลไม้สดรวม 4 ชนิด", menuDescription: "ผลไม้สดหวานกรอบตัดแต่งสะอาดพร้อมช้อนส้อม", category: .freshProduce, imagePath: "demo/fruitbox.jpg", isFree: false, originalSatang: 6500, offerSatang: 3500, storageMethod: .chilledBelow5C, allergens: [], quantity: 5, pickupWindowMinutes: 150),
+            // East Bangkok (9)
+            DistrictPartnerSeed(zoneId: "bang_kapi", storeName: "Hua Mak Ramkhamhaeng Kitchen", contactName: "Dara", address: "Ramkhamhaeng Rd, Hua Mak, Bang Kapi", menuTitle: "Teriyaki Chicken Bento", menuDescription: "Warm steamed rice paired with grilled teriyaki chicken and blanched seasonal vegetables.", category: .cookedMeal, imagePath: "demo/bento.jpg", isFree: false, originalSatang: 8900, offerSatang: 4900, storageMethod: .hotAbove63C, allergens: ["Soy", "Sesame"], quantity: 6, pickupWindowMinutes: 160),
+            DistrictPartnerSeed(zoneId: "saphan_sung", storeName: "Sammakorn Lakeside Bakery", contactName: "Kwang", address: "Sammakorn Village, Ramkhamhaeng 112, Saphan Sung", menuTitle: "Homemade Strawberry Cream Cake", menuDescription: "Lightly sweetened chilled strawberry cream cake straight from our storefront display.", category: .bakery, imagePath: "demo/cake.jpg", isFree: false, originalSatang: 10500, offerSatang: 5500, storageMethod: .chilledBelow5C, allergens: ["Wheat / Gluten", "Dairy", "Eggs"], quantity: 3, pickupWindowMinutes: 150),
+            DistrictPartnerSeed(zoneId: "bueng_kum", storeName: "Nawamin Salad & Health Bar", contactName: "Oat Wellness", address: "Nawamin Soi 70, Bueng Kum", menuTitle: "Fresh Salad Rolls & Greens Bowl (Free)", menuDescription: "Freshly harvested organic salad rolls and greens shared free with Bueng Kum neighbors.", category: .freshProduce, imagePath: "demo/salad.jpg", isFree: true, originalSatang: nil, offerSatang: 0, storageMethod: .chilledBelow5C, allergens: ["Sesame"], quantity: 4, pickupWindowMinutes: 130),
+            DistrictPartnerSeed(zoneId: "khan_na_yao", storeName: "Khan Na Yao Tropical Fruit & Tea", contactName: "Fah Ramintra", address: "Ramintra Rd Km.9, Khan Na Yao", menuTitle: "Smooth Iced Thai Milk Tea (2 Bottles)", menuDescription: "Aromatic Thai milk tea bottled cleanly and chilled ready for pickup.", category: .beverage, imagePath: "demo/thaitea.jpg", isFree: false, originalSatang: 9000, offerSatang: 4900, storageMethod: .chilledBelow5C, allergens: ["Dairy"], quantity: 5, pickupWindowMinutes: 165),
+            DistrictPartnerSeed(zoneId: "min_buri", storeName: "Min Buri Market Happy Kitchen", contactName: "Uncle Sommai", address: "Sihaburanukit Rd, Min Buri Market, Min Buri", menuTitle: "Egg-Wrapped Chanthaburi Pad Thai (Free)", menuDescription: "Hot savory egg-wrapped Pad Thai shared free to reduce daily kitchen surplus.", category: .cookedMeal, imagePath: "demo/padthai.jpg", isFree: true, originalSatang: nil, offerSatang: 0, storageMethod: .hotAbove63C, allergens: ["Eggs", "Peanuts", "Soy"], quantity: 5, pickupWindowMinutes: 135),
+            DistrictPartnerSeed(zoneId: "khlong_sam_wa", storeName: "Hathai Rat Roastery & Bake", contactName: "Boy Hathai Rat", address: "Hathai Rat Rd, Bang Chan, Khlong Sam Wa", menuTitle: "Almond Croissant & Iced Coffee Set", menuDescription: "Freshly baked almond croissant paired with bottled chilled iced coffee.", category: .mixedBox, imagePath: "demo/croissant.jpg", isFree: false, originalSatang: 11500, offerSatang: 5900, storageMethod: .chilledBelow5C, allergens: ["Wheat / Gluten", "Dairy", "Tree Nuts"], quantity: 4, pickupWindowMinutes: 155),
+            DistrictPartnerSeed(zoneId: "nong_chok", storeName: "Nong Chok Garden Share Kitchen", contactName: "Hasan Nong Chok", address: "Chueam Samphan Rd, Krathum Rai, Nong Chok", menuTitle: "Heritage Halal Chicken Rice", menuDescription: "Tender Halal poached chicken rice cooked fresh with clear ginger broth packed separately.", category: .cookedMeal, imagePath: "demo/khaomangai.jpg", isFree: false, originalSatang: 6000, offerSatang: 3500, storageMethod: .hotAbove63C, allergens: ["Soy"], quantity: 6, pickupWindowMinutes: 150),
+            DistrictPartnerSeed(zoneId: "lat_krabang", storeName: "Hua Takhe Café & Kitchen", contactName: "Nick KMITL", address: "Chalong Krung Rd near KMITL, Lat Krabang", menuTitle: "Green Curry Chicken & Coconut Shoots (Free)", menuDescription: "Hot meal boxes shared free with university students and workers in Lat Krabang.", category: .cookedMeal, imagePath: "demo/greencurry.jpg", isFree: true, originalSatang: nil, offerSatang: 0, storageMethod: .hotAbove63C, allergens: ["Coconut Milk"], quantity: 5, pickupWindowMinutes: 140),
+            DistrictPartnerSeed(zoneId: "prawet", storeName: "Suan Luang Rama IX Fresh Market", contactName: "Joy Prawet", address: "Chaloem Phrakiat Ratchakan Thi 9 Rd, Prawet", menuTitle: "4-Kind Fresh Tropical Fruit Box", menuDescription: "Crisp sweet seasonal fruits freshly cut and chilled with eco cutlery included.", category: .freshProduce, imagePath: "demo/fruitbox.jpg", isFree: false, originalSatang: 6500, offerSatang: 3500, storageMethod: .chilledBelow5C, allergens: [], quantity: 5, pickupWindowMinutes: 150),
 
-            // กรุงธนเหนือ (8)
-            DistrictPartnerSeed(zoneId: "thon_buri", storeName: "ตลาดพลู กะเพรา & เส้นเตาถ่าน", contactName: "คุณเจ๊นิด ตลาดพลู", address: "ถนนเทอดไท ย่านตลาดพลู เขตธนบุรี", menuTitle: "ผัดซีอิ๊วหมูนุ่มสูตรตลาดพลู", menuDescription: "เส้นใหญ่เหนียวนุ่มผัดซีอิ๊วหอมกลิ่นกระทะทำสดใหม่", category: .cookedMeal, imagePath: "demo/noodle.jpg", isFree: false, originalSatang: 6000, offerSatang: 3500, storageMethod: .hotAbove63C, allergens: ["ไข่", "ถั่วเหลือง", "แป้งสาลี / กลูเตน"], quantity: 5, pickupWindowMinutes: 145),
-            DistrictPartnerSeed(zoneId: "khlong_san", storeName: "เจริญนคร ริเวอร์ไซด์ เบค", contactName: "คุณเมษา เจริญนคร", address: "ถนนเจริญนคร แขวงคลองต้นไทร เขตคลองสาน", menuTitle: "ชุดครัวซองต์เนยสด & มัทฉะ", menuDescription: "ขนมอบสดใหม่คู่ชาเขียวมัทฉะเย็นบรรจุขวด", category: .mixedBox, imagePath: "demo/matcha.jpg", isFree: false, originalSatang: 12000, offerSatang: 6500, storageMethod: .chilledBelow5C, allergens: ["แป้งสาลี / กลูเตน", "นม"], quantity: 4, pickupWindowMinutes: 160),
-            DistrictPartnerSeed(zoneId: "chom_thong", storeName: "วุฒากาศ ครัวปันอิ่ม", contactName: "คุณป้าแก้ว จอมทอง", address: "ถนนวุฒากาศ แขวงบางค้อ เขตจอมทอง", menuTitle: "ข้าวเหนียวมะม่วงกะทิสด (แจกฟรี)", menuDescription: "ขนมหวานไทยทำสดวันต่อวัน แบ่งปันชุมชนย่านจอมทอง", category: .bakery, imagePath: "demo/mango.jpg", isFree: true, originalSatang: nil, offerSatang: 0, storageMethod: .chilledBelow5C, allergens: ["กะทิ"], quantity: 4, pickupWindowMinutes: 125),
-            DistrictPartnerSeed(zoneId: "bangkok_yai", storeName: "ท่าพระ เบเกอรี่เฮาส์", contactName: "คุณหนึ่ง ท่าพระ", address: "ถนนเพชรเกษม ใกล้ MRT ท่าพระ เขตบางกอกใหญ่", menuTitle: "กล่องเบเกอรี่รวมอบใหม่ 3 ชิ้น", menuDescription: "ขนมปังเนยสด ขนมปังลูกเกด และเดนิชหอมกรุ่น", category: .bakery, imagePath: "demo/bakerybox.jpg", isFree: false, originalSatang: 8500, offerSatang: 4500, storageMethod: .ambientSealed, allergens: ["แป้งสาลี / กลูเตน", "นม", "ไข่"], quantity: 5, pickupWindowMinutes: 155),
-            DistrictPartnerSeed(zoneId: "bangkok_noi", storeName: "วังหลัง กู๊ดฟู้ด คิทเช่น", contactName: "คุณหมวย วังหลัง", address: "ตรอกวังหลัง แขวงศิริราช เขตบางกอกน้อย", menuTitle: "ข้าวผัดกะเพราไก่ไข่ดาว (แจกฟรี)", menuDescription: "กล่องอาหารร้อนแบ่งปันเจ้าหน้าที่และผู้สัญจรย่านศิริราช-วังหลัง", category: .cookedMeal, imagePath: "demo/krapow.jpg", isFree: true, originalSatang: nil, offerSatang: 0, storageMethod: .hotAbove63C, allergens: ["ไข่", "ถั่วเหลือง"], quantity: 6, pickupWindowMinutes: 130),
-            DistrictPartnerSeed(zoneId: "bang_phlat", storeName: "ปิ่นเกล้า คอฟฟี่ & แซนด์วิช", contactName: "คุณอาร์ม ปิ่นเกล้า", address: "ถนนจรัญสนิทวงศ์ แขวงบางยี่ขัน เขตบางพลัด", menuTitle: "แซนด์วิชอโวคาโด & อเมริกาโน่เย็น", menuDescription: "มื้อเบาๆ อิ่มสบายท้องพร้อมกาแฟเย็นบรรจุขวด", category: .mixedBox, imagePath: "demo/sandwich.jpg", isFree: false, originalSatang: 11000, offerSatang: 5900, storageMethod: .chilledBelow5C, allergens: ["แป้งสาลี / กลูเตน", "ไข่"], quantity: 4, pickupWindowMinutes: 150),
-            DistrictPartnerSeed(zoneId: "taling_chan", storeName: "ราชพฤกษ์ ออร์แกนิก การ์เด้น", contactName: "คุณตาล ตลิ่งชัน", address: "ถนนราชพฤกษ์ แขวงตลิ่งชัน เขตตลิ่งชัน", menuTitle: "ชามสลัดผักสวนครัว & อกไก่", menuDescription: "ผักสดปลอดภัยเก็บใหม่เช้านี้พร้อมน้ำสลัดโฮมเมด", category: .freshProduce, imagePath: "demo/salad.jpg", isFree: false, originalSatang: 9500, offerSatang: 4900, storageMethod: .chilledBelow5C, allergens: ["งา"], quantity: 4, pickupWindowMinutes: 145),
-            DistrictPartnerSeed(zoneId: "thawi_watthana", storeName: "สาย 2 โฮมเบค & เค้ก", contactName: "คุณกิ๊ฟ ทวีวัฒนา", address: "ถนนพุทธมณฑลสาย 2 เขตทวีวัฒนา", menuTitle: "ชอร์ตเค้กครีมสดผลไม้ (แจกฟรี)", menuDescription: "เค้กโฮมเมดแบ่งปันความสุขช่วงบ่ายให้ชุมชนทวีวัฒนา", category: .bakery, imagePath: "demo/cake.jpg", isFree: true, originalSatang: nil, offerSatang: 0, storageMethod: .chilledBelow5C, allergens: ["แป้งสาลี / กลูเตน", "นม", "ไข่"], quantity: 3, pickupWindowMinutes: 120),
+            // North Thonburi (8)
+            DistrictPartnerSeed(zoneId: "thon_buri", storeName: "Talat Phlu Charcoal Wok & Noodles", contactName: "Chef Nid", address: "Thoet Thai Rd, Talat Phlu, Thon Buri", menuTitle: "Talat Phlu Tender Pork Pad See Ew", menuDescription: "Chewy wide noodles seared over charcoal wok fire with savory sweet soy glaze.", category: .cookedMeal, imagePath: "demo/noodle.jpg", isFree: false, originalSatang: 6000, offerSatang: 3500, storageMethod: .hotAbove63C, allergens: ["Eggs", "Soy", "Wheat / Gluten"], quantity: 5, pickupWindowMinutes: 145),
+            DistrictPartnerSeed(zoneId: "khlong_san", storeName: "Charoen Nakhon Riverside Bake", contactName: "Mesa Riverside", address: "Charoen Nakhon Rd, Khlong Ton Sai, Khlong San", menuTitle: "Butter Croissant & Iced Matcha Combo", menuDescription: "Freshly baked French butter croissant paired with a chilled bottle of Uji matcha.", category: .mixedBox, imagePath: "demo/matcha.jpg", isFree: false, originalSatang: 12000, offerSatang: 6500, storageMethod: .chilledBelow5C, allergens: ["Wheat / Gluten", "Dairy"], quantity: 4, pickupWindowMinutes: 160),
+            DistrictPartnerSeed(zoneId: "chom_thong", storeName: "Wutthakat Share Kitchen", contactName: "Auntie Kaew", address: "Wutthakat Rd, Bang Kho, Chom Thong", menuTitle: "Fresh Coconut Mango Sticky Rice (Free)", menuDescription: "Fresh daily Thai mango sticky rice shared free with the Chom Thong community.", category: .bakery, imagePath: "demo/mango.jpg", isFree: true, originalSatang: nil, offerSatang: 0, storageMethod: .chilledBelow5C, allergens: ["Coconut Milk"], quantity: 4, pickupWindowMinutes: 125),
+            DistrictPartnerSeed(zoneId: "bangkok_yai", storeName: "Tha Phra Bakery House", contactName: "Nueng Tha Phra", address: "Phet Kasem Rd near MRT Tha Phra, Bangkok Yai", menuTitle: "Freshly Baked Assorted Bakery Box (3 pcs)", menuDescription: "Warm butter buns, raisin rolls, and flaky Danish pastries baked fresh today.", category: .bakery, imagePath: "demo/bakerybox.jpg", isFree: false, originalSatang: 8500, offerSatang: 4500, storageMethod: .ambientSealed, allergens: ["Wheat / Gluten", "Dairy", "Eggs"], quantity: 5, pickupWindowMinutes: 155),
+            DistrictPartnerSeed(zoneId: "bangkok_noi", storeName: "Wang Lang GoodFood Kitchen", contactName: "Muay Wang Lang", address: "Wang Lang Alley, Siriraj, Bangkok Noi", menuTitle: "Basil Stir-Fry Chicken & Fried Egg (Free)", menuDescription: "Hot meal boxes shared free with hospital staff and commuters around Siriraj and Wang Lang.", category: .cookedMeal, imagePath: "demo/krapow.jpg", isFree: true, originalSatang: nil, offerSatang: 0, storageMethod: .hotAbove63C, allergens: ["Eggs", "Soy"], quantity: 6, pickupWindowMinutes: 130),
+            DistrictPartnerSeed(zoneId: "bang_phlat", storeName: "Pinklao Coffee & Sandwich", contactName: "Arm Pinklao", address: "Charan Sanitwong Rd, Bang Yi Khan, Bang Phlat", menuTitle: "Avocado Sandwich & Iced Americano", menuDescription: "Light wholesome afternoon meal paired with a chilled bottle of freshly pulled Americano.", category: .mixedBox, imagePath: "demo/sandwich.jpg", isFree: false, originalSatang: 11000, offerSatang: 5900, storageMethod: .chilledBelow5C, allergens: ["Wheat / Gluten", "Eggs"], quantity: 4, pickupWindowMinutes: 150),
+            DistrictPartnerSeed(zoneId: "taling_chan", storeName: "Ratchaphruek Organic Garden", contactName: "Tan Taling Chan", address: "Ratchaphruek Rd, Taling Chan", menuTitle: "Garden Greens & Grilled Chicken Bowl", menuDescription: "Pesticide-free farm greens harvested this morning with homemade roasted sesame dressing.", category: .freshProduce, imagePath: "demo/salad.jpg", isFree: false, originalSatang: 9500, offerSatang: 4900, storageMethod: .chilledBelow5C, allergens: ["Sesame"], quantity: 4, pickupWindowMinutes: 145),
+            DistrictPartnerSeed(zoneId: "thawi_watthana", storeName: "Sai 2 HomeBake & Cake", contactName: "Gift Thawi Watthana", address: "Phutthamonthon Sai 2 Rd, Thawi Watthana", menuTitle: "Fresh Fruit Cream Shortcake (Free)", menuDescription: "Homemade afternoon sponge cake slices shared free with our Thawi Watthana neighbors.", category: .bakery, imagePath: "demo/cake.jpg", isFree: true, originalSatang: nil, offerSatang: 0, storageMethod: .chilledBelow5C, allergens: ["Wheat / Gluten", "Dairy", "Eggs"], quantity: 3, pickupWindowMinutes: 120),
 
-            // กรุงธนใต้ (7)
-            DistrictPartnerSeed(zoneId: "phasi_charoen", storeName: "บางหว้า ที & เบเกอรี่", contactName: "คุณพลอย บางหว้า", address: "ถนนเพชรเกษม ใกล้ BTS บางหว้า เขตภาษีเจริญ", menuTitle: "ชาไทยเย็นสูตรโบราณ & ขนมอบ", menuDescription: "ชาไทยเย็นหอมมันคู่ขนมปังเนยสดบรรจุกล่องสะอาด", category: .beverage, imagePath: "demo/thaitea.jpg", isFree: false, originalSatang: 7500, offerSatang: 3900, storageMethod: .chilledBelow5C, allergens: ["นม", "แป้งสาลี / กลูเตน"], quantity: 5, pickupWindowMinutes: 150),
-            DistrictPartnerSeed(zoneId: "nong_khaem", storeName: "ครัวเพชรเกษม 81 ปันอิ่ม", contactName: "คุณสมปอง หนองแขม", address: "ซอยเพชรเกษม 81 แขวงหนองค้างพลู เขตหนองแขม", menuTitle: "ข้าวกล่องแกงเขียวหวานไก่ (แจกฟรี)", menuDescription: "อาหารไทยปรุงร้อนแบ่งปันฟรีสำหรับครอบครัวในเขตหนองแขม", category: .cookedMeal, imagePath: "demo/greencurry.jpg", isFree: true, originalSatang: nil, offerSatang: 0, storageMethod: .hotAbove63C, allergens: ["กะทิ"], quantity: 5, pickupWindowMinutes: 135),
-            DistrictPartnerSeed(zoneId: "bang_khae", storeName: "บางแค เบนโตะ สเตชั่น", contactName: "คุณเคน บางแค", address: "ถนนเพชรเกษม ใกล้ MRT หลักสอง เขตบางแค", menuTitle: "ชุดข้าวหน้าทงคัตสึญี่ปุ่น", menuDescription: "ข้าวเบนโตะอุ่นร้อนพร้อมซอสทงคัตสึแยกซอง", category: .cookedMeal, imagePath: "demo/bento.jpg", isFree: false, originalSatang: 11900, offerSatang: 6500, storageMethod: .hotAbove63C, allergens: ["แป้งสาลี / กลูเตน", "ไข่", "ถั่วเหลือง"], quantity: 4, pickupWindowMinutes: 160),
-            DistrictPartnerSeed(zoneId: "bang_bon", storeName: "กัลปพฤกษ์ คอฟฟี่ โรสต์", contactName: "คุณบาส บางบอน", address: "ถนนกัลปพฤกษ์ แขวงบางบอนเหนือ เขตบางบอน", menuTitle: "ไอซ์ลาเต้คั่วหอม (2 ขวด)", menuDescription: "กาแฟลาเต้เย็นชงสดใหม่บรรจุขวดซีลฝาแน่น", category: .beverage, imagePath: "demo/coffee.jpg", isFree: false, originalSatang: 9500, offerSatang: 4900, storageMethod: .chilledBelow5C, allergens: ["นม"], quantity: 4, pickupWindowMinutes: 145),
-            DistrictPartnerSeed(zoneId: "bang_khun_thian", storeName: "พระราม 2 ซีฟู้ด & ผัดไทย", contactName: "คุณจุ๋ม ท่าข้าม", address: "ถนนท่าข้าม แขวงแสมดำ เขตบางขุนเทียน", menuTitle: "ผัดไทยกุ้งสดสมุทรสาคร", menuDescription: "ผัดไทยกุ้งสดตัวโตเส้นเหนียวนุ่มพร้อมผักเคียงสด", category: .cookedMeal, imagePath: "demo/padthai.jpg", isFree: false, originalSatang: 8500, offerSatang: 4500, storageMethod: .hotAbove63C, allergens: ["กุ้ง / สัตว์มีเปลือก", "ไข่", "ถั่วลิสง"], quantity: 5, pickupWindowMinutes: 155),
-            DistrictPartnerSeed(zoneId: "rat_burana", storeName: "สุขสวัสดิ์ ฟรุต & เฟรช คาเฟ่", contactName: "คุณนิดา ราษฎร์บูรณะ", address: "ถนนสุขสวัสดิ์ แขวงบางปะกอก เขตราษฎร์บูรณะ", menuTitle: "กล่องผลไม้สดรวมตามฤดูกาล (แจกฟรี)", menuDescription: "แตงโม มะม่วง และสับปะรดหวานฉ่ำในกล่องแช่เย็นสะอาด", category: .freshProduce, imagePath: "demo/fruitbox.jpg", isFree: true, originalSatang: nil, offerSatang: 0, storageMethod: .chilledBelow5C, allergens: [], quantity: 4, pickupWindowMinutes: 125),
-            DistrictPartnerSeed(zoneId: "thung_khru", storeName: "บางมด กรีนแคนทีน (มจธ.)", contactName: "คุณอ้อย บางมด", address: "ถนนประชาอุทิศ แขวงบางมด เขตทุ่งครุ", menuTitle: "ข้าวมันไก่ต้มนุ่มปันอิ่ม (แจกฟรี)", menuDescription: "ข้าวมันไก่ปรุงสดสำหรับนักศึกษาและชุมชนย่านบางมด-ทุ่งครุ", category: .cookedMeal, imagePath: "demo/khaomangai.jpg", isFree: true, originalSatang: nil, offerSatang: 0, storageMethod: .hotAbove63C, allergens: ["ถั่วเหลือง"], quantity: 6, pickupWindowMinutes: 140)
+            // South Thonburi (7)
+            DistrictPartnerSeed(zoneId: "phasi_charoen", storeName: "Bang Wa Tea & Bakery", contactName: "Ploy Bang Wa", address: "Phet Kasem Rd near BTS Bang Wa, Phasi Charoen", menuTitle: "Classic Iced Thai Tea & Butter Bun", menuDescription: "Creamy traditional Thai tea paired with a fresh soft butter roll in a clean box.", category: .beverage, imagePath: "demo/thaitea.jpg", isFree: false, originalSatang: 7500, offerSatang: 3900, storageMethod: .chilledBelow5C, allergens: ["Dairy", "Wheat / Gluten"], quantity: 5, pickupWindowMinutes: 150),
+            DistrictPartnerSeed(zoneId: "nong_khaem", storeName: "Phet Kasem 81 Share Kitchen", contactName: "Sompong", address: "Phet Kasem Soi 81, Nong Khang Phlu, Nong Khaem", menuTitle: "Green Curry Chicken Rice Box (Free)", menuDescription: "Warm home-cooked Thai curry meal boxes shared free with Nong Khaem families.", category: .cookedMeal, imagePath: "demo/greencurry.jpg", isFree: true, originalSatang: nil, offerSatang: 0, storageMethod: .hotAbove63C, allergens: ["Coconut Milk"], quantity: 5, pickupWindowMinutes: 135),
+            DistrictPartnerSeed(zoneId: "bang_khae", storeName: "Bang Khae Bento Station", contactName: "Ken Bang Khae", address: "Phet Kasem Rd near MRT Lak Song, Bang Khae", menuTitle: "Japanese Pork Tonkatsu Bento", menuDescription: "Warm Japanese bento box with crisp tonkatsu cutlet and tangy katsu sauce on the side.", category: .cookedMeal, imagePath: "demo/bento.jpg", isFree: false, originalSatang: 11900, offerSatang: 6500, storageMethod: .hotAbove63C, allergens: ["Wheat / Gluten", "Eggs", "Soy"], quantity: 4, pickupWindowMinutes: 160),
+            DistrictPartnerSeed(zoneId: "bang_bon", storeName: "Kanlapaphruek Coffee Roast", contactName: "Bas Bang Bon", address: "Kanlapaphruek Rd, Bang Bon Nuea, Bang Bon", menuTitle: "Aromatic Iced Latte (2 Bottles)", menuDescription: "Freshly brewed smooth iced latte sealed tightly in two ready-to-drink chilled bottles.", category: .beverage, imagePath: "demo/coffee.jpg", isFree: false, originalSatang: 9500, offerSatang: 4900, storageMethod: .chilledBelow5C, allergens: ["Dairy"], quantity: 4, pickupWindowMinutes: 145),
+            DistrictPartnerSeed(zoneId: "bang_khun_thian", storeName: "Rama II Seafood & Pad Thai", contactName: "Jum Tha Kham", address: "Tha Kham Rd, Samae Dam, Bang Khun Thian", menuTitle: "Samut Sakhon Fresh Prawn Pad Thai", menuDescription: "Plump coastal prawns wok-tossed with chewy rice noodles and crisp fresh garnishes.", category: .cookedMeal, imagePath: "demo/padthai.jpg", isFree: false, originalSatang: 8500, offerSatang: 4500, storageMethod: .hotAbove63C, allergens: ["Shellfish / Shrimp", "Eggs", "Peanuts"], quantity: 5, pickupWindowMinutes: 155),
+            DistrictPartnerSeed(zoneId: "rat_burana", storeName: "Suksawat Fruit & Fresh Café", contactName: "Nida Rat Burana", address: "Suksawat Rd, Bang Pakok, Rat Burana", menuTitle: "Seasonal Fresh Cut Fruit Box (Free)", menuDescription: "Juicy watermelon, ripe mango, and sweet pineapple packed chilled in a clean box.", category: .freshProduce, imagePath: "demo/fruitbox.jpg", isFree: true, originalSatang: nil, offerSatang: 0, storageMethod: .chilledBelow5C, allergens: [], quantity: 4, pickupWindowMinutes: 125),
+            DistrictPartnerSeed(zoneId: "thung_khru", storeName: "Bang Mod Green Canteen (KMUTT)", contactName: "Oi Bang Mod", address: "Pracha Uthit Rd, Bang Mod, Thung Khru", menuTitle: "Tender Poached Chicken Rice (Free)", menuDescription: "Freshly prepared poached chicken rice shared free for KMUTT students and Bang Mod neighbors.", category: .cookedMeal, imagePath: "demo/khaomangai.jpg", isFree: true, originalSatang: nil, offerSatang: 0, storageMethod: .hotAbove63C, allergens: ["Soy"], quantity: 6, pickupWindowMinutes: 140)
         ]
 
         for (index, seed) in seeds.enumerated() {
@@ -2707,9 +2707,9 @@ public actor InMemoryFoodLoopEngine:
                 phone: String(format: "02-%03d-%04d", 210 + index * 7, 1400 + index * 37),
                 cityId: "bangkok",
                 zoneId: zone.id,
-                pickupAddress: "\(seed.address) กรุงเทพมหานคร",
-                pickupInstructions: "แสดง QR Code ที่เคาน์เตอร์รับอาหาร FoodLoop หน้าร้าน",
-                openingHours: "08:30 – 20:00 น.",
+                pickupAddress: "\(seed.address), Bangkok",
+                pickupInstructions: "Show QR code at the front FoodLoop pickup counter",
+                openingHours: "08:30 – 20:00",
                 coordinate: coord,
                 verificationStatus: .approved,
                 verificationNotes: "Verified Bangkok 50-District Rollout Partner",
@@ -2792,104 +2792,104 @@ public actor InMemoryFoodLoopEngine:
             case .cookedMeal:
                 if makeCompanionFree {
                     companion = (
-                        title: "ชาไทยเย็นชงสดประจำวัน (ขวดปันสุขฟรี)",
-                        description: "ชาไทยเข้มข้นชงสดในขวดปิดสนิทแช่เย็น แบ่งปันฟรีคู่กับรอบรับอาหารวันนี้",
+                        title: "Fresh Brewed Iced Thai Tea (Community Free)",
+                        description: "Rich freshly brewed Thai milk tea sealed and chilled below 5°C, shared free with today's pickup round.",
                         category: .beverage,
                         imagePath: "demo/thaitea.jpg",
                         originalSatang: nil,
                         offerSatang: 0,
                         storage: .chilledBelow5C,
-                        allergens: ["นม"],
+                        allergens: ["Dairy"],
                         allergenUnknown: false
                     )
                 } else {
                     companion = (
-                        title: "ข้าวเหนียวมะม่วงกะทิสด (กล่องแบ่งปัน)",
-                        description: "ขนมหวานไทยทำสดประจำวัน บรรจุกล่องปิดสนิทแช่เย็นสะอาดพร้อมรับ",
+                        title: "Fresh Coconut Mango Sticky Rice Box",
+                        description: "Classic Thai mango sticky rice prepared fresh today, sealed cleanly and chilled ready for pickup.",
                         category: .bakery,
                         imagePath: "demo/mango.jpg",
                         originalSatang: 8500,
                         offerSatang: 4500,
                         storage: .chilledBelow5C,
-                        allergens: ["กะทิ"],
+                        allergens: ["Coconut Milk"],
                         allergenUnknown: false
                     )
                 }
             case .bakery, .mixedBox:
                 if makeCompanionFree {
                     companion = (
-                        title: "กาแฟลาเต้เย็นคั่วกลาง (ขวดแบ่งปันฟรี)",
-                        description: "กาแฟอาราบิก้าชงสดบรรจุขวดแช่เย็นต่ำกว่า 5°C แบ่งปันฟรีให้ชุมชนก่อนปิดบาร์",
+                        title: "Medium-Roast Iced Latte (Community Free)",
+                        description: "Freshly pulled Arabica iced latte bottled and chilled below 5°C, shared free before closing.",
                         category: .beverage,
                         imagePath: "demo/coffee.jpg",
                         originalSatang: nil,
                         offerSatang: 0,
                         storage: .chilledBelow5C,
-                        allergens: ["นม"],
+                        allergens: ["Dairy"],
                         allergenUnknown: false
                     )
                 } else {
                     companion = (
-                        title: "แซนด์วิชโฮลวีตผักสดไข่ข้น",
-                        description: "ขนมปังโฮลวีตเนื้อนุ่มคู่ไข่ข้นและผักสลัดสด บรรจุกล่องแช่เย็นพร้อมทาน",
+                        title: "Whole-Wheat Creamy Egg & Greens Sandwich",
+                        description: "Soft whole-wheat sandwich layered with creamy scrambled eggs and crisp greens, packed chilled.",
                         category: .bakery,
                         imagePath: "demo/sandwich.jpg",
                         originalSatang: 9500,
                         offerSatang: 4900,
                         storage: .chilledBelow5C,
-                        allergens: ["แป้งสาลี / กลูเตน", "ไข่", "นม"],
+                        allergens: ["Wheat / Gluten", "Eggs", "Dairy"],
                         allergenUnknown: false
                     )
                 }
             case .beverage:
                 if makeCompanionFree {
                     companion = (
-                        title: "ครัวซองต์เนยสดอบเช้ารอบปันอิ่ม (แจกฟรี)",
-                        description: "ครัวซองต์เนยสดอบใหม่รอบเช้าในถุงกระดาษเกรดอาหารปิดสนิท แจกฟรีลดอาหารส่วนเกิน",
+                        title: "Morning Butter Croissant (Community Free)",
+                        description: "Flaky morning butter croissant sealed in a food-grade bakery bag, shared free to prevent waste.",
                         category: .bakery,
                         imagePath: "demo/croissant.jpg",
                         originalSatang: nil,
                         offerSatang: 0,
                         storage: .ambientSealed,
-                        allergens: ["แป้งสาลี / กลูเตน", "นม", "ไข่"],
+                        allergens: ["Wheat / Gluten", "Dairy", "Eggs"],
                         allergenUnknown: false
                     )
                 } else {
                     companion = (
-                        title: "ชุดเบเกอรี่คู่เครื่องดื่ม (2 ชิ้น)",
-                        description: "ขนมอบโฮมเมดหน้าตู้ประจำวันในกล่องปิดสนิท ลดราคาพิเศษช่วงเย็น",
+                        title: "Artisan Bakery Pairing Duo (2 pcs)",
+                        description: "Two freshly baked storefront pastries sealed neatly in a box at evening markdown pricing.",
                         category: .bakery,
                         imagePath: "demo/bakerybox.jpg",
                         originalSatang: 11000,
                         offerSatang: 5500,
                         storage: .ambientSealed,
-                        allergens: ["แป้งสาลี / กลูเตน", "นม", "ไข่"],
+                        allergens: ["Wheat / Gluten", "Dairy", "Eggs"],
                         allergenUnknown: false
                     )
                 }
             case .freshProduce:
                 if makeCompanionFree {
                     companion = (
-                        title: "มัทฉะเย็นสูตรหวานน้อย (ขวดปันสุขฟรี)",
-                        description: "ชาเขียวมัทฉะชงสดสูตรหวานน้อยแช่เย็นต่ำกว่า 5°C แบ่งปันฟรีให้ชุมชน",
+                        title: "Lightly Sweetened Iced Matcha (Free)",
+                        description: "Freshly whisked lightly sweetened Uji matcha chilled below 5°C, shared free with neighbors.",
                         category: .beverage,
                         imagePath: "demo/matcha.jpg",
                         originalSatang: nil,
                         offerSatang: 0,
                         storage: .chilledBelow5C,
-                        allergens: ["นม"],
+                        allergens: ["Dairy"],
                         allergenUnknown: false
                     )
                 } else {
                     companion = (
-                        title: "สลัดผักไฮโดรโปนิกส์งาคั่วสด",
-                        description: "ผักสลัดล้างสะอาดคัดพิเศษพร้อมน้ำสลัดงาคั่วแยกซอง แช่เย็นตลอดเวลา",
+                        title: "Roasted Sesame Hydroponic Garden Salad",
+                        description: "Crisp triple-washed hydroponic greens served with roasted sesame dressing on the side, kept chilled.",
                         category: .freshProduce,
                         imagePath: "demo/salad.jpg",
                         originalSatang: 9500,
                         offerSatang: 4900,
                         storage: .chilledBelow5C,
-                        allergens: ["งา", "ถั่วเหลือง"],
+                        allergens: ["Sesame", "Soy"],
                         allergenUnknown: false
                     )
                 }

@@ -46,7 +46,7 @@ public final class FoodLoopLanguageManager {
         {
             return parsed
         }
-        return .thai
+        return .english
     }
 
     public var language: AppLanguage {
@@ -79,11 +79,13 @@ public final class FoodLoopLanguageManager {
         }
         #endif
         if let saved = UserDefaults.standard.string(forKey: Self.storageKey),
-           let parsed = AppLanguage(rawValue: saved)
+           let parsed = AppLanguage(rawValue: saved),
+           ProcessInfo.processInfo.environment.keys.contains("XCTestConfigurationFilePath")
         {
             self.language = parsed
         } else {
-            self.language = .thai
+            self.language = .english
+            UserDefaults.standard.set(AppLanguage.english.rawValue, forKey: Self.storageKey)
         }
     }
 

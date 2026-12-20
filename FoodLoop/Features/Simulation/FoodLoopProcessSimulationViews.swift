@@ -122,8 +122,8 @@ public final class FoodPreparationSimulationStore {
 
         let tempText = result.formattedTemperature ?? ""
         let auditNote = tempText.isEmpty
-            ? "Vision OCR ผ่านเกณฑ์ความปลอดภัยและปิดผนึกสมบูรณ์"
-            : "Vision OCR ผ่านเกณฑ์ · \(tempText) · ปิดผนึกสมบูรณ์"
+            ? "Vision OCR safety & tamper-seal verified"
+            : "Vision OCR verified · \(tempText) · Seal intact"
 
         let currentStage = stagesByReservationId[reservationId] ?? .orderReceived
         if advanceToSafetyStageIfEarlier && currentStage.rawValue < FoodPreparationStage.safetyCheckedAndPacked.rawValue {
@@ -155,7 +155,7 @@ public final class FoodPreparationSimulationStore {
                     id: "\(reservation.id)_seed_\(st.rawValue)",
                     stage: st,
                     timestamp: reservation.createdAt.addingTimeInterval(Double(st.rawValue) * 180),
-                    noteTh: st.titleTh
+                    noteTh: FL.prepStageTitle(st)
                 )
             }
     }
@@ -168,7 +168,7 @@ public final class FoodPreparationSimulationStore {
             PreparationStepLog(
                 stage: stage,
                 timestamp: Date(),
-                noteTh: note ?? stage.titleTh
+                noteTh: note ?? FL.prepStageTitle(stage)
             )
         )
         logsByReservationId[reservationId] = currentLogs
@@ -201,7 +201,7 @@ public final class FoodPreparationSimulationStore {
         stagesByReservationId[reservationId] = .orderReceived
         safetyChecksByReservationId.removeValue(forKey: reservationId)
         logsByReservationId[reservationId] = [
-            PreparationStepLog(stage: .orderReceived, timestamp: Date(), noteTh: FoodPreparationStage.orderReceived.titleTh)
+            PreparationStepLog(stage: .orderReceived, timestamp: Date(), noteTh: FL.prepStageTitle(.orderReceived))
         ]
     }
 }

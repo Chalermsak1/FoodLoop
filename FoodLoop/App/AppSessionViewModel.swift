@@ -129,8 +129,8 @@ public final class AppSessionViewModel {
                     displayName: "Chalermsak",
                     phoneNumber: "099-123-9832",
                     avatarPresetId: SeekerAvatarPreset.sun.rawValue,
-                    pickupBio: "นำกล่องใส่อาหารมาเองเสมอ ♻️",
-                    personalAllergens: ["ถั่วลิสง"],
+                    pickupBio: "Always brings a reusable container ♻️",
+                    personalAllergens: ["Peanuts"],
                     selectedCityId: PilotCity.bangkok.id,
                     selectedZoneId: "pathumwan"
                 )
@@ -320,7 +320,7 @@ public final class AppSessionViewModel {
 
     public func signUp(displayName: String, email: String, password: String, acceptedTerms: Bool, playRecipientTransition: Bool = false) async -> Bool {
         guard acceptedTerms else {
-            authErrorMessage = "กรุณายอมรับเงื่อนไขการใช้งานและข้อตกลงความปลอดภัยอาหารก่อนสมัครสมาชิก"
+            authErrorMessage = "Please accept the Terms of Use and Food Safety Agreement before signing up."
             return false
         }
         isAuthBusy = true

@@ -28,11 +28,11 @@ public struct PickupTravelEstimate: Equatable, Hashable, Sendable {
     }
 
     public var walkingETAText: String {
-        "เดิน ~\(walkingMinutes) นาที"
+        "~\(walkingMinutes) min walk"
     }
 
     public var drivingETAText: String {
-        "เดินทาง ~\(drivingMinutes) นาที"
+        "~\(drivingMinutes) min ride"
     }
 
     public var primaryETAText: String {
@@ -119,7 +119,7 @@ public enum PickupNavigationService {
 
     @MainActor
     public static func openInGoogleMaps(coordinate: GeoCoordinate, walking: Bool = true) {
-        guard let url = googleMapsDirectionsURL(coordinate: coordinate, walking: walking) else { return }
-        UIApplication.shared.open(url)
+        // Offline-safe fallback: route via native Apple Maps pin instead of opening an external web browser URL.
+        openInAppleMaps(coordinate: coordinate, placeName: "FoodLoop Pickup Point", address: nil, walking: walking)
     }
 }

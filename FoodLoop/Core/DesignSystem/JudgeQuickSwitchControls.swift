@@ -1,9 +1,7 @@
 import SwiftUI
 
-/// Compact, calm TH | EN segmented toggle pill for instant live language switching.
+/// Hidden in the 100% English Student App Challenge submission build.
 public struct FoodLoopLanguageTogglePill: View {
-    @Namespace private var langNamespace
-    private var langManager = FoodLoopLanguageManager.shared
     var compact: Bool = true
 
     public init(compact: Bool = true) {
@@ -11,40 +9,7 @@ public struct FoodLoopLanguageTogglePill: View {
     }
 
     public var body: some View {
-        HStack(spacing: 2) {
-            ForEach(AppLanguage.allCases) { option in
-                let isSelected = langManager.language == option
-                Button {
-                    FoodLoopHaptics.selectionTick()
-                    withAnimation(FoodLoopSpring.snappy) {
-                        langManager.set(option)
-                    }
-                } label: {
-                    Text(option.shortCode)
-                        .flScaledFont(size: compact ? 10.5 : 12, weight: .bold, design: .rounded, maxSize: compact ? 13.5 : 15)
-                        .lineLimit(1)
-                        .fixedSize()
-                        .foregroundStyle(isSelected ? .white : FoodLoopColors.forest.opacity(0.82))
-                        .padding(.horizontal, compact ? 6.5 : 11)
-                        .padding(.vertical, compact ? 4.5 : 6)
-                        .background {
-                            if isSelected {
-                                Capsule()
-                                    .fill(FoodLoopColors.forest)
-                                    .matchedGeometryEffect(id: "flLangActivePill", in: langNamespace)
-                            }
-                        }
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(option == .thai ? "เปลี่ยนเป็นภาษาไทย" : "Switch to English")
-            }
-        }
-        .padding(2.5)
-        .background(FoodLoopColors.surface.opacity(0.92))
-        .clipShape(Capsule())
-        .overlay(Capsule().stroke(FoodLoopColors.forest.opacity(0.16), lineWidth: 1))
-        .shadow(color: FoodLoopColors.forest.opacity(0.06), radius: 5, y: 2)
-        .fixedSize()
+        EmptyView()
     }
 }
 
@@ -116,6 +81,7 @@ public struct WorkspaceAndLanguageControlCard: View {
     @State private var pushService = FoodLoopPushNotificationService.shared
     @State private var pickupNotif = PickupNotificationManager.shared
     @State private var didResetTips = false
+    @State private var showAboutCredits = false
 
     public init(session: AppSessionViewModel) {
         self.session = session
@@ -128,10 +94,10 @@ public struct WorkspaceAndLanguageControlCard: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(FoodLoopColors.forest)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(FL.t("สลับมุมมอง & ภาษา", "Workspace & Language"))
+                    Text("Workspace & Preferences")
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(FoodLoopColors.inkPrimary)
-                    Text(FL.t("สลับผู้รับอาหาร ↔ ร้านค้า และภาษา ไทย / EN ได้ทันที", "Instant Diner ↔ Merchant switch & live TH / EN toggle"))
+                    Text("Instant Diner ↔ Merchant switch & on-device controls")
                         .font(.caption2)
                         .foregroundStyle(FoodLoopColors.inkSecondary)
                 }
@@ -154,21 +120,6 @@ public struct WorkspaceAndLanguageControlCard: View {
                 .padding(4)
                 .background(FoodLoopColors.surfaceElevated)
                 .clipShape(Capsule())
-            }
-
-            HStack(spacing: 10) {
-                HStack(spacing: 6) {
-                    Image(systemName: "globe")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(FoodLoopColors.forest)
-                    Text(FL.t("ภาษาแอป", "App Language"))
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(FoodLoopColors.inkPrimary)
-                }
-
-                Spacer()
-
-                FoodLoopLanguageTogglePill(compact: false)
             }
 
             Divider()
@@ -198,13 +149,13 @@ public struct WorkspaceAndLanguageControlCard: View {
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(pickupNotif.isAuthorized ? FoodLoopColors.leaf : FoodLoopColors.forest)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(FL.t("การแจ้งเตือนแบบเรียลไทม์ (Push / FCM)", "Real-Time Push Alerts (APNs / FCM)"))
+                        Text("Local Pickup Alerts")
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(FoodLoopColors.inkPrimary)
                         Text(
                             pickupNotif.isAuthorized
-                                ? FL.t("เปิดรับแจ้งเตือนใกล้ปิดรับอาหาร & ลดราคาชั่วโมงสุดท้ายแล้ว", "Enabled for pickup reminders, waitlists & flash markdowns")
-                                : FL.t("เปิดแจ้งเตือนเมื่อร้านโปรดลงอาหารหรือใกล้หมดเวลารับ", "Get notified on fresh drops, waitlists & closing markdowns")
+                                ? "Enabled for pickup reminders, waitlists & flash markdowns"
+                                : "Get local on-device reminders before pickup cutoff"
                         )
                         .flScaledFont(size: 10, weight: .medium)
                         .foregroundStyle(FoodLoopColors.inkSecondary)
@@ -268,9 +219,38 @@ public struct WorkspaceAndLanguageControlCard: View {
                 }
             }
             .buttonStyle(.plain)
+
+            Divider()
+
+            Button {
+                FoodLoopHaptics.lightTap()
+                showAboutCredits = true
+            } label: {
+                HStack(spacing: 7) {
+                    Image(systemName: "info.circle.fill")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(FoodLoopColors.forest)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("About FoodLoop & Credits")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(FoodLoopColors.inkPrimary)
+                        Text("Native Apple frameworks, offline design & attributions")
+                            .flScaledFont(size: 10, weight: .medium)
+                            .foregroundStyle(FoodLoopColors.inkSecondary)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(FoodLoopColors.inkSecondary)
+                }
+            }
+            .buttonStyle(.plain)
         }
         .padding(16)
         .foodLoopCard()
+        .sheet(isPresented: $showAboutCredits) {
+            FoodLoopAboutAndCreditsSheet()
+        }
     }
 
     private func roleSegmentButton(

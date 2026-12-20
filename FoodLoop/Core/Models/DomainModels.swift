@@ -342,16 +342,16 @@ public enum DietaryTag: String, CaseIterable, Identifiable, Codable, Sendable, H
         let corpus = "\(listing.title) \(listing.description)".lowercased()
         let hasPork = ["หมู", "เบคอน", "แฮม", "คัตสึ", "ทงคัตสึ", "pork", "bacon", "ham", "tonkatsu"].contains { corpus.contains($0) }
         let hasBeef = ["เนื้อวัว", "สเต็กเนื้อ", "ก๋วยเตี๋ยวเนื้อ", "beef", "steak", "wagyu"].contains { corpus.contains($0) }
+        let loweredAllergens = listing.allergenDisclosure.map { $0.lowercased() }
         let hasMeatOrSeafood = hasPork || hasBeef || [
             "ไก่", "เป็ด", "กุ้ง", "ปลา", "ทูน่า", "แซลมอน", "ปู", "หอย", "ปลาหมึก", "ทะเล", "น้ำปลา",
             "chicken", "duck", "shrimp", "prawn", "fish", "tuna", "salmon", "crab", "seafood"
         ].contains { corpus.contains($0) }
-            || listing.allergenDisclosure.contains("ปลา")
-            || listing.allergenDisclosure.contains("กุ้ง / สัตว์มีเปลือก")
+            || loweredAllergens.contains(where: { $0.contains("ปลา") || $0.contains("fish") || $0.contains("กุ้ง") || $0.contains("shellfish") || $0.contains("shrimp") || $0.contains("seafood") })
 
-        let hasDairyOrEgg = listing.allergenDisclosure.contains("นม")
-            || listing.allergenDisclosure.contains("ไข่")
-            || ["นม", "ครีม", "เนย", "ชีส", "ไข่", "milk", "cream", "butter", "cheese", "egg", "latte"].contains { corpus.contains($0) }
+        let hasDairyOrEgg = loweredAllergens.contains(where: { $0 == "นม" || $0.contains("dairy") || $0 == "milk" || $0.contains("ไข่") || $0.contains("egg") })
+            || ["นม", "ครีม", "เนย", "ชีส", "ไข่", "cream", "butter", "cheese", "egg", "latte"].contains { corpus.contains($0) }
+            || (corpus.contains("milk") && !corpus.contains("coconut milk"))
 
         var tags: [DietaryTag] = []
         if !hasPork {
@@ -366,7 +366,7 @@ public enum DietaryTag: String, CaseIterable, Identifiable, Codable, Sendable, H
                 tags.append(.veganJay)
             }
         }
-        if corpus.contains("ฮาลาล") || corpus.contains("halal") || (!hasPork && (listing.category == .freshProduce || listing.category == .beverage || corpus.contains("มะม่วง") || corpus.contains("สลัด") || corpus.contains("ผลไม้") || corpus.contains("กะเพราไก่") || corpus.contains("ข้าวมันไก่"))) {
+        if corpus.contains("ฮาลาล") || corpus.contains("halal") || (!hasPork && (listing.category == .freshProduce || listing.category == .beverage || corpus.contains("มะม่วง") || corpus.contains("mango") || corpus.contains("สลัด") || corpus.contains("salad") || corpus.contains("ผลไม้") || corpus.contains("fruit") || corpus.contains("กะเพราไก่") || corpus.contains("basil") || corpus.contains("ข้าวมันไก่") || corpus.contains("chicken rice"))) {
             tags.append(.halal)
         }
         return tags
@@ -708,11 +708,11 @@ public enum PilotPolicy {
     public static let pickupGraceMinutes = 15
     public static let consentVersion = "2026.11.v1"
     public static let commonAllergens: [String] = [
-        "ไข่", "นม", "ถั่วลิสง", "ถั่วเปลือกแข็ง", "ถั่วเหลือง",
-        "แป้งสาลี / กลูเตน", "กุ้ง / สัตว์มีเปลือก", "ปลา", "งา", "กะทิ"
+        "Eggs", "Dairy", "Peanuts", "Tree Nuts", "Soy",
+        "Wheat / Gluten", "Shellfish / Shrimp", "Fish", "Sesame", "Coconut Milk"
     ]
     public static let commonFoodSensitivities: [String] = [
-        "เนื้อหมู", "เนื้อวัว", "อาหารเผ็ด", "ผงชูรส", "แอลกอฮอล์"
+        "Pork", "Beef", "Spicy Food", "MSG", "Alcohol"
     ]
 }
 
@@ -1150,7 +1150,11 @@ public struct FoodListing: Identifiable, Codable, Hashable, Sendable {
     public var primaryImagePath: String? { imagePaths.first }
 
     public var approximateAreaText: String {
-        "\(PilotCity.zoneName(cityId: cityId, zoneId: zoneId)), กรุงเทพฯ"
+        if FoodLoopLanguageManager.currentLanguageThreadSafe == .english {
+            let zoneEn = PilotCity.zone(cityId: cityId, zoneId: zoneId)?.nameEn ?? zoneId
+            return "\(zoneEn), Bangkok"
+        }
+        return "\(PilotCity.zoneName(cityId: cityId, zoneId: zoneId)), กรุงเทพฯ"
     }
 
     public var resolvedGeohash: String {

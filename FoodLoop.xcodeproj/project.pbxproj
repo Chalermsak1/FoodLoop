@@ -7,11 +7,6 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		2CA0DD1E0D809FED13D07E91 /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = 3673E6D71E9FD12D2F495FED /* FirebaseCore */; };
-		3FE6C3097F3FE2A8C252FADD /* FirebaseFunctions in Frameworks */ = {isa = PBXBuildFile; productRef = 6EAB623C9505133DCF12041F /* FirebaseFunctions */; };
-		46D51FA98E433BBE7F47AE5C /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = 3967BA41F4B23543872755A2 /* FirebaseAuth */; };
-		BE8DD7659B92BA2C325175CD /* FirebaseStorage in Frameworks */ = {isa = PBXBuildFile; productRef = 78E44DBA45A0EC3B41A8A784 /* FirebaseStorage */; };
-		C90DADA094EF1D8E79449E65 /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = C72B9C8DC1448EE38A684C52 /* FirebaseFirestore */; };
 		F10000030000000000000001 /* FoodLoopLiveActivityExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = F10000010000000000000001 /* FoodLoopLiveActivityExtension.appex */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
@@ -68,11 +63,6 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				2CA0DD1E0D809FED13D07E91 /* FirebaseCore in Frameworks */,
-				46D51FA98E433BBE7F47AE5C /* FirebaseAuth in Frameworks */,
-				C90DADA094EF1D8E79449E65 /* FirebaseFirestore in Frameworks */,
-				3FE6C3097F3FE2A8C252FADD /* FirebaseFunctions in Frameworks */,
-				BE8DD7659B92BA2C325175CD /* FirebaseStorage in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -153,11 +143,6 @@
 			);
 			name = FoodLoop;
 			packageProductDependencies = (
-				3673E6D71E9FD12D2F495FED /* FirebaseCore */,
-				3967BA41F4B23543872755A2 /* FirebaseAuth */,
-				C72B9C8DC1448EE38A684C52 /* FirebaseFirestore */,
-				6EAB623C9505133DCF12041F /* FirebaseFunctions */,
-				78E44DBA45A0EC3B41A8A784 /* FirebaseStorage */,
 			);
 			productName = FoodLoop;
 			productReference = 1AFDA9335A14230A1A6AAB6C /* FoodLoop.app */;
@@ -220,18 +205,14 @@
 			};
 			buildConfigurationList = 3BD5B000B86094128FD8D1EB /* Build configuration list for PBXProject "FoodLoop" */;
 			compatibilityVersion = "Xcode 16.0";
-			developmentRegion = th;
+			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
-				th,
 				en,
 				Base,
 			);
 			mainGroup = 2C5D5DC6035BD7DBA4749857;
 			minimizedProjectReferenceProxies = 1;
-			packageReferences = (
-				A887428523813BC5C5B4ACD9 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
-			);
 			productRefGroup = 99AE95627C25A3F25EF8490F /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
@@ -316,10 +297,10 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = FoodLoop/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = FoodLoop;
-				INFOPLIST_KEY_NSCameraUsageDescription = "FoodLoop ใช้กล้องเพื่อสแกน QR Code ยืนยันการรับอาหารที่หน้าร้านและถ่ายรูปอาหาร";
-				INFOPLIST_KEY_NSFaceIDUsageDescription = "FoodLoop ใช้ Face ID เพื่อปลดล็อกบัตรยืนยันตัวตนดิจิทัลของคุณอย่างปลอดภัย";
-				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "FoodLoop ใช้ตำแหน่งปัจจุบันขณะใช้งานเพื่อแสดงร้านอาหารใกล้คุณและคำนวณระยะทางโดยประมาณ";
-				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "FoodLoop ต้องการสิทธิ์บันทึกรูปภาพสลิปและบัตรรักษ์โลกลงในคลังภาพของคุณ";
+				INFOPLIST_KEY_NSCameraUsageDescription = "FoodLoop uses the camera to scan pickup verification QR codes at the counter and capture surplus meal photos.";
+				INFOPLIST_KEY_NSFaceIDUsageDescription = "FoodLoop uses Face ID to securely unlock your digital rescue pass and member ID.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "FoodLoop uses your location while in use to display nearby partner stores and estimate walking distance.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "FoodLoop requests permission to save your PromptPay QR codes and verified eco-impact cards to Photos.";
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_NSSupportsLiveActivitiesFrequentUpdates = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -333,7 +314,6 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 0.1.0;
-				OTHER_LDFLAGS = "-ObjC";
 				PRODUCT_BUNDLE_IDENTIFIER = com.foodloop.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -482,10 +462,10 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = FoodLoop/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = FoodLoop;
-				INFOPLIST_KEY_NSCameraUsageDescription = "FoodLoop ใช้กล้องเพื่อสแกน QR Code ยืนยันการรับอาหารที่หน้าร้านและถ่ายรูปอาหาร";
-				INFOPLIST_KEY_NSFaceIDUsageDescription = "FoodLoop ใช้ Face ID เพื่อปลดล็อกบัตรยืนยันตัวตนดิจิทัลของคุณอย่างปลอดภัย";
-				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "FoodLoop ใช้ตำแหน่งปัจจุบันขณะใช้งานเพื่อแสดงร้านอาหารใกล้คุณและคำนวณระยะทางโดยประมาณ";
-				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "FoodLoop ต้องการสิทธิ์บันทึกรูปภาพสลิปและบัตรรักษ์โลกลงในคลังภาพของคุณ";
+				INFOPLIST_KEY_NSCameraUsageDescription = "FoodLoop uses the camera to scan pickup verification QR codes at the counter and capture surplus meal photos.";
+				INFOPLIST_KEY_NSFaceIDUsageDescription = "FoodLoop uses Face ID to securely unlock your digital rescue pass and member ID.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "FoodLoop uses your location while in use to display nearby partner stores and estimate walking distance.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "FoodLoop requests permission to save your PromptPay QR codes and verified eco-impact cards to Photos.";
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_NSSupportsLiveActivitiesFrequentUpdates = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -499,7 +479,6 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 0.1.0;
-				OTHER_LDFLAGS = "-ObjC";
 				PRODUCT_BUNDLE_IDENTIFIER = com.foodloop.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -624,45 +603,6 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
-
-/* Begin XCRemoteSwiftPackageReference section */
-		A887428523813BC5C5B4ACD9 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/firebase/firebase-ios-sdk";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 13.2.0;
-			};
-		};
-/* End XCRemoteSwiftPackageReference section */
-
-/* Begin XCSwiftPackageProductDependency section */
-		3673E6D71E9FD12D2F495FED /* FirebaseCore */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = A887428523813BC5C5B4ACD9 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-			productName = FirebaseCore;
-		};
-		3967BA41F4B23543872755A2 /* FirebaseAuth */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = A887428523813BC5C5B4ACD9 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-			productName = FirebaseAuth;
-		};
-		6EAB623C9505133DCF12041F /* FirebaseFunctions */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = A887428523813BC5C5B4ACD9 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-			productName = FirebaseFunctions;
-		};
-		78E44DBA45A0EC3B41A8A784 /* FirebaseStorage */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = A887428523813BC5C5B4ACD9 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-			productName = FirebaseStorage;
-		};
-		C72B9C8DC1448EE38A684C52 /* FirebaseFirestore */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = A887428523813BC5C5B4ACD9 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-			productName = FirebaseFirestore;
-		};
-/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = ED9E364B170AAF74BDBA509F /* Project object */;
 }

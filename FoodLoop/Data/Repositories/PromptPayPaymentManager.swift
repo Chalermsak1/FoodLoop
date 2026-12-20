@@ -11,9 +11,9 @@ public final class PromptPayPaymentManager {
 
     public private(set) var transactions: [PromptPayTransaction] = []
     public private(set) var merchantPromptPayMaskedByProvider: [String: String] = [
-        "prov_kruajaidee": "0-1055-XXXXX-88-2 (บจก. ครัวใจดี ฟู้ดลูป)",
-        "prov_aroi_siam": "0-1055-XXXXX-41-9 (ร้านอร่อยย่านสยาม)",
-        "prov_samyan_bake": "0-1055-XXXXX-52-7 (สามย่าน บัตเตอร์เบค)"
+        "prov_kruajaidee": "0-1055-XXXXX-88-2 (Krua Jai Dee Co., Ltd.)",
+        "prov_aroi_siam": "0-1055-XXXXX-41-9 (Siam Tasty Kitchen)",
+        "prov_samyan_bake": "0-1055-XXXXX-52-7 (Samyan ButterBake)"
     ]
     /// Per-merchant PromptPay Tax ID / e-Wallet proxy registry (never hardcoded to a single store).
     public private(set) var merchantPromptPayProxyByProvider: [String: String] = [
@@ -321,9 +321,9 @@ public final class PromptPayPaymentManager {
             reservationId: "res_demo_002",
             reservationReferenceCode: "#FL20261122-0018",
             listingId: "list_khaomangai",
-            listingTitle: "ข้าวมันไก่ (เหลือวันนี้)",
+            listingTitle: "Hainanese Chicken Rice (Today's Surplus)",
             providerId: "prov_aroi_siam",
-            providerName: "ร้านอร่อยย่านสยาม",
+            providerName: "Siam Tasty Kitchen",
             seekerUid: "demo_seeker_1",
             quantity: 1,
             amountSatang: 4500,
@@ -346,9 +346,9 @@ public final class PromptPayPaymentManager {
             reservationId: "res_hist_m01",
             reservationReferenceCode: "#FL20261123-0021",
             listingId: "list_krapow",
-            listingTitle: "ข้าวผัดกะเพราไก่ไข่ดาว",
+            listingTitle: "Basil Stir-Fry Chicken & Fried Egg",
             providerId: "prov_kruajaidee",
-            providerName: "ร้านครัวใจดี (สาขากรุงเทพฯ)",
+            providerName: "Krua Jai Dee Kitchen (Bangkok)",
             seekerUid: "demo_customer_bkk_01",
             quantity: 2,
             amountSatang: 7800,
@@ -371,9 +371,9 @@ public final class PromptPayPaymentManager {
             reservationId: "res_hist_m02",
             reservationReferenceCode: "#FL20261123-0029",
             listingId: "list_krapow",
-            listingTitle: "ข้าวผัดกะเพราไก่ไข่ดาว",
+            listingTitle: "Basil Stir-Fry Chicken & Fried Egg",
             providerId: "prov_kruajaidee",
-            providerName: "ร้านครัวใจดี (สาขากรุงเทพฯ)",
+            providerName: "Krua Jai Dee Kitchen (Bangkok)",
             seekerUid: "demo_customer_bkk_02",
             quantity: 1,
             amountSatang: 3900,

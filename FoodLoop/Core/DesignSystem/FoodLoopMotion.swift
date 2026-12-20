@@ -353,7 +353,7 @@ public struct FavoriteHeartButton: View {
             }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(isFavorite ? "ลบออกจากรายการโปรด" : "บันทึกในรายการโปรด")
+        .accessibilityLabel(isFavorite ? "Remove from Favorites" : "Save to Favorites")
     }
 }
 

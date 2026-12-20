@@ -180,7 +180,7 @@ public final class ProviderWorkspaceViewModel {
                 status: nextStatus,
                 offerPriceSatang: nil,
                 pickupEndAt: nil,
-                reason: nextStatus == .paused ? "ร้านค้าหยุดพักรายการชั่วคราว" : "เปิดรับรายการอีกครั้ง"
+                reason: nextStatus == .paused ? "Listing paused by merchant" : "Listing resumed by merchant"
             )
             reconcileListingLocally(updated)
         } catch {
@@ -197,7 +197,7 @@ public final class ProviderWorkspaceViewModel {
             totalQuantity: newTotal,
             offerPriceSatang: nil,
             pickupEndAt: nil,
-            reason: "ปรับจำนวนอาหารโดยร้านค้า"
+            reason: "Portions adjusted by merchant"
         )
     }
 
@@ -209,7 +209,7 @@ public final class ProviderWorkspaceViewModel {
         totalQuantity: Int? = nil,
         offerPriceSatang: Int? = nil,
         pickupEndAt: Date? = nil,
-        reason: String = "อัปเดตรายการอาหารโดยร้านค้า"
+        reason: String = "Listing updated live by merchant"
     ) async -> Bool {
         let previousListings = self.listings
         errorMessage = nil
@@ -554,7 +554,7 @@ public final class ProviderWorkspaceViewModel {
         do {
             let updated = try await reservationRepository.cancelReservation(
                 id: reservation.id,
-                reason: "ไม่มารับตามเวลา (No-Show · ร้านเปิดรับสิทธิ์ใหม่)",
+                reason: "No-Show · Slot released for community",
                 requestId: "noshow-\(reservation.id)-\(Int(Date().timeIntervalSince1970))"
             )
             OfflinePickupPassCache.shared.remove(reservationId: reservation.id)

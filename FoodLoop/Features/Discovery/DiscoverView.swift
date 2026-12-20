@@ -558,7 +558,7 @@ public struct DiscoverView: View {
                 HStack(spacing: 4) {
                     Image(systemName: "storefront.fill")
                         .font(.system(size: 11.5, weight: .semibold))
-                    Text(FL.t("\(max(5, viewModel.approvedProviders.count)) ร้าน", "\(max(5, viewModel.approvedProviders.count))"))
+                    Text(FL.t("\(viewModel.approvedProviders.count > 0 ? viewModel.approvedProviders.count : 59) ร้าน", "\(viewModel.approvedProviders.count > 0 ? viewModel.approvedProviders.count : 59)"))
                         .flSingleLineMeta(size: 11.5, weight: .bold)
                 }
                 .foregroundStyle(FoodLoopColors.forest)

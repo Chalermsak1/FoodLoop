@@ -110,17 +110,17 @@ public enum SurpriseBagPreset: String, CaseIterable, Identifiable, Sendable {
 
     public var badgeLabelTh: String {
         switch self {
-        case .bakerySurprise: return "ขายดี · ลด 65%"
-        case .cookedMealSurprise: return "ยอดนิยม · ลด 65%"
-        case .freeCommunitySurprise: return "แบ่งปันฟรี · ฿0"
+        case .bakerySurprise: return "Bestseller · 65% Off"
+        case .cookedMealSurprise: return "Popular · 65% Off"
+        case .freeCommunitySurprise: return "Free Share · ฿0"
         }
     }
 
     public var taglineTh: String {
         switch self {
-        case .bakerySurprise: return "รวมขนมอบและครัวซองต์อบใหม่ประจำวัน 3–4 ชิ้น"
-        case .cookedMealSurprise: return "ชุดอาหารปรุงสุกใหม่คัดพิเศษจากครัวประจำวัน"
-        case .freeCommunitySurprise: return "ชุดอาหารดีส่งต่อให้ชุมชนโดยไม่มีค่าใช้จ่าย"
+        case .bakerySurprise: return "3–4 fresh artisan pastries & croissants baked today"
+        case .cookedMealSurprise: return "Chef-picked fresh surplus meals prepared today"
+        case .freeCommunitySurprise: return "Wholesome surplus meals shared free with neighbors"
         }
     }
 
@@ -130,8 +130,8 @@ public enum SurpriseBagPreset: String, CaseIterable, Identifiable, Sendable {
             return MerchantListingTemplate(
                 id: "\(rawValue)_\(providerId)",
                 providerId: providerId,
-                title: "ถุงสุ่มเบเกอรี่อาหารดี (Surprise Bag)",
-                description: "รวมเบเกอรี่อบสดใหม่วันนี้ 3–4 ชิ้น คัดคุณภาพดีก่อนปิดร้าน (ไม่สามารถเลือกชนิดล่วงหน้าได้)",
+                title: "Artisan Bakery Surprise Bag",
+                description: "3–4 freshly baked pastries selected before closing time (assortment varies daily).",
                 category: .bakery,
                 imagePath: "demo/bakery_box.jpg",
                 priceMode: .discounted,
@@ -139,7 +139,7 @@ public enum SurpriseBagPreset: String, CaseIterable, Identifiable, Sendable {
                 offerPriceSatang: 4_900,
                 defaultQuantity: 5,
                 storageMethod: .ambientSealed,
-                allergenDisclosure: ["แป้งสาลี / กลูเตน", "นม", "ไข่"],
+                allergenDisclosure: ["Wheat / Gluten", "Dairy", "Eggs"],
                 allergenUnknown: false,
                 pickupWindowMinutes: 120,
                 isSurpriseBag: true,
@@ -150,8 +150,8 @@ public enum SurpriseBagPreset: String, CaseIterable, Identifiable, Sendable {
             return MerchantListingTemplate(
                 id: "\(rawValue)_\(providerId)",
                 providerId: providerId,
-                title: "ถุงสุ่มอาหารปรุงสดประจำวัน (Surprise Bag)",
-                description: "เมนูปรุงสุกใหม่ประจำวัน 1–2 กล่อง บรรจุสะอาดพร้อมอุ่นรับประทาน (รายการเปลี่ยนตามวัตถุดิบคงเหลือ)",
+                title: "Daily Cooked Meal Surprise Bag",
+                description: "1–2 freshly prepared hot-meal boxes packed hygienically before closing (selection varies by daily surplus).",
                 category: .cookedMeal,
                 imagePath: "demo/krapow.jpg",
                 priceMode: .discounted,
@@ -171,8 +171,8 @@ public enum SurpriseBagPreset: String, CaseIterable, Identifiable, Sendable {
             return MerchantListingTemplate(
                 id: "\(rawValue)_\(providerId)",
                 providerId: providerId,
-                title: "ถุงสุ่มแบ่งปันอาหารดี (แจกฟรีชุมชน)",
-                description: "อาหารคุณภาพดีปรุงสุกวันนี้ แบ่งปันให้ผู้รับอาหารใกล้ร้านโดยไม่มีค่าใช้จ่าย",
+                title: "Community Free Share Bag",
+                description: "Freshly cooked quality meals shared with nearby neighbors at zero cost.",
                 category: .cookedMeal,
                 imagePath: "demo/salad_bowl.jpg",
                 priceMode: .free,
@@ -331,8 +331,8 @@ public final class MerchantTemplateStore {
             MerchantListingTemplate(
                 id: "tpl_yesterday_krapow",
                 providerId: "prov_kruajaidee",
-                title: "ข้าวกะเพราไก่ไข่ดาว (ชุดยอดนิยมเมื่อวาน)",
-                description: "ผัดกะเพราไก่สับปรุงสดใหม่พร้อมไข่ดาว เหลือจากรอบเย็น บรรจุกล่องสะอาด",
+                title: "Basil Chicken & Fried Egg (Yesterday's Top Pick)",
+                description: "Freshly stir-fried minced chicken with holy basil and fried egg, packed cleanly from the evening batch.",
                 category: .cookedMeal,
                 imagePath: "demo/krapow.jpg",
                 priceMode: .discounted,
@@ -340,7 +340,7 @@ public final class MerchantTemplateStore {
                 offerPriceSatang: 3_500,
                 defaultQuantity: 5,
                 storageMethod: .hotAbove63C,
-                allergenDisclosure: ["ไข่", "ถั่วเหลือง"],
+                allergenDisclosure: ["Eggs", "Soy"],
                 allergenUnknown: false,
                 pickupWindowMinutes: 120,
                 isSurpriseBag: false,
@@ -350,8 +350,8 @@ public final class MerchantTemplateStore {
             MerchantListingTemplate(
                 id: "tpl_yesterday_mango_free",
                 providerId: "prov_kruajaidee",
-                title: "ข้าวเหนียวมะม่วงน้ำดอกไม้ (แบ่งปันฟรี)",
-                description: "มะม่วงน้ำดอกไม้สุกหวานและข้าวเหนียวมูนสดใหม่ประจำวัน แบ่งปันฟรีให้ชุมชนใกล้ร้าน",
+                title: "Nam Dok Mai Mango Sticky Rice (Community Free)",
+                description: "Sweet ripe Nam Dok Mai mango with fresh coconut sticky rice, shared free with our neighborhood.",
                 category: .bakery,
                 imagePath: "demo/mango_sticky_rice.jpg",
                 priceMode: .free,
@@ -359,7 +359,7 @@ public final class MerchantTemplateStore {
                 offerPriceSatang: 0,
                 defaultQuantity: 4,
                 storageMethod: .chilledBelow5C,
-                allergenDisclosure: ["กะทิ"],
+                allergenDisclosure: ["Coconut Milk"],
                 allergenUnknown: false,
                 pickupWindowMinutes: 120,
                 isSurpriseBag: false,

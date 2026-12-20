@@ -351,7 +351,7 @@ final class FoodLoopDomainTests: XCTestCase {
         let shortWalk = PickupTravelEstimate(distanceMeters: 375)
         XCTAssertTrue(shortWalk.prefersWalking)
         XCTAssertEqual(shortWalk.walkingMinutes, 5)
-        XCTAssertTrue(shortWalk.compactBadgeText.contains("เดิน ~5 นาที"))
+        XCTAssertTrue(shortWalk.compactBadgeText.contains("~5 min walk"))
 
         let longerTrip = PickupTravelEstimate(distanceMeters: 2_560)
         XCTAssertFalse(longerTrip.prefersWalking)
@@ -1213,11 +1213,7 @@ final class FoodLoopDomainTests: XCTestCase {
         let notifier = PickupNotificationManager(defaults: defaults)
 
         let merchant = try await engine.signIn(email: "merchant@foodloop.app", password: "foodloop123")
-        let observeTask = Task {
-            await vm.observeWorkspace(ownerUid: merchant.id, providerId: "prov_kruajaidee")
-        }
-        try? await Task.sleep(for: .milliseconds(150))
-        observeTask.cancel()
+        await vm.refreshWorkspace(ownerUid: merchant.id, providerId: "prov_kruajaidee")
 
         // Pilot seed includes 4 active peak-hour confirmed reservations for prov_kruajaidee
         XCTAssertGreaterThanOrEqual(vm.pendingReservations.count, 4)
@@ -1376,11 +1372,7 @@ final class FoodLoopDomainTests: XCTestCase {
         let notifier = PickupNotificationManager(defaults: defaults)
 
         let merchant = try await engine.signIn(email: "merchant@foodloop.app", password: "foodloop123")
-        let observeTask = Task {
-            await vm.observeWorkspace(ownerUid: merchant.id, providerId: "prov_kruajaidee")
-        }
-        try? await Task.sleep(for: .milliseconds(140))
-        observeTask.cancel()
+        await vm.refreshWorkspace(ownerUid: merchant.id, providerId: "prov_kruajaidee")
 
         let sched = try XCTUnwrap(autoStore.schedules(for: "prov_kruajaidee").first)
         let dropped = try await vm.triggerRecurringDrop(
@@ -1461,9 +1453,9 @@ final class FoodLoopDomainTests: XCTestCase {
         let discountedOnly = RestaurantMenuCatalog.filter(listings: samyanMenu, tab: .discounted)
         XCTAssertEqual(discountedOnly.count, 2)
 
-        // Verify bilingual in-store menu search works in both Thai and English
-        let thSearch = RestaurantMenuCatalog.filter(listings: samyanMenu, searchQuery: "สตรอว์เบอร์รี")
-        XCTAssertEqual(thSearch.count, 1)
+        // Verify in-store menu search works accurately across dish titles
+        let berrySearch = RestaurantMenuCatalog.filter(listings: samyanMenu, searchQuery: "Strawberry")
+        XCTAssertEqual(berrySearch.count, 1)
         let enSearch = RestaurantMenuCatalog.filter(listings: samyanMenu, searchQuery: "matcha")
         XCTAssertEqual(enSearch.count, 1)
         XCTAssertEqual(enSearch.first?.id, "list_samyan_matcha_roll_soldout")

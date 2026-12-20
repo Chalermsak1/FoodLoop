@@ -1594,7 +1594,7 @@ public struct ManageListingQuickSheet: View {
                                 totalQuantity: changedQty ?? adjustedTotal,
                                 offerPriceSatang: changedPrice,
                                 pickupEndAt: changedEnd,
-                                reason: "ร้านค้าปรับจำนวน/ราคา/เวลารับแบบเรียลไทม์"
+                                reason: "Merchant updated portions/price/cutoff live"
                             )
                             isUpdating = false
                             if ok {
