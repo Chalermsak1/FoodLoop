@@ -329,68 +329,6 @@ public struct PromptPayCheckoutSheet: View {
                     }
                 }
             }
-
-            Divider()
-
-            // Interactive FoodLoop Discount Coupon Row (Auto-applied or 1-tap Picker)
-            Button {
-                FoodLoopHaptics.lightTap()
-                showCouponPickerSheet = true
-            } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: "ticket.fill")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(appliedCouponDiscountSatang > 0 ? FoodLoopColors.forest : FoodLoopColors.danger)
-                        .frame(width: 26, height: 26)
-                        .background(appliedCouponDiscountSatang > 0 ? FoodLoopColors.mint : FoodLoopColors.dangerSurface)
-                        .clipShape(Circle())
-
-                    if let coupon = activeCoupon, appliedCouponDiscountSatang > 0 {
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(FL.t("ใช้คูปอง \(coupon.code) แล้ว", "Voucher \(coupon.code) applied"))
-                                .font(.caption.bold())
-                                .foregroundStyle(FoodLoopColors.forest)
-                            Text(coupon.title)
-                                .font(.caption2)
-                                .foregroundStyle(FoodLoopColors.inkSecondary)
-                                .lineLimit(1)
-                        }
-                        Spacer()
-                        Text("-\(THBFormatter.format(satang: appliedCouponDiscountSatang))")
-                            .font(.caption.weight(.heavy).monospacedDigit())
-                            .foregroundStyle(FoodLoopColors.forest)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 3.5)
-                            .background(FoodLoopColors.mint)
-                            .clipShape(Capsule())
-                    } else {
-                        let eligibleCount = couponStore.allCoupons.filter {
-                            couponStore.discountSatang(for: $0, listing: listing, quantity: quantity) > 0
-                        }.count
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(FL.t("คูปองส่วนลด FoodLoop", "FoodLoop Discount Voucher"))
-                                .font(.caption.bold())
-                                .foregroundStyle(FoodLoopColors.inkPrimary)
-                            Text(
-                                eligibleCount > 0
-                                    ? FL.t("มี \(eligibleCount) คูปองที่ใช้กับรายการนี้ได้", "\(eligibleCount) eligible vouchers available")
-                                    : FL.t("แตะเพื่อกรอกโค้ดหรือดูคูปอง", "Tap to enter a code or view vouchers")
-                            )
-                            .font(.caption2)
-                            .foregroundStyle(FoodLoopColors.inkSecondary)
-                        }
-                        Spacer()
-                        Text(FL.t("เลือกโค้ด", "Apply"))
-                            .font(.caption2.bold())
-                            .foregroundStyle(FoodLoopColors.forest)
-                    }
-
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(FoodLoopColors.mutedInk)
-                }
-            }
-            .buttonStyle(.plain)
         }
         .padding(15)
         .foodLoopCard()

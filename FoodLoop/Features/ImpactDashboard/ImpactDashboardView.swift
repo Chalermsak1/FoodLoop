@@ -170,7 +170,7 @@ public struct ImpactDashboardView: View {
                     }
 
                     // Evidence-based disclaimer badge (Spec Section 1.4 & 2.2)
-                    Text(FL.t("นับเฉพาะรายการที่สแกน QR รับมอบสำเร็จ (PICKED_UP) จากระบบหลังบ้านเท่านั้น", "Counts only backend-verified PICKED_UP QR handovers"))
+                    Text(FL.t("นับเฉพาะรายการที่สแกน QR รับมอบสำเร็จ (PICKED_UP) เท่านั้น", "Counts only verified PICKED_UP QR handovers"))
                         .flScaledFont(size: 10.5, weight: .semibold)
                         .foregroundStyle(Color(hex: 0xD8FDE4))
                         .multilineTextAlignment(.center)
@@ -218,7 +218,7 @@ public struct ImpactDashboardView: View {
                     Text(
                         FL.t(
                             "ตัวเลขชุดอาหารนับจากการสแกน QR รับมอบจริง (PICKED_UP) เท่านั้น ส่วนค่าประมาณการคาร์บอนอ้างอิงเกณฑ์อาหารส่วนเกินเขตเมือง (FAO/WRAP: ~0.35 กก./ชุด × ~2.3 กก. CO₂e/กก. ≈ 0.8 กก. CO₂e ต่อมื้อ)",
-                            "Meal counts come strictly from backend-verified PICKED_UP QR scans. Estimated CO₂e follows the conservative FAO/WRAP urban retail surplus baseline (~0.35 kg/meal × ~2.3 kg CO₂e/kg ≈ 0.8 kg CO₂e per meal)."
+                            "Meal counts come strictly from verified PICKED_UP QR scans. Estimated CO₂e follows the conservative FAO/WRAP urban retail surplus baseline (~0.35 kg/meal × ~2.3 kg CO₂e/kg ≈ 0.8 kg CO₂e per meal)."
                         )
                     )
                 }

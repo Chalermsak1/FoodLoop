@@ -124,25 +124,6 @@ public struct WorkspaceAndLanguageControlCard: View {
 
             Divider()
 
-            Toggle(isOn: $biometricManager.isDigitalIDLockEnabled) {
-                HStack(spacing: 7) {
-                    Image(systemName: biometricManager.biometrySystemImage)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(FoodLoopColors.forest)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(FL.t("ล็อกบัตรยืนยันตัวตนด้วย \(biometricManager.biometryDisplayName)", "Protect Digital ID with \(biometricManager.biometryDisplayName)"))
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(FoodLoopColors.inkPrimary)
-                        Text(FL.t("ใช้ Apple LocalAuthentication ก่อนเปิดบัตรดิจิทัล", "Requires LocalAuthentication before unlocking your ID pass"))
-                            .flScaledFont(size: 10, weight: .medium)
-                            .foregroundStyle(FoodLoopColors.inkSecondary)
-                    }
-                }
-            }
-            .tint(FoodLoopColors.forest)
-
-            Divider()
-
             HStack(spacing: 10) {
                 HStack(spacing: 7) {
                     Image(systemName: pickupNotif.isAuthorized ? "bell.badge.fill" : "bell.fill")

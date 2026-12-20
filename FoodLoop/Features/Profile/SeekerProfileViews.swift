@@ -18,6 +18,7 @@ public struct SeekerProfileView: View {
     @State private var seekerImpact: ImpactSummary = .empty
     @State private var toastText: String?
     @State private var showPaymentHistorySheet = false
+    @State private var showSavedDishesSheet = false
     @State private var showRewardsClubSheet = false
     @State private var showLuckyBoxSheet = false
     @State private var rewardsStore = FoodLoopRewardsStore.shared
@@ -37,24 +38,62 @@ public struct SeekerProfileView: View {
                 ScrollView {
                     VStack(spacing: 16) {
                         if let user = session.currentUser {
-                            // 1. Minimalist Member & Identity Hero Card
+                            // 1. Clean Zero-Account Diner Profile Hero Card
                             memberIdentityHeroCard(user)
 
-                            // 1b. FoodLoop Rescue Club & Daily Streak Passport Entry
-                            profileRescueClubCard
-
-                            // 2. Identity Verification Onboarding Card (Hidden completely once verified!)
-                            if !user.identity.isVerified {
-                                identityVerificationActionCard(user)
-                            }
-
-                            // 3. Profile Preferences & Personal Allergen Safety Card
+                            // 2. Profile Preferences & Personal Allergen Guard Card
                             profileCustomizationSummaryCard(user)
+
+                            // 3. Saved Dishes & Followed Partner Stores Sheet Link
+                            Button {
+                                FoodLoopHaptics.lightTap()
+                                showSavedDishesSheet = true
+                            } label: {
+                                let favCount = session.favoritesStore.favoriteListingIds.count
+                                HStack(spacing: 12) {
+                                    ZStack {
+                                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                            .fill(Color.adaptive(lightHex: 0xFDECEF, darkHex: 0x351720))
+                                            .frame(width: 42, height: 42)
+                                        Image(systemName: "heart.fill")
+                                            .font(.subheadline.weight(.semibold))
+                                            .foregroundStyle(Color(hex: 0xE63946))
+                                    }
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text("Saved Dishes & Stores")
+                                            .font(.subheadline.weight(.semibold))
+                                            .foregroundStyle(FoodLoopColors.inkPrimary)
+                                        Text(
+                                            favCount > 0
+                                                ? "\(favCount) saved \(favCount == 1 ? "dish" : "dishes") & followed partner stores"
+                                                : "Bookmark favorite dishes and follow stores for fresh drops"
+                                        )
+                                        .font(.caption)
+                                        .foregroundStyle(FoodLoopColors.inkSecondary)
+                                    }
+                                    Spacer()
+                                    if favCount > 0 {
+                                        Text("\(favCount)")
+                                            .font(.caption2.weight(.bold).monospacedDigit())
+                                            .foregroundStyle(Color(hex: 0xE63946))
+                                            .padding(.horizontal, 8)
+                                            .padding(.vertical, 4)
+                                            .background(Color.adaptive(lightHex: 0xFDECEF, darkHex: 0x351720))
+                                            .clipShape(Capsule())
+                                    }
+                                    Image(systemName: "chevron.right")
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(FoodLoopColors.mutedInk)
+                                }
+                                .padding(14)
+                                .foodLoopCard()
+                            }
+                            .buttonStyle(TactilePressButtonStyle(pressedScale: 0.98, enableHaptic: false))
 
                             // 4. Verified Personal Impact Link (Evidence-based PICKED_UP units only)
                             personalImpactCard(uid: user.id)
 
-                            // 4b. PromptPay Payment History & Digital E-Slips
+                            // 5. PromptPay Payment History & Digital E-Slips
                             Button {
                                 FoodLoopHaptics.lightTap()
                                 showPaymentHistorySheet = true
@@ -101,111 +140,13 @@ public struct SeekerProfileView: View {
                                 .foodLoopCard()
                             }
                             .buttonStyle(TactilePressButtonStyle(pressedScale: 0.98, enableHaptic: false))
-
-                            // 4c. Personal Account Security & Password Management
-                            accountSecurityCard(user)
-                        } else {
-                            // Welcoming Guest Identity Preview Card
-                            guestWelcomeProfileCard
                         }
 
-                        // 5. Instant Role Switcher (Seeker ↔ Merchant), Live TH / EN Toggle & TipKit Replay
+                        // 6. Instant Workspace Switcher (Diner ↔ Merchant), Local Alerts, TipKit & About Credits
                         WorkspaceAndLanguageControlCard(session: session)
 
-                        // 5b. Warm Silk Light ↔ Midnight Botanical Dark Appearance Mode
+                        // 7. Warm Silk Light ↔ Midnight Botanical Dark Appearance Mode
                         AppearanceModeSwitcherCard()
-
-                        // 6. Server-Gated Store Partner Onboarding / Mode Switch
-                        providerSectionCard
-
-                        // 6. Admin Console Switch (strictly server-role gated)
-                        if session.canAccessAdminConsole {
-                            VStack(alignment: .leading, spacing: 10) {
-                                Label(FL.t("เครื่องมือผู้ดูแลระบบ (Admin)", "Admin Console"), systemImage: "shield.checkered")
-                                    .font(.headline)
-                                    .foregroundStyle(FoodLoopColors.forest)
-                                FoodLoopPrimaryButton(FL.t("เปิดคอนโซลผู้ดูแลระบบ", "Open Admin Console"), icon: "checkmark.shield", tone: FoodLoopColors.forest) {
-                                    session.activeWorkspace = .admin
-                                }
-                            }
-                            .padding(16)
-                            .foodLoopCard()
-                        }
-
-                        if session.isSignedIn {
-                            VStack(spacing: 10) {
-                                Button(role: .destructive) {
-                                    FoodLoopHaptics.warningBuzz()
-                                    Task { await session.signOut() }
-                                } label: {
-                                    Label(FL.t("ออกจากระบบ", "Sign Out"), systemImage: "rectangle.portrait.and.arrow.right")
-                                        .font(.subheadline.weight(.semibold))
-                                        .foregroundStyle(FoodLoopColors.danger)
-                                        .frame(maxWidth: .infinity)
-                                        .padding(.vertical, 14)
-                                        .background(FoodLoopColors.surface)
-                                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                                        .overlay(
-                                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                                .stroke(FoodLoopColors.danger.opacity(0.28), lineWidth: 1)
-                                        )
-                                }
-                                .buttonStyle(TactilePressButtonStyle(pressedScale: 0.97, enableHaptic: false))
-
-                                Button(role: .destructive) {
-                                    FoodLoopHaptics.warningBuzz()
-                                    deleteAccountError = nil
-                                    showDeleteAccountAlert = true
-                                } label: {
-                                    HStack(spacing: 6) {
-                                        if isDeletingAccount {
-                                            ProgressView().controlSize(.small).tint(FoodLoopColors.danger)
-                                        } else {
-                                            Image(systemName: "trash")
-                                                .font(.caption.weight(.semibold))
-                                        }
-                                        Text(FL.t("ลบบัญชีผู้ใช้ถาวร (PDPA)", "Delete Account Permanently"))
-                                            .font(.caption.weight(.semibold))
-                                    }
-                                    .foregroundStyle(FoodLoopColors.danger.opacity(0.88))
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 10)
-                                }
-                                .buttonStyle(.plain)
-                                .disabled(isDeletingAccount || session.isAuthBusy)
-
-                                if let deleteAccountError {
-                                    Text(deleteAccountError)
-                                        .font(.caption)
-                                        .foregroundStyle(FoodLoopColors.danger)
-                                        .multilineTextAlignment(.center)
-                                }
-                            }
-                            .alert(
-                                FL.t("ยืนยันการลบบัญชีถาวร?", "Permanently Delete Account?"),
-                                isPresented: $showDeleteAccountAlert
-                            ) {
-                                Button(FL.t("ยกเลิก", "Cancel"), role: .cancel) {}
-                                Button(FL.t("ลบบัญชีถาวร", "Delete Forever"), role: .destructive) {
-                                    isDeletingAccount = true
-                                    deleteAccountError = nil
-                                    Task {
-                                        let result = await session.deleteAccount(reason: "seeker_profile_self_delete")
-                                        isDeletingAccount = false
-                                        if case .failure(let error) = result {
-                                            deleteAccountError = error.localizedDescription
-                                        }
-                                    }
-                                }
-                            } message: {
-                                Text(
-                                    FL.t(
-                                        "ข้อมูลโปรไฟล์ รหัสผ่าน การแจ้งเตือน และประวัติส่วนตัวจะถูกลบถาวร และรายการจองที่ยังไม่รับจะถูกยกเลิกเพื่อคืนสิทธิ์ให้ผู้อื่น การดำเนินการนี้ไม่สามารถย้อนกลับได้",
-                                        "Your profile, saved preferences, and push tokens will be permanently erased, and any active uncollected bookings will be cancelled to release surplus food. This cannot be undone."
-                                    )
-                                )
-                            }
-                        }
                     }
                     .padding(.horizontal, 16)
                     .padding(.top, 8)
@@ -315,6 +256,21 @@ public struct SeekerProfileView: View {
                     SeekerPaymentHistorySheet(seekerUid: user.id)
                 }
             }
+            .sheet(isPresented: $showSavedDishesSheet) {
+                FavoritesView(session: session)
+                    .overlay(alignment: .topTrailing) {
+                        Button {
+                            showSavedDishesSheet = false
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.title2)
+                                .foregroundStyle(FoodLoopColors.inkSecondary)
+                                .padding(.top, 14)
+                                .padding(.trailing, 16)
+                        }
+                        .accessibilityLabel("Close Saved Dishes")
+                    }
+            }
             .sheet(isPresented: $showRewardsClubSheet) {
                 RescueRewardsClubSheet(
                     onOpenLuckyBox: { showLuckyBoxSheet = true },
@@ -401,13 +357,13 @@ public struct SeekerProfileView: View {
     // MARK: - 1. Minimalist Member & Identity Hero Card
 
     private func memberIdentityHeroCard(_ user: UserProfile) -> some View {
-        let isVerified = user.identity.isVerified
+        let hasAllergens = !user.personalAllergens.isEmpty
         return ZStack {
             // Signature Botanical Emerald-to-Jade backdrop with subtle sunlit marigold radial glow
             FoodLoopColors.emeraldSignatureGradient
 
             Circle()
-                .fill(FoodLoopColors.marigold.opacity(isVerified ? 0.24 : 0.16))
+                .fill(FoodLoopColors.marigold.opacity(hasAllergens ? 0.24 : 0.16))
                 .frame(width: 210, height: 210)
                 .blur(radius: 44)
                 .offset(x: 110, y: -70)
@@ -425,18 +381,16 @@ public struct SeekerProfileView: View {
                     Spacer(minLength: 6)
 
                     HStack(spacing: 5) {
-                        Image(systemName: isVerified ? "checkmark.seal.fill" : "shield")
+                        Image(systemName: "checkmark.shield.fill")
                             .flScaledFont(size: 10, weight: .semibold)
-                        Text(isVerified
-                             ? (user.identity.memberBadgeCode ?? "VERIFIED")
-                             : FL.seekerIdentityStatus(user.identity.status))
-                            .flScaledFont(size: 10.5, weight: .semibold, design: isVerified ? .monospaced : .default)
+                        Text(user.personalAllergens.isEmpty ? "Offline Ready" : "Allergen Guard Active")
+                            .flScaledFont(size: 10.5, weight: .semibold)
                             .lineLimit(1)
                     }
-                    .foregroundStyle(isVerified ? Color(hex: 0xDCFCE7) : Color(hex: 0x3D2500))
+                    .foregroundStyle(Color(hex: 0xDCFCE7))
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4.5)
-                    .background(isVerified ? Color.white.opacity(0.14) : Color(hex: 0xFDE6A8))
+                    .background(Color.white.opacity(0.16))
                     .clipShape(Capsule())
                 }
 
@@ -450,7 +404,7 @@ public struct SeekerProfileView: View {
                             uid: user.id,
                             preset: user.avatarPreset,
                             size: 62,
-                            isVerified: isVerified,
+                            isVerified: false,
                             animateIcon: false
                         )
                     }
@@ -462,18 +416,10 @@ public struct SeekerProfileView: View {
                             .foregroundStyle(.white)
                             .lineLimit(2)
 
-                        HStack(spacing: 5) {
-                            Text(FL.zoneDisplayName(cityId: user.selectedCityId, zoneId: user.selectedZoneId))
-                                .lineLimit(1)
-                            if let maskedPhone = user.maskedPhoneDisplay {
-                                Text("·")
-                                    .foregroundStyle(.white.opacity(0.45))
-                                Text(maskedPhone)
-                                    .lineLimit(1)
-                            }
-                        }
-                        .font(.caption)
-                        .foregroundStyle(Color.white.opacity(0.78))
+                        Text(FL.zoneDisplayName(cityId: user.selectedCityId, zoneId: user.selectedZoneId))
+                            .lineLimit(1)
+                            .font(.caption)
+                            .foregroundStyle(Color.white.opacity(0.80))
 
                         if let bio = user.pickupBio, !bio.isEmpty {
                             Text(localizedPickupBio(bio))
@@ -487,14 +433,11 @@ public struct SeekerProfileView: View {
                     Spacer(minLength: 0)
                 }
 
-                // Minimalist Hairline 3-Stat Row
+                // Minimalist Hairline 3-Stat Row (Core Rescue Metrics)
                 HStack(spacing: 0) {
                     heroMinimalStatCell(
-                        value: FL.t(
-                            "\(seekerImpact.totalUnits) ชุด",
-                            "\(seekerImpact.totalUnits) \(seekerImpact.totalUnits == 1 ? "meal" : "meals")"
-                        ),
-                        label: FL.t("รับมอบสำเร็จ", "Picked Up")
+                        value: "\(seekerImpact.totalUnits) \(seekerImpact.totalUnits == 1 ? "meal" : "meals")",
+                        label: "Picked Up"
                     )
 
                     Rectangle()
@@ -502,8 +445,8 @@ public struct SeekerProfileView: View {
                         .frame(width: 1, height: 24)
 
                     heroMinimalStatCell(
-                        value: isVerified ? (user.identity.maskedDocumentNumber ?? FL.t("ยืนยันแล้ว", "Verified")) : "\(user.profileCompletionPercent)%",
-                        label: isVerified ? FL.t("ยืนยันตัวตนแล้ว", "ID Verified") : FL.t("โปรไฟล์", "Profile")
+                        value: "\(session.favoritesStore.favoriteListingIds.count)",
+                        label: "Saved Dishes"
                     )
 
                     Rectangle()
@@ -511,61 +454,33 @@ public struct SeekerProfileView: View {
                         .frame(width: 1, height: 24)
 
                     heroMinimalStatCell(
-                        value: "PDPA",
-                        label: FL.t("คุ้มครองข้อมูล", "Privacy Safe")
+                        value: user.personalAllergens.isEmpty ? "None" : "\(user.personalAllergens.count) Active",
+                        label: "Allergen Guard"
                     )
                 }
                 .padding(.vertical, 9)
                 .background(Color.white.opacity(0.08))
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
 
-                // Calm Dual Action Buttons
-                HStack(spacing: 10) {
-                    Button {
-                        FoodLoopHaptics.mediumTap()
-                        if isVerified {
-                            openDigitalIDCardSafely()
-                        } else {
-                            showVerificationSheet = true
-                        }
-                    } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: isVerified ? "person.text.rectangle" : "checkmark.shield")
-                                .font(.caption.weight(.semibold))
-                            Text(isVerified
-                                 ? FL.t("แสดงบัตรยืนยันตัวตน", "Show Digital ID")
-                                 : FL.t("ยืนยันตัวตนผู้รับอาหาร", "Verify Identity"))
-                                .font(.caption.weight(.bold))
-                                .lineLimit(1)
-                        }
-                        .foregroundStyle(Color(hex: 0x0F3D25))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 11)
-                        .background(Color.white)
-                        .clipShape(Capsule())
+                // Single Calm Primary Profile & Allergen Action
+                Button {
+                    FoodLoopHaptics.lightTap()
+                    showEditProfileSheet = true
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "slider.horizontal.3")
+                            .font(.caption.weight(.semibold))
+                        Text("Edit District & Allergen Guard")
+                            .font(.caption.weight(.bold))
+                            .lineLimit(1)
                     }
-                    .buttonStyle(TactilePressButtonStyle(pressedScale: 0.97, enableHaptic: false))
-
-                    Button {
-                        FoodLoopHaptics.lightTap()
-                        showEditProfileSheet = true
-                    } label: {
-                        HStack(spacing: 5) {
-                            Image(systemName: "pencil")
-                                .font(.caption.weight(.semibold))
-                            Text(FL.t("แต่งโปรไฟล์", "Edit Profile"))
-                                .font(.caption.weight(.semibold))
-                                .lineLimit(1)
-                        }
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 15)
-                        .padding(.vertical, 11)
-                        .background(Color.white.opacity(0.14))
-                        .clipShape(Capsule())
-                        .overlay(Capsule().stroke(Color.white.opacity(0.22), lineWidth: 1))
-                    }
-                    .buttonStyle(TactilePressButtonStyle(pressedScale: 0.97, enableHaptic: false))
+                    .foregroundStyle(Color(hex: 0x0F3D25))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 11)
+                    .background(Color.white)
+                    .clipShape(Capsule())
                 }
+                .buttonStyle(TactilePressButtonStyle(pressedScale: 0.97, enableHaptic: false))
             }
             .padding(18)
         }
@@ -746,13 +661,11 @@ public struct SeekerProfileView: View {
                         : FL.t("ทุกโซนในกรุงเทพฯ", "All Bangkok")
                 )
                 preferenceBentoTile(
-                    icon: "phone.fill",
+                    icon: "qrcode",
                     iconBg: Color.adaptive(lightHex: 0xEDF4FA, darkHex: 0x162A3E),
                     iconColor: Color.adaptive(lightHex: 0x1D5E87, darkHex: 0x7DD3FC),
-                    title: user.identity.phoneVerified
-                        ? FL.t("เบอร์โทร (OTP ✓)", "Phone (OTP ✓)")
-                        : FL.t("เบอร์ติดต่อ", "Phone"),
-                    value: user.maskedPhoneDisplay ?? FL.t("ยังไม่ระบุ", "Not set")
+                    title: "Pickup Pass",
+                    value: "Instant QR"
                 )
             }
 

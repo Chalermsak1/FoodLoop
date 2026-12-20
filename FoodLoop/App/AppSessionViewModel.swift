@@ -106,6 +106,11 @@ public final class AppSessionViewModel {
         if let user = await dependencies.authRepository.currentUser() {
             await applyAuthenticatedUser(user)
             hasPassedWelcome = true
+        } else if dependencies.isUsingLocalPilotEngine {
+            // Instant zero-login entry for the offline 3-minute 80/20 Student App Challenge experience
+            _ = await signIn(email: "seeker@foodloop.app", password: "foodloop123", playRecipientTransition: false)
+            activeWorkspace = .seeker
+            hasPassedWelcome = true
         }
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("--preview-rider-login"),
@@ -148,7 +153,10 @@ public final class AppSessionViewModel {
             )
             activeWorkspace = .seeker
             hasPassedWelcome = true
-        } else if ProcessInfo.processInfo.arguments.contains("--start-seeker-profile"),
+        } else if ProcessInfo.processInfo.arguments.contains("--start-seeker-profile")
+                    || ProcessInfo.processInfo.arguments.contains("--start-seeker-impact")
+                    || ProcessInfo.processInfo.arguments.contains("--start-seeker-reservations")
+                    || ProcessInfo.processInfo.arguments.contains("--start-seeker-discover"),
                   dependencies.isUsingLocalPilotEngine
         {
             _ = await signIn(email: "seeker@foodloop.app", password: "foodloop123", playRecipientTransition: false)
@@ -161,18 +169,6 @@ public final class AppSessionViewModel {
             for sampleId in ["list_samyan_shortcake", "list_mangostickyrice", "list_krapow"] where !favoritesStore.isFavorite(sampleId) {
                 favoritesStore.toggle(sampleId)
             }
-            activeWorkspace = .seeker
-            hasPassedWelcome = true
-        } else if ProcessInfo.processInfo.arguments.contains("--start-seeker-reservations"),
-                  dependencies.isUsingLocalPilotEngine
-        {
-            _ = await signIn(email: "seeker@foodloop.app", password: "foodloop123", playRecipientTransition: false)
-            activeWorkspace = .seeker
-            hasPassedWelcome = true
-        } else if ProcessInfo.processInfo.arguments.contains("--start-seeker-discover"),
-                  dependencies.isUsingLocalPilotEngine
-        {
-            _ = await signIn(email: "seeker@foodloop.app", password: "foodloop123", playRecipientTransition: false)
             activeWorkspace = .seeker
             hasPassedWelcome = true
         } else if (ProcessInfo.processInfo.arguments.contains("--preview-pickup-pass-live")

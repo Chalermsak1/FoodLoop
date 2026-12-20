@@ -15,33 +15,33 @@ public struct FoodLoopAboutAndCreditsSheet: View {
     private let appleFrameworks: [FrameworkEntry] = [
         FrameworkEntry(
             icon: "swift",
-            name: "SwiftUI & Observation",
-            rationale: "Adaptive iPhone & iPad layouts, custom Warm Silk & Midnight Botanical themes, and the 100% offline Bangkok 50-District vector map canvas."
+            name: "Swift & SwiftUI (Fundamental)",
+            rationale: "Adaptive Universal iPhone & iPad UI, Observation state architecture, Warm Silk Light & Midnight Botanical Dark themes, and custom 100% offline Bangkok 50-District vector cartography (Canvas)."
         ),
         FrameworkEntry(
             icon: "cube.transparent.fill",
-            name: "RealityKit 3D",
-            rationale: "Interactive 3D Eco-Garden & Impact Habitat visualization scaling dynamically with verified rescued meals."
+            name: "RealityKit 3D (Games & 3D)",
+            rationale: "Interactive 3D Eco-Garden & Impact Habitat directly inside the Impact tab, scaling dynamically as surplus meals are verified as rescued."
+        ),
+        FrameworkEntry(
+            icon: "brain.head.profile",
+            name: "Vision & NaturalLanguage (On-Device AI)",
+            rationale: "100% on-device OCR allergen & food-safety temperature seal scanning (Vision) plus NaturalLanguage intent parsing for conversational surplus search (e.g. \"free bakery no peanuts\")."
+        ),
+        FrameworkEntry(
+            icon: "chart.bar.xaxis",
+            name: "Swift Charts & Canvas (Charts & Drawing)",
+            rationale: "Verified rescued-meal breakdown charts (Swift Charts) and custom-drawn interactive offline Bangkok vector map with Chao Phraya River, parks, and BTS/MRT corridors."
+        ),
+        FrameworkEntry(
+            icon: "accessibility",
+            name: "VoiceOver & Dynamic Type (Accessibility)",
+            rationale: "Full VoiceOver semantic summaries on every dish card, allergen alert, and pickup pass, plus adaptive Dynamic Type scaling and High-Contrast borders."
         ),
         FrameworkEntry(
             icon: "rectangle.topthird.inset.filled",
-            name: "ActivityKit & WidgetKit",
-            rationale: "Live pickup countdowns and kitchen preparation stages rendered on Dynamic Island and the Lock Screen."
-        ),
-        FrameworkEntry(
-            icon: "eye.circle.fill",
-            name: "Vision & CoreImage",
-            rationale: "On-device allergen & temperature-seal OCR safety inspection plus crisp EMVCo PromptPay and single-use Pickup QR generation."
-        ),
-        FrameworkEntry(
-            icon: "lock.shield.fill",
-            name: "CryptoKit, Security & LocalAuthentication",
-            rationale: "PBKDF2 credential hashing, HMAC single-use QR token derivation, Keychain pass storage, and Face ID digital ID unlock."
-        ),
-        FrameworkEntry(
-            icon: "bell.and.waves.left.and.right.fill",
-            name: "AVFoundation, AudioToolbox, Photos & TipKit",
-            rationale: "Live counter QR verification, KDS audio chimes, offline PromptPay QR photo gallery export, and interactive walkthrough tips."
+            name: "ActivityKit, CryptoKit, AVFoundation & TipKit",
+            rationale: "Dynamic Island & Lock Screen Live Activities, HMAC-SHA256 single-use QR pickup passes, live counter QR scanner, KDS audio chimes, offline PromptPay QR photo save, and interactive TipKit tips."
         )
     ]
 

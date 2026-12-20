@@ -16,9 +16,9 @@ public struct AppRouter: View {
         let args = ProcessInfo.processInfo.arguments
         if args.contains("--start-seeker-profile") || args.contains("--start-verified-profile") {
             return 3
-        } else if args.contains("--start-seeker-reservations") {
+        } else if args.contains("--start-seeker-impact") || args.contains("--preview-impact-3d") {
             return 2
-        } else if args.contains("--start-seeker-favorites") {
+        } else if args.contains("--start-seeker-reservations") {
             return 1
         }
         return 0
@@ -61,10 +61,18 @@ public struct AppRouter: View {
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(FoodLoopColors.canvas)
-                } else if !session.hasPassedWelcome && !session.isSignedIn {
-                    WelcomeView(session: session)
                 } else {
+                    #if DEBUG
+                    if ProcessInfo.processInfo.arguments.contains("--preview-welcome")
+                        && !session.hasPassedWelcome && !session.isSignedIn
+                    {
+                        WelcomeView(session: session)
+                    } else {
+                        roleGatedWorkspace
+                    }
+                    #else
                     roleGatedWorkspace
+                    #endif
                 }
             }
 
@@ -250,7 +258,7 @@ public struct AppRouter: View {
         }
     }
 
-    // MARK: - 01 · Seeker Shell (Exact 4-Tab Bar matching PDF Page 2)
+    // MARK: - 01 · Seeker Shell (Focused 80/20 4-Tab Bar: Rescue · Pickups · Impact · Profile)
 
     private var startDiscoverInMapMode: Bool {
         #if DEBUG
@@ -262,27 +270,40 @@ public struct AppRouter: View {
 
     private var seekerTabShell: some View {
         TabView(selection: $selectedSeekerTab) {
-            DiscoverView(session: session, startInMapMode: startDiscoverInMapMode)
-                .tabItem {
-                    Label(FL.t("หน้าหลัก", "Discover"), systemImage: "house.fill")
+            DiscoverView(
+                session: session,
+                startInMapMode: startDiscoverInMapMode,
+                onOpenImpactTab: {
+                    withAnimation(FoodLoopSpring.snappy) {
+                        selectedSeekerTab = 2
+                    }
                 }
-                .tag(0)
-
-            FavoritesView(session: session)
-                .tabItem {
-                    Label(FL.t("รายการโปรด", "Saved"), systemImage: "heart")
-                }
-                .tag(1)
+            )
+            .tabItem {
+                Label("Rescue", systemImage: "leaf.fill")
+            }
+            .tag(0)
 
             MyReservationsView(session: session)
                 .tabItem {
-                    Label(FL.t("การจองของฉัน", "Pickups"), systemImage: "calendar.badge.checkmark")
+                    Label("Pickups", systemImage: "qrcode")
                 }
-                .tag(2)
+                .tag(1)
+
+            NavigationStack {
+                ImpactDashboardView(
+                    session: session,
+                    scope: .city(cityId: session.selectedCityId)
+                )
+            }
+            .tabItem {
+                Label("Impact", systemImage: "chart.bar.xaxis")
+            }
+            .tag(2)
 
             SeekerProfileView(session: session)
                 .tabItem {
-                    Label(FL.t("โปรไฟล์", "Profile"), systemImage: "person")
+                    Label("Profile", systemImage: "person.crop.circle")
                 }
                 .tag(3)
         }

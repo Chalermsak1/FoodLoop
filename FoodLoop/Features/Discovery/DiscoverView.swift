@@ -30,6 +30,8 @@ public struct DiscoverView: View {
     @State private var quickFallbackRes: Reservation?
     @State private var toastMessage: (icon: String, text: String, tint: Color)?
     @Namespace private var categoryNamespace
+    private let onOpenImpactTab: (() -> Void)?
+    @State private var showAllergenGuardSheet: Bool = false
     @State private var mapCamera: MapCameraPosition = .region(
         MKCoordinateRegion(
             center: CLLocationCoordinate2D(latitude: 13.7563, longitude: 100.5380),
@@ -37,8 +39,13 @@ public struct DiscoverView: View {
         )
     )
 
-    public init(session: AppSessionViewModel, startInMapMode: Bool = false) {
+    public init(
+        session: AppSessionViewModel,
+        startInMapMode: Bool = false,
+        onOpenImpactTab: (() -> Void)? = nil
+    ) {
         self.session = session
+        self.onOpenImpactTab = onOpenImpactTab
         _viewModel = State(
             initialValue: DiscoveryViewModel(
                 listingRepository: session.dependencies.listingRepository,
@@ -130,6 +137,17 @@ public struct DiscoverView: View {
             }
             .sheet(isPresented: $showHowItWorks) {
                 HowFoodLoopWorksSheet()
+            }
+            .sheet(isPresented: $showAllergenGuardSheet) {
+                if let user = session.currentUser {
+                    EditSeekerProfileSheet(session: session, user: user) {
+                        showToast(
+                            icon: "checkmark.shield.fill",
+                            text: "Allergen Guard updated",
+                            tint: FoodLoopColors.forest
+                        )
+                    }
+                }
             }
             .sheet(isPresented: $showRewardsClubSheet) {
                 RescueRewardsClubSheet(
@@ -620,78 +638,66 @@ public struct DiscoverView: View {
     // MARK: - List Discovery
 
     private var listDiscoveryView: some View {
-        ScrollViewReader { scrollProxy in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 12) {
-                    // Distinctive FoodLoop Rescue Club Streak + 1-Tap Daily Lucky Rescue Box Bar
-                    DiscoverRescueClubBar(
-                        onOpenRewardsClub: {
-                            showRewardsClubSheet = true
-                        },
-                        onOpenLuckyBox: {
-                            showLuckyBoxSheet = true
-                        }
-                    )
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 14) {
+                    // Focused 80/20 Core Capabilities Strip: Offline Vector Map · Allergen Guard · RealityKit 3D Impact
+                    coreRescueSpotlightStrip
 
-                    // Full-bleed GrabFood-style Auto-Scrolling & Manual Scroll-Back Campaign Spotlight Carousel
-                    heroBannerCard
+                    // Single Clean Category + Price Mode Strip + Active Filter Removable Pills
+                    VStack(alignment: .leading, spacing: 8) {
+                        categoryChipsStrip
 
-                    LazyVStack(alignment: .leading, spacing: 15) {
-                        // Single Clean Category Strip + Active Filter Removable Pills
-                        VStack(alignment: .leading, spacing: 8) {
-                            categoryChipsStrip
-
-                            if viewModel.filter.priceMode != nil || !viewModel.selectedDietaryTags.isEmpty {
-                                ScrollView(.horizontal, showsIndicators: false) {
-                                    HStack(spacing: 6) {
-                                        if let activePrice = viewModel.filter.priceMode {
-                                            Button {
-                                                FoodLoopHaptics.selectionTick()
-                                                withAnimation(FoodLoopSpring.snappy) {
-                                                    viewModel.filter.priceMode = nil
-                                                }
-                                            } label: {
-                                                HStack(spacing: 5) {
-                                                    Text(FL.priceMode(activePrice))
-                                                        .flSingleLineMeta(size: 11, weight: .bold)
-                                                    Image(systemName: "xmark.circle.fill")
-                                                        .font(.system(size: 10.5))
-                                                }
-                                                .foregroundStyle(.white)
-                                                .padding(.horizontal, 10)
-                                                .padding(.vertical, 5)
-                                                .background(activePrice == .free ? FoodLoopColors.leaf : FoodLoopColors.coralFlash)
-                                                .clipShape(Capsule())
+                        if viewModel.filter.priceMode != nil || !viewModel.selectedDietaryTags.isEmpty {
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 6) {
+                                    if let activePrice = viewModel.filter.priceMode {
+                                        Button {
+                                            FoodLoopHaptics.selectionTick()
+                                            withAnimation(FoodLoopSpring.snappy) {
+                                                viewModel.filter.priceMode = nil
                                             }
-                                            .buttonStyle(.plain)
-                                        }
-
-                                        ForEach(Array(viewModel.selectedDietaryTags).sorted(by: { $0.rawValue < $1.rawValue })) { tag in
-                                            Button {
-                                                FoodLoopHaptics.selectionTick()
-                                                withAnimation(FoodLoopSpring.snappy) {
-                                                    _ = viewModel.selectedDietaryTags.remove(tag)
-                                                }
-                                            } label: {
-                                                HStack(spacing: 4.5) {
-                                                    Image(systemName: tag.systemImage)
-                                                        .font(.system(size: 9.5, weight: .bold))
-                                                    Text(tag.localizedTitle)
-                                                        .flSingleLineMeta(size: 11, weight: .bold)
-                                                    Image(systemName: "xmark.circle.fill")
-                                                        .font(.system(size: 10))
-                                                }
-                                                .foregroundStyle(.white)
-                                                .padding(.horizontal, 10)
-                                                .padding(.vertical, 5)
-                                                .background(FoodLoopColors.forestSolid)
-                                                .clipShape(Capsule())
+                                        } label: {
+                                            HStack(spacing: 5) {
+                                                Text(FL.priceMode(activePrice))
+                                                    .flSingleLineMeta(size: 11, weight: .bold)
+                                                Image(systemName: "xmark.circle.fill")
+                                                    .font(.system(size: 10.5))
                                             }
-                                            .buttonStyle(.plain)
+                                            .foregroundStyle(.white)
+                                            .padding(.horizontal, 10)
+                                            .padding(.vertical, 5)
+                                            .background(activePrice == .free ? FoodLoopColors.leaf : FoodLoopColors.coralFlash)
+                                            .clipShape(Capsule())
                                         }
+                                        .buttonStyle(.plain)
+                                    }
+
+                                    ForEach(Array(viewModel.selectedDietaryTags).sorted(by: { $0.rawValue < $1.rawValue })) { tag in
+                                        Button {
+                                            FoodLoopHaptics.selectionTick()
+                                            withAnimation(FoodLoopSpring.snappy) {
+                                                _ = viewModel.selectedDietaryTags.remove(tag)
+                                            }
+                                        } label: {
+                                            HStack(spacing: 4.5) {
+                                                Image(systemName: tag.systemImage)
+                                                    .font(.system(size: 9.5, weight: .bold))
+                                                Text(tag.localizedTitle)
+                                                    .flSingleLineMeta(size: 11, weight: .bold)
+                                                Image(systemName: "xmark.circle.fill")
+                                                    .font(.system(size: 10))
+                                            }
+                                            .foregroundStyle(.white)
+                                            .padding(.horizontal, 10)
+                                            .padding(.vertical, 5)
+                                            .background(FoodLoopColors.forestSolid)
+                                            .clipShape(Capsule())
+                                        }
+                                        .buttonStyle(.plain)
                                     }
                                 }
                             }
+                        }
 
                         if viewModel.activeSearchIntent.hasStructuredIntent {
                             let intent = viewModel.activeSearchIntent
@@ -758,206 +764,235 @@ public struct DiscoverView: View {
                         .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
                     }
 
-                // 1. Real Food First! Horizontal "รีบจองก่อนหมด!" Spotlight Carousel right near the top
-                let spotlightItems = viewModel.endingSoonSpotlight(personalAllergens: userPersonalAllergens)
-                if viewModel.smartSearchQuery.isEmpty && !spotlightItems.isEmpty {
-                    endingSoonCarouselSection(items: spotlightItems)
-                }
-
-                // 2. Slim Live Rotating Promotional Ticker Banner
-                if viewModel.smartSearchQuery.isEmpty {
-                    DiscoverPromoTickerBanner { action in
-                        handleSponsoredBannerAction(action)
+                    // 1. Real Surplus Food Immediately Above the Fold — Closing Soon Spotlight
+                    let spotlightItems = viewModel.endingSoonSpotlight(personalAllergens: userPersonalAllergens)
+                    if viewModel.smartSearchQuery.isEmpty && !spotlightItems.isEmpty {
+                        endingSoonCarouselSection(items: spotlightItems)
                     }
-                }
 
-                // 3. Asymmetric 2x2 Visual Promotional Bento Grid ("โปรเด็ดน่ากดวันนี้")
-                if viewModel.smartSearchQuery.isEmpty {
-                    DiscoverVisualPromoBentoGrid { action in
-                        handleSponsoredBannerAction(action)
+                    // 2. Verified Partner Stores Across Bangkok
+                    if !viewModel.approvedProviders.isEmpty && viewModel.smartSearchQuery.isEmpty {
+                        partnerStoresStripSection
                     }
-                    .id("discover_bento_promos_anchor")
-                }
 
-                // 4. Horizontal "ร้านค้าพันธมิตรในกรุงเทพฯ" Verified Partner Stores Strip
-                if !viewModel.approvedProviders.isEmpty && viewModel.smartSearchQuery.isEmpty {
-                    partnerStoresStripSection
-                }
+                    // 3. Available Surplus Meals Feed + Sort Menu
+                    let userAllergens = userPersonalAllergens
+                    let items = viewModel.sortedListings(using: session.locationService, personalAllergens: userAllergens)
+                    HStack(alignment: .center) {
+                        Text("\(sectionTitle) (\(items.count))")
+                            .flSingleLineHeading(size: 17, weight: .semibold)
+                            .foregroundStyle(FoodLoopColors.inkPrimary)
+                        Spacer()
 
-                // Section header (`รายการใกล้คุณ` + Interactive Sort Menu)
-                let userAllergens = userPersonalAllergens
-                let items = viewModel.sortedListings(using: session.locationService, personalAllergens: userAllergens)
-                HStack(alignment: .center) {
-                    Text("\(sectionTitle) (\(items.count))")
-                        .flSingleLineHeading(size: 17, weight: .semibold)
-                        .foregroundStyle(FoodLoopColors.inkPrimary)
-                    Spacer()
-
-                    Menu {
-                        ForEach(DiscoverySortOption.allCases) { opt in
-                            Button {
-                                FoodLoopHaptics.selectionTick()
-                                withAnimation(FoodLoopSpring.snappy) {
-                                    viewModel.sortOption = opt
-                                    viewModel.filter.nearbyOnly = (opt == .nearest)
-                                    if opt == .nearest {
-                                        session.locationService.requestWhenInUseAndLocate()
+                        Menu {
+                            ForEach(DiscoverySortOption.allCases) { opt in
+                                Button {
+                                    FoodLoopHaptics.selectionTick()
+                                    withAnimation(FoodLoopSpring.snappy) {
+                                        viewModel.sortOption = opt
+                                        viewModel.filter.nearbyOnly = (opt == .nearest)
+                                        if opt == .nearest {
+                                            session.locationService.requestWhenInUseAndLocate()
+                                        }
                                     }
+                                } label: {
+                                    Label(opt.localizedTitle, systemImage: viewModel.sortOption == opt ? "checkmark" : "")
                                 }
-                            } label: {
-                                Label(opt.localizedTitle, systemImage: viewModel.sortOption == opt ? "checkmark" : "")
                             }
-                        }
-                    } label: {
-                        HStack(spacing: 4) {
-                            Image(systemName: "arrow.up.arrow.down")
-                                .font(.system(size: 10, weight: .semibold))
-                            Text(viewModel.sortOption.localizedTitle)
-                                .flSingleLineMeta(size: 12.5, weight: .semibold)
-                        }
-                        .foregroundStyle(FoodLoopColors.forest)
-                        .fixedSize()
-                    }
-                }
-
-                // Feed States
-                if viewModel.isLoading {
-                    ProgressView(FL.t("กำลังหาของอร่อยใกล้คุณ...", "Finding tasty deals nearby..."))
-                        .tint(FoodLoopColors.forest)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 44)
-                } else if let error = viewModel.errorMessage {
-                    FoodLoopStateView(
-                        icon: "exclamationmark.triangle.fill",
-                        title: FL.t("โหลดเมนูไม่ได้ชั่วคราว", "Couldn't Load Menu"),
-                        message: error,
-                        actionTitle: FL.t("ลองใหม่", "Try Again")
-                    ) {
-                        Task { await viewModel.observeStream() }
-                    }
-                } else if items.isEmpty {
-                    FoodLoopStateView(
-                        icon: "takeoutbag.and.cup.and.straw",
-                        title: FL.t("ยังหาเมนูที่ตรงใจในโซนนี้ไม่เจอเลย", "Nothing matches this filter yet"),
-                        message: userAllergens.isEmpty
-                            ? FL.t("ลองเปลี่ยนเขตใกล้เคียง หรือกดดูเมนูทั้งหมดทั่วกรุงเทพฯ ดูนะ", "Try another nearby district or browse all of Bangkok")
-                            : FL.t("เราคัดเฉพาะเมนูที่ปลอดภัยกับอาการแพ้อาหารของคุณ ลองเปลี่ยนโซนเพื่อดูเมนูเพิ่มได้เลย", "We're only showing meals safe for your allergy profile. Try another district to see more."),
-                        actionTitle: FL.t("ดูทุกเขตใน กทม.", "Show All Districts")
-                    ) {
-                        withAnimation(FoodLoopSpring.snappy) {
-                            viewModel.filter.zoneId = nil
-                            viewModel.filter.priceMode = nil
-                            viewModel.filter.category = nil
-                            viewModel.filter.searchQuery = ""
-                            viewModel.smartSearchQuery = ""
-                            viewModel.filter.nearbyOnly = false
-                        }
-                    }
-                } else {
-                    let leadItems = Array(items.prefix(4))
-                    let remainingItems = Array(items.dropFirst(4))
-
-                    listingGridBlock(items: leadItems, startIndex: 0, userAllergens: userAllergens)
-
-                    // Interleaved Mid-Feed Sponsored Partner Ads & Referral Banner after first 4 real dishes
-                    if viewModel.smartSearchQuery.isEmpty {
-                        DiscoverSponsoredPartnerAdsStrip { action in
-                            handleSponsoredBannerAction(action)
-                        }
-                        .id("discover_sponsored_ads_anchor")
-                        .padding(.vertical, 2)
-
-                        DiscoverReferralAdBanner {
-                            showReferralInviteSheet = true
-                        }
-                        .padding(.bottom, 2)
-                    }
-
-                    if !remainingItems.isEmpty {
-                        listingGridBlock(items: remainingItems, startIndex: leadItems.count, userAllergens: userAllergens)
-                    }
-
-                    // Cursor Pagination Loader / Trigger
-                    if viewModel.isLoadingMore {
-                        HStack(spacing: 8) {
-                            ProgressView()
-                                .tint(FoodLoopColors.forest)
-                            Text(FL.t("กำลังโหลดเมนูเพิ่มเติม...", "Loading more dishes..."))
-                                .flSingleLineMeta(size: 12.5, weight: .medium)
-                                .foregroundStyle(FoodLoopColors.inkSecondary)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 10)
-                    } else if viewModel.hasMoreListings {
-                        Button {
-                            FoodLoopHaptics.lightTap()
-                            Task { await viewModel.loadNextPage() }
                         } label: {
-                            HStack(spacing: 6) {
-                                Image(systemName: "arrow.down.circle.fill")
-                                    .font(.caption.weight(.bold))
-                                Text(FL.t("โหลดเมนูเพิ่มเติม", "Load More Dishes"))
+                            HStack(spacing: 4) {
+                                Image(systemName: "arrow.up.arrow.down")
+                                    .font(.system(size: 10, weight: .semibold))
+                                Text(viewModel.sortOption.localizedTitle)
                                     .flSingleLineMeta(size: 12.5, weight: .semibold)
                             }
                             .foregroundStyle(FoodLoopColors.forest)
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 9)
-                            .background(FoodLoopColors.mint)
-                            .clipShape(Capsule())
-                        }
-                        .buttonStyle(TactilePressButtonStyle(pressedScale: 0.96, enableHaptic: false))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 4)
-                        .onAppear {
-                            Task { await viewModel.loadNextPage() }
+                            .fixedSize()
                         }
                     }
 
-                    // Merchant Recruitment Editorial Banner
-                    DiscoverMerchantRecruitmentBanner {
-                        showHowItWorks = true
-                    }
-                    .padding(.top, 4)
+                    // Feed States
+                    if viewModel.isLoading {
+                        ProgressView(FL.t("กำลังหาของอร่อยใกล้คุณ...", "Finding tasty deals nearby..."))
+                            .tint(FoodLoopColors.forest)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 44)
+                    } else if let error = viewModel.errorMessage {
+                        FoodLoopStateView(
+                            icon: "exclamationmark.triangle.fill",
+                            title: FL.t("โหลดเมนูไม่ได้ชั่วคราว", "Couldn't Load Menu"),
+                            message: error,
+                            actionTitle: FL.t("ลองใหม่", "Try Again")
+                        ) {
+                            Task { await viewModel.observeStream() }
+                        }
+                    } else if items.isEmpty {
+                        FoodLoopStateView(
+                            icon: "takeoutbag.and.cup.and.straw",
+                            title: FL.t("ยังหาเมนูที่ตรงใจในโซนนี้ไม่เจอเลย", "Nothing matches this filter yet"),
+                            message: userAllergens.isEmpty
+                                ? FL.t("ลองเปลี่ยนเขตใกล้เคียง หรือกดดูเมนูทั้งหมดทั่วกรุงเทพฯ ดูนะ", "Try another nearby district or browse all of Bangkok")
+                                : FL.t("เราคัดเฉพาะเมนูที่ปลอดภัยกับอาการแพ้อาหารของคุณ ลองเปลี่ยนโซนเพื่อดูเมนูเพิ่มได้เลย", "We're only showing meals safe for your allergy profile. Try another district to see more."),
+                            actionTitle: FL.t("ดูทุกเขตใน กทม.", "Show All Districts")
+                        ) {
+                            withAnimation(FoodLoopSpring.snappy) {
+                                viewModel.filter.zoneId = nil
+                                viewModel.filter.priceMode = nil
+                                viewModel.filter.category = nil
+                                viewModel.filter.searchQuery = ""
+                                viewModel.smartSearchQuery = ""
+                                viewModel.filter.nearbyOnly = false
+                            }
+                        }
+                    } else {
+                        listingGridBlock(items: items, startIndex: 0, userAllergens: userAllergens)
 
-                    // Evidence-based Bangkok Pilot Community Impact Callout Card
-                    cityImpactFooterCard
-                        .padding(.top, 2)
-                        .padding(.bottom, liveActivePickupReservation != nil ? 74 : 0)
-                }
-                }
-                .padding(.horizontal, 18)
-            }
-            .padding(.top, 4)
-            .padding(.bottom, 24)
-        }
-        .scrollDismissesKeyboard(.interactively)
-        .refreshable {
-            FoodLoopHaptics.lightTap()
-            async let feedRefresh: Void = viewModel.refreshFeed()
-            async let impactRefresh = try? session.dependencies.impactRepository.fetchCityImpact(cityId: viewModel.filter.cityId)
-            _ = await feedRefresh
-            if let refreshedImpact = await impactRefresh {
-                cityImpactSummary = refreshedImpact
-            }
-        }
-        .onAppear {
-            #if DEBUG
-            if ProcessInfo.processInfo.arguments.contains("--preview-feed-ads") {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
-                    withAnimation(.easeInOut(duration: 0.3)) {
-                        scrollProxy.scrollTo("discover_sponsored_ads_anchor", anchor: .center)
+                        // Cursor Pagination Loader / Trigger
+                        if viewModel.isLoadingMore {
+                            HStack(spacing: 8) {
+                                ProgressView()
+                                    .tint(FoodLoopColors.forest)
+                                Text(FL.t("กำลังโหลดเมนูเพิ่มเติม...", "Loading more dishes..."))
+                                    .flSingleLineMeta(size: 12.5, weight: .medium)
+                                    .foregroundStyle(FoodLoopColors.inkSecondary)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                        } else if viewModel.hasMoreListings {
+                            Button {
+                                FoodLoopHaptics.lightTap()
+                                Task { await viewModel.loadNextPage() }
+                            } label: {
+                                HStack(spacing: 6) {
+                                    Image(systemName: "arrow.down.circle.fill")
+                                        .font(.caption.weight(.bold))
+                                    Text(FL.t("โหลดเมนูเพิ่มเติม", "Load More Dishes"))
+                                        .flSingleLineMeta(size: 12.5, weight: .semibold)
+                                }
+                                .foregroundStyle(FoodLoopColors.forest)
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 9)
+                                .background(FoodLoopColors.mint)
+                                .clipShape(Capsule())
+                            }
+                            .buttonStyle(TactilePressButtonStyle(pressedScale: 0.96, enableHaptic: false))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 4)
+                            .onAppear {
+                                Task { await viewModel.loadNextPage() }
+                            }
+                        }
+
+                        // Evidence-based Bangkok Community Impact Footer Card -> jumps to Impact Tab
+                        cityImpactFooterCard
+                            .padding(.top, 2)
+                            .padding(.bottom, liveActivePickupReservation != nil ? 74 : 0)
                     }
                 }
-            } else if ProcessInfo.processInfo.arguments.contains("--preview-bento-promos") {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
-                    withAnimation(.easeInOut(duration: 0.3)) {
-                        scrollProxy.scrollTo("discover_bento_promos_anchor", anchor: .center)
-                    }
+                .padding(.horizontal, 16)
+                .padding(.top, 4)
+                .padding(.bottom, 24)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .refreshable {
+                FoodLoopHaptics.lightTap()
+                async let feedRefresh: Void = viewModel.refreshFeed()
+                async let impactRefresh = try? session.dependencies.impactRepository.fetchCityImpact(cityId: viewModel.filter.cityId)
+                _ = await feedRefresh
+                if let refreshedImpact = await impactRefresh {
+                    cityImpactSummary = refreshedImpact
                 }
             }
-            #endif
+    }
+
+    /// Clean 3-pill core capabilities strip giving 1-tap access to Offline Map, Allergen Guard, and 3D Eco-Garden.
+    private var coreRescueSpotlightStrip: some View {
+        let allergens = userPersonalAllergens
+        let allergenSubtitle: String = {
+            if allergens.isEmpty { return "Set Allergies" }
+            if allergens.count == 1 { return "No \(FL.allergen(allergens[0]))" }
+            return "\(allergens.count) Protected"
+        }()
+
+        return HStack(spacing: 8) {
+            spotlightActionTile(
+                icon: "map.fill",
+                title: "Offline Map",
+                subtitle: "59 Stores",
+                tint: FoodLoopColors.forest,
+                bg: FoodLoopColors.mint.opacity(0.75)
+            ) {
+                FoodLoopHaptics.selectionTick()
+                withAnimation(FoodLoopSpring.snappy) {
+                    showMapMode = true
+                }
+            }
+
+            spotlightActionTile(
+                icon: "checkmark.shield.fill",
+                title: "Allergy Safe",
+                subtitle: allergenSubtitle,
+                tint: FoodLoopColors.accentDeep,
+                bg: FoodLoopColors.cream
+            ) {
+                FoodLoopHaptics.lightTap()
+                showAllergenGuardSheet = true
+            }
+
+            spotlightActionTile(
+                icon: "cube.transparent.fill",
+                title: "3D Garden",
+                subtitle: "\(cityImpactSummary.totalUnits) Saved",
+                tint: Color.adaptive(lightHex: 0x0F5132, darkHex: 0x6EE7B7),
+                bg: Color.adaptive(lightHex: 0xE6F6EE, darkHex: 0x132B20)
+            ) {
+                FoodLoopHaptics.lightTap()
+                if let onOpenImpactTab {
+                    onOpenImpactTab()
+                } else {
+                    showCityImpact = true
+                }
+            }
         }
+    }
+
+    private func spotlightActionTile(
+        icon: String,
+        title: String,
+        subtitle: String,
+        tint: Color,
+        bg: Color,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: icon)
+                    .font(.system(size: 13.5, weight: .bold))
+                    .foregroundStyle(tint)
+                    .frame(width: 18)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title)
+                        .flSingleLineMeta(size: 11.5, weight: .bold, minScale: 0.72)
+                        .foregroundStyle(FoodLoopColors.inkPrimary)
+                    Text(subtitle)
+                        .flSingleLineMeta(size: 10, weight: .semibold, minScale: 0.72)
+                        .foregroundStyle(tint)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 8.5)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(bg)
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .stroke(tint.opacity(0.22), lineWidth: 1)
+            )
         }
+        .buttonStyle(TactilePressButtonStyle(pressedScale: 0.96, enableHaptic: false))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(title), \(subtitle)")
     }
 
     private func handleSponsoredBannerAction(_ action: SponsoredBannerAction) {
@@ -1211,7 +1246,11 @@ public struct DiscoverView: View {
     private var cityImpactFooterCard: some View {
         Button {
             FoodLoopHaptics.lightTap()
-            showCityImpact = true
+            if let onOpenImpactTab {
+                onOpenImpactTab()
+            } else {
+                showCityImpact = true
+            }
         } label: {
             HStack(spacing: 14) {
                 ZStack {
@@ -1248,7 +1287,54 @@ public struct DiscoverView: View {
     private var categoryChipsStrip: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                categoryChip(label: FL.t("ทุกหมวดหมู่", "All Categories"), icon: "sparkles", category: nil)
+                categoryChip(label: FL.t("ทุกหมวดหมู่", "All"), icon: "sparkles", category: nil)
+
+                // Quick 1-tap Free Meals toggle pill
+                let isFreeActive = viewModel.filter.priceMode == .free
+                Button {
+                    FoodLoopHaptics.selectionTick()
+                    withAnimation(FoodLoopSpring.snappy) {
+                        viewModel.filter.priceMode = isFreeActive ? nil : .free
+                    }
+                } label: {
+                    HStack(spacing: 4.5) {
+                        Image(systemName: "gift.fill")
+                            .font(.caption2.bold())
+                        Text("Free ฿0")
+                            .font(.caption.weight(isFreeActive ? .bold : .semibold))
+                    }
+                    .foregroundStyle(isFreeActive ? .white : FoodLoopColors.leaf)
+                    .padding(.horizontal, 11)
+                    .padding(.vertical, 8)
+                    .background(isFreeActive ? FoodLoopColors.leaf : FoodLoopColors.surface)
+                    .clipShape(Capsule())
+                    .overlay(Capsule().stroke(isFreeActive ? Color.clear : FoodLoopColors.leaf.opacity(0.35), lineWidth: 1))
+                }
+                .buttonStyle(TactilePressButtonStyle(pressedScale: 0.94, enableHaptic: false))
+
+                // Quick 1-tap Flash Deals toggle pill
+                let isDealsActive = viewModel.filter.priceMode == .discounted
+                Button {
+                    FoodLoopHaptics.selectionTick()
+                    withAnimation(FoodLoopSpring.snappy) {
+                        viewModel.filter.priceMode = isDealsActive ? nil : .discounted
+                    }
+                } label: {
+                    HStack(spacing: 4.5) {
+                        Image(systemName: "bolt.fill")
+                            .font(.caption2.bold())
+                        Text("Deals -60%")
+                            .font(.caption.weight(isDealsActive ? .bold : .semibold))
+                    }
+                    .foregroundStyle(isDealsActive ? .white : FoodLoopColors.accentDeep)
+                    .padding(.horizontal, 11)
+                    .padding(.vertical, 8)
+                    .background(isDealsActive ? FoodLoopColors.accentDeep : FoodLoopColors.surface)
+                    .clipShape(Capsule())
+                    .overlay(Capsule().stroke(isDealsActive ? Color.clear : FoodLoopColors.accent.opacity(0.45), lineWidth: 1))
+                }
+                .buttonStyle(TactilePressButtonStyle(pressedScale: 0.94, enableHaptic: false))
+
                 ForEach(FoodCategory.allCases) { cat in
                     categoryChip(label: FL.category(cat), icon: cat.systemImage, category: cat)
                 }
